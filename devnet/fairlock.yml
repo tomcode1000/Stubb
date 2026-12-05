@@ -1,0 +1,19 @@
+# Fairlock local devnet: one buyer, one routing hub, one organizer.
+# The buyer pays the organizer through the hub, so every proof runs over a
+# routed (two-hop) payment, the same shape as a real buyer -> LSP -> organizer.
+# Start it with `npm run devnet:up` (runs Fiber 0.10.1, which has hold invoices).
+name: fairlock
+
+nodes:
+  - name: buyer
+  - name: hub
+  - name: organizer
+
+# Capacities are large so proof 3 (500 concurrent holds) is limited by the
+# node, not by channel balance.
+channels:
+  - { from: buyer, to: hub, capacity_ckb: 100000 }
+  - { from: hub, to: organizer, capacity_ckb: 100000 }
+
+funding:
+  per_node_ckb: 300000

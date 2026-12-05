@@ -11,8 +11,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "devnet:up": "fiber-forge up devnet/fairlock.yml --no-gui",
-    "devnet:down": "fiber-forge down fairlock",
+    "devnet:up": "tsx scripts/devnet.ts up",
+    "devnet:down": "tsx scripts/devnet.ts down",
     "proof:1": "tsx scripts/proofs/p1-hold-lock.ts",
     "proof:2": "tsx scripts/proofs/p2-tranches.ts",
     "proof:3": "tsx scripts/proofs/p3-mass-refund.ts",
