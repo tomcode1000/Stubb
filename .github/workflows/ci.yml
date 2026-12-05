@@ -1,0 +1,15 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Jobs for engine/hub/web (Vitest), contracts/evm (Foundry) and contracts/ckb (ckb-testtool)
+      # are added as each package lands. Then scripts/test-summary writes docs/assets/test-summary.json.
+      - run: echo "scaffold only - no packages yet"
