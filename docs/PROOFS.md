@@ -165,7 +165,7 @@ flash drop never locks a buyer's money for a day.
 - **Product rule:** the hold Fairlock asks for is `entry window + draw buffer + hops`, clamped to
   `[2 h 40 min, 14 d - 4 h x hops]`. A presale longer than ~13 days must close and reopen; the drop
   designer refuses windows that don't fit. This also fixes the order of the three timeouts in the
-  USDT swap (PLAN.md ง4a): the ticket claim (T1) must expire before the Fiber hold (T2), and the hold
+  USDT swap (PLAN.md ยง4a): the ticket claim (T1) must expire before the Fiber hold (T2), and the hold
   before the USDT refund (T3).
 
 ---
@@ -215,6 +215,9 @@ is taken back after the timeout.
   ([contracts/ckb/.cargo/config.toml](../contracts/ckb/.cargo/config.toml)), and
   [scripts/check-lock-binary.ts](../scripts/check-lock-binary.ts) fails the build if an atomic ever
   comes back (`npm run contract:check`, also run as a test).
+  The first CI run then caught a second trap: cargo reads that config only when run *inside*
+  `contracts/ckb`, so a build from the repo root silently had 9 atomics again. Builds now go through
+  [scripts/build-lock.mjs](../scripts/build-lock.mjs), which always runs cargo there.
 - The organizer never needs the buyer to cooperate after the claim: the secret is public on chain the
   moment the ticket moves, so settlement can't be withheld by the buyer either.
 - **Not yet shown:** the ticket here is a cell typed by the devnet's genesis `simple_udt`, standing in for a
