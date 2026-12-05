@@ -17,7 +17,10 @@
     "proof:2": "tsx scripts/proofs/p2-tranches.ts",
     "proof:3": "tsx scripts/proofs/p3-mass-refund.ts",
     "proof:4": "tsx scripts/proofs/p4-hold-length.ts",
-    "proof:5": "tsx scripts/proofs/p5-spore-htlc.ts"
+    "proof:5": "tsx scripts/proofs/p5-ticket-htlc.ts",
+    "contract:build": "cargo build --release --target riscv64imac-unknown-none-elf -p htlc-lock --manifest-path contracts/ckb/Cargo.toml && cp contracts/ckb/target/riscv64imac-unknown-none-elf/release/htlc-lock contracts/ckb/build/htlc-lock",
+    "contract:test": "cargo test -p htlc-logic --manifest-path contracts/ckb/Cargo.toml",
+    "contract:check": "tsx scripts/check-lock-binary.ts"
   },
   "devDependencies": {
     "@ckb-ccc/core": "^1.24.0",

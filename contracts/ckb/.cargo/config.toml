@@ -1,0 +1,5 @@
+# CKB-VM implements RV64IMC (plus B in VM v2) but NOT the "A" (atomic) extension.
+# Without this flag rustc emits atomic instructions and the lock dies with InvalidInstruction
+# (we hit exactly that on the devnet: see docs/PROOFS.md, proof 5).
+[target.riscv64imac-unknown-none-elf]
+rustflags = ["-C", "target-feature=-a"]
