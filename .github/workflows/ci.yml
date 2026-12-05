@@ -1,7 +1,10 @@
 name: CI
+
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -10,6 +13,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Jobs for engine/hub/web (Vitest), contracts/evm (Foundry) and contracts/ckb (ckb-testtool)
-      # are added as each package lands. Then scripts/test-summary writes docs/assets/test-summary.json.
-      - run: echo "scaffold only - no packages yet"
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: riscv64imac-unknown-none-elf
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: TypeScript tests
+        run: npm test
+      - name: Ticket lock rule tests (Rust)
+        run: npm run contract:test
+      - name: Lock builds for CKB-VM, with no atomic instructions
+        run: |
+          cargo build --release --target riscv64imac-unknown-none-elf -p htlc-lock --manifest-path contracts/ckb/Cargo.toml
+          npx tsx scripts/check-lock-binary.ts contracts/ckb/target/riscv64imac-unknown-none-elf/release/htlc-lock
+          npm run contract:check
+      - name: Test summary (feeds the README badge)
+        run: npm run test:summary
+      - name: docs/TESTS.md must match the suite
+        run: |
+          npm run test:docs
+          git diff --exit-code docs/TESTS.md
