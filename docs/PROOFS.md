@@ -17,7 +17,7 @@ npm run proof:1        # or proof:2 ... proof:5
 |---|---|---|---|
 | 1 | Can a buyer-held-secret hold invoice be locked, then cancelled *while held*, or settled? | **Yes, both.** Refund in ~0.2 s, settle in ~0.13 s | [2026-12-05-p1-hold-lock.json](runs/2026-12-05-p1-hold-lock.json) |
 | 2 | Can one buyer bid for 10, win 4, and pay for exactly 4? | **Yes.** 10 held in 0.95 s; settle 4 + cancel 6 in 0.64 s; paid exactly 4 x price + fees | [2026-12-05-p2-tranches.json](runs/2026-12-05-p2-tranches.json) |
-| 3 | 500 concurrent holds, then mass refund | to do | |
+| 3 | Can 500 entries be held at once and all refunded together? | **Yes, with 8 channels.** One channel path holds 64. 500 held in 25 s; all 500 refunded in 40 s, every shannon back | [default](runs/2026-12-05-p3-mass-refund-default-channels.json), [8 channels](runs/2026-12-05-p3-mass-refund-eight-channels.json) |
 | 4 | How long can a hold last? | to do | |
 | 5 | Spore ticket under a sha256 HTLC lock on CKB, claimed by the preimage | to do | |
 
@@ -90,3 +90,41 @@ After the draw the organizer settles the tranches won and cancels the rest. The 
 
 **What we learned.** Settles and cancels can be sent together. Partial allocation costs nothing
 extra: no refund transaction, no float, and the buyer can check the 6 losing tranches simply failed.
+
+---
+
+## Proof 3: 500 entries held at once, then a mass refund
+
+**Why it matters.** A drop that sells out has hundreds of losing entries, all held at the same
+moment and all refunded at the same moment. This is the shape of the load, not an edge case.
+
+**What the script does** ([p3-mass-refund.ts](../scripts/proofs/p3-mass-refund.ts)): makes 500
+buyer secrets and 500 hold invoices (2 CKB each), pays all 500 in parallel, waits until each is
+either held or failed, then cancels every held entry at once and waits for every refund. It was run
+twice: on the normal devnet, then on [fairlock-wide.yml](../devnet/fairlock-wide.yml), which has
+8 parallel channels on each hop.
+
+**Result (2026-12-05, Fiber 0.10.1).**
+
+| Measure | 1 channel per hop | 8 channels per hop |
+|---|---|---|
+| Entries held at once | **64** of 500 | **500** of 500 |
+| Why the rest failed | `no path found` (436): a channel full of held TLCs drops out of routing | none |
+| Pay -> held (p50 / p95 / all) | 5.1 s / 5.2 s / 5.2 s | 15.8 s / 24.5 s / 24.9 s |
+| Held in TLCs | 128.1 CKB | 1,001 CKB |
+| Cancel all -> every payment `Failed` (p50 / p95 / all) | 8.5 s / 8.7 s / 8.7 s | 32.2 s / 40.0 s / **40.4 s** |
+| Buyer balance restored exactly | yes | **yes** |
+
+**What we learned.**
+- **Capacity is per channel, not per node.** One channel path held 64 entries at once. (The RPC docs give
+  125 as the default in-flight limit a node *accepts*; we measured 64 end to end and have not yet pinned
+  down which side sets it.) So an organizer needs about **one channel per 64 open entries**, or an LSP
+  that opens channels with a higher limit. Fairlock's hosted organizer accounts get this from the LSP;
+  the drop page refuses to open more entries than the organizer's channels can hold.
+- **Refunds are fast, but not free at scale.** One refund takes ~0.2 s (proof 1). 500 at once took
+  40 s here, where **one** laptop node plays all 500 buyers through one hub. In a real drop each buyer
+  has their own channel, so the load spreads, but we only claim what we measured: *a 500-entry drop's
+  losers were all refunded within 41 s, to the shannon.*
+- **The organizer's own server is a bottleneck before Fiber is.** At 500 parallel calls the node's RPC
+  answered `Too many connections`; the client now caps calls in flight and retries
+  ([rpc.ts](../src/fiber/rpc.ts), 6 tests).

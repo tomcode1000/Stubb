@@ -1,0 +1,35 @@
+{
+  "proof": "p3-mass-refund",
+  "run": "eight-channels",
+  "question": "How many entries can be held at once on this topology, and can they all be refunded together?",
+  "date": "2026-12-05",
+  "network": {
+    "fiber": "0.10.1",
+    "topology": "buyer -> hub -> organizer (devnet/fairlock.yml)",
+    "organizer_channels": 8
+  },
+  "result": "pass",
+  "entries_attempted": 500,
+  "price_shannons": "200000000",
+  "issue_all_invoices_ms": 782.5,
+  "held_at_once": 500,
+  "failed_before_hold": 0,
+  "unresolved_at_deadline": 0,
+  "send_errors": {},
+  "failure_reasons": {},
+  "time_to_hold_ms": {
+    "p50": 15806,
+    "p95": 24485.7,
+    "max": 24883.1
+  },
+  "pay_phase_total_ms": 24993.8,
+  "buyer_held_in_tlcs_shannons": "100100000000",
+  "cancel_rpc_errors": 0,
+  "refund_ms": {
+    "p50": 32240.4,
+    "p95": 40048.9,
+    "all_refunded": 40425.8
+  },
+  "still_pending_after_refund": 0,
+  "buyer_balance_restored_exactly": true
+}

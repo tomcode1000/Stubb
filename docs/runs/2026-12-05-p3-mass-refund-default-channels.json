@@ -1,0 +1,39 @@
+{
+  "proof": "p3-mass-refund",
+  "run": "default-channels",
+  "question": "How many entries can be held at once on this topology, and can they all be refunded together?",
+  "date": "2026-12-05",
+  "network": {
+    "fiber": "0.10.1",
+    "topology": "buyer -> hub -> organizer (devnet/fairlock.yml)",
+    "organizer_channels": 1
+  },
+  "result": "pass",
+  "entries_attempted": 500,
+  "price_shannons": "200000000",
+  "issue_all_invoices_ms": 953.6,
+  "held_at_once": 64,
+  "failed_before_hold": 436,
+  "unresolved_at_deadline": 0,
+  "send_errors": {
+    "send_payment: Send payment error: Failed to build route, PathFind error: no path found (code -32000)": 436
+  },
+  "failure_reasons": {
+    "Send payment error: Failed to build route, PathFind error: no path found": 436
+  },
+  "time_to_hold_ms": {
+    "p50": 5069.1,
+    "p95": 5237.2,
+    "max": 5238.6
+  },
+  "pay_phase_total_ms": 5346.7,
+  "buyer_held_in_tlcs_shannons": "12812800000",
+  "cancel_rpc_errors": 0,
+  "refund_ms": {
+    "p50": 8509.4,
+    "p95": 8730.9,
+    "all_refunded": 8731.6
+  },
+  "still_pending_after_refund": 0,
+  "buyer_balance_restored_exactly": true
+}
