@@ -20,7 +20,7 @@ for (const f of v.testResults) byFile[`test/${basename(f.name)}`] = f.assertionR
 let rust = { passed: 0, failed: 0 };
 let rustOutput = "";
 try {
-  rustOutput = execSync("cargo test -p htlc-logic --manifest-path contracts/ckb/Cargo.toml", { stdio: ["ignore", "pipe", "pipe"] }).toString();
+  rustOutput = execSync("cargo test -p htlc-logic", { cwd: "contracts/ckb", stdio: ["ignore", "pipe", "pipe"] }).toString();
 } catch (e) {
   rustOutput = `${e.stdout ?? ""}${e.stderr ?? ""}`;
 }

@@ -26,7 +26,7 @@ jobs:
         run: npm run contract:test
       - name: Lock builds for CKB-VM, with no atomic instructions
         run: |
-          cargo build --release --target riscv64imac-unknown-none-elf -p htlc-lock --manifest-path contracts/ckb/Cargo.toml
+          node scripts/build-lock.mjs --no-copy
           npx tsx scripts/check-lock-binary.ts contracts/ckb/target/riscv64imac-unknown-none-elf/release/htlc-lock
           npm run contract:check
       - name: Test summary; README test counts must already be right
