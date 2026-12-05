@@ -1,0 +1,30 @@
+# Proof 3, second run: the same three nodes, but 8 parallel channels on each hop.
+# Proof 3's first run found one channel path holds 64 entries at once. 8 x 64 = 512 >= 500.
+# In production this is the organizer's side of the LSP: one channel per ~64 concurrent entries.
+name: fairlock-wide
+
+nodes:
+  - name: buyer
+  - name: hub
+  - name: organizer
+
+channels:
+  - { from: buyer, to: hub, capacity_ckb: 5000 }
+  - { from: buyer, to: hub, capacity_ckb: 5000 }
+  - { from: buyer, to: hub, capacity_ckb: 5000 }
+  - { from: buyer, to: hub, capacity_ckb: 5000 }
+  - { from: buyer, to: hub, capacity_ckb: 5000 }
+  - { from: buyer, to: hub, capacity_ckb: 5000 }
+  - { from: buyer, to: hub, capacity_ckb: 5000 }
+  - { from: buyer, to: hub, capacity_ckb: 5000 }
+  - { from: hub, to: organizer, capacity_ckb: 5000 }
+  - { from: hub, to: organizer, capacity_ckb: 5000 }
+  - { from: hub, to: organizer, capacity_ckb: 5000 }
+  - { from: hub, to: organizer, capacity_ckb: 5000 }
+  - { from: hub, to: organizer, capacity_ckb: 5000 }
+  - { from: hub, to: organizer, capacity_ckb: 5000 }
+  - { from: hub, to: organizer, capacity_ckb: 5000 }
+  - { from: hub, to: organizer, capacity_ckb: 5000 }
+
+funding:
+  per_node_ckb: 300000
