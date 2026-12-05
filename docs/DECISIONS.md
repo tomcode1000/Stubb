@@ -47,6 +47,7 @@ money conditionally and releasing or returning it instantly), not from a categor
 | Holds run **2 h 40 min to ~13.7 days** through one hub, not 16 h to 14 days (proof 4) | Hold = entry window + draw buffer + hops, clamped to that range. Presales over ~13 days close and reopen. Flash drops become possible. |
 | The node's RPC refuses bursts (`Too many connections`) at 500 parallel calls | The client caps calls in flight and retries busy replies. |
 | CKB-VM has **no atomic instructions** (proof 5) | The lock is built with `target-feature=-a`, and every binary is checked in CI. |
+| The draw gives bots their share of entries, but holding money costs them only $4–34, so it doesn't deter them ([EVAL.md](EVAL.md)) | We don't claim Fairlock stops bots. The core sells **trust** (no fake tickets, no fake alerts, no overselling); the auction mode, after the core, is the answer to scalping. |
 
 ## 5. Considered and deferred
 
