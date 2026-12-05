@@ -19,7 +19,7 @@ npm run proof:1        # or proof:2 ... proof:5
 | 2 | Can one buyer bid for 10, win 4, and pay for exactly 4? | **Yes.** 10 held in 0.95 s; settle 4 + cancel 6 in 0.64 s; paid exactly 4 x price + fees | [2026-12-05-p2-tranches.json](runs/2026-12-05-p2-tranches.json) |
 | 3 | Can 500 entries be held at once and all refunded together? | **Yes, with 8 channels.** One channel path holds 64. 500 held in 25 s; all 500 refunded in 40 s, every shannon back | [default](runs/2026-12-05-p3-mass-refund-default-channels.json), [8 channels](runs/2026-12-05-p3-mass-refund-eight-channels.json) |
 | 4 | How short and how long can a hold be? | **2 h 40 min to 13.7 days** through one hub (not the documented 16 h to 14 d) | [2026-12-05-p4-hold-length.json](runs/2026-12-05-p4-hold-length.json) |
-| 5 | Spore ticket under a sha256 HTLC lock on CKB, claimed by the preimage | to do | |
+| 5 | Can one secret both claim the ticket on CKB L1 and settle the Fiber payment, with no way to steal either? | **Yes.** 6 attacks refused on chain; claim reveals the secret; organizer settles Fiber with it; unclaimed ticket returns after timeout | [2026-12-05-p5-ticket-htlc.json](runs/2026-12-05-p5-ticket-htlc.json) |
 
 ---
 
@@ -167,3 +167,56 @@ flash drop never locks a buyer's money for a day.
   designer refuses windows that don't fit. This also fixes the order of the three timeouts in the
   USDT swap (PLAN.md §4a): the ticket claim (T1) must expire before the Fiber hold (T2), and the hold
   before the USDT refund (T3).
+
+---
+
+## Proof 5: one secret settles the payment and claims the ticket
+
+**Why it matters.** This is what makes a Fairlock ticket impossible to fake or double-sell. The ticket
+lives on CKB L1 under a lock that opens only with the buyer's secret, the *same* secret that settles
+the buyer's Fiber payment. The buyer cannot get the ticket without paying, and the organizer cannot
+take the money without handing over the ticket.
+
+**The lock** ([contracts/ckb/htlc-logic/src/lib.rs](../contracts/ckb/htlc-logic/src/lib.rs), 13 rule
+tests; on-chain wrapper [htlc-lock/src/main.rs](../contracts/ckb/htlc-lock/src/main.rs)). Args are
+`payment_hash | buyer lock hash | organizer lock hash | timeout since` (104 bytes).
+- **Claim:** the witness carries the 32-byte secret, `sha256(secret) == payment_hash`, and the ticket must
+  go to the **buyer's** lock at the same output index, **keeping its type**. Binding the recipient matters:
+  once the secret is used on Fiber, the organizer and route nodes know it, and must not be able to use it
+  to take the ticket.
+- **Refund:** no secret, the input's `since` equals the timeout (so consensus refuses it early), and the
+  ticket goes back to the organizer.
+
+**What the script does** ([p5-ticket-htlc.ts](../scripts/proofs/p5-ticket-htlc.ts)): deploys the lock to
+the devnet chain, holds a Fiber payment on `H`, mints ticket #1 under `HTLC(H, buyer, organizer, 4 blocks)`,
+tries six attacks, lets the buyer claim, then has the organizer **read the secret off the buyer's claim
+transaction** and settle the Fiber invoice with it. Ticket #2's Fiber hold is cancelled, and the ticket
+is taken back after the timeout.
+
+**Result (2026-12-05, Fiber 0.10.1 + devnet CKB): pass.**
+
+| Step | Outcome |
+|---|---|
+| Lock deployed | 35,296 bytes, code hash `0x2b6922bc5f5429e7...`, tx `0x3c7cf741388a28f4...` |
+| Wrong secret | refused, lock exit **7** (`WrongSecret`) |
+| Right secret, ticket sent to an attacker | refused, exit **9** (`WrongRecipient`) |
+| Right secret, ticket sent to the organizer | refused, exit **9** |
+| Right secret, ticket's type dropped | refused, exit **10** (`TypeChanged`) |
+| Refund with the wrong `since` | refused, exit **11** (`WrongSince`) |
+| Refund before the timeout | refused by consensus: `Immature ... since requirement` |
+| Buyer claims with the secret | committed in block 374; the ticket is now the buyer's |
+| Organizer reads the secret from the claim witness | matches `H`; **Fiber invoice settled with it: `Success`** |
+| Ticket #2: Fiber hold cancelled | buyer refunded on Fiber |
+| Ticket #2: refund after 4 blocks | committed in block 387; the ticket is back with the organizer, type intact |
+
+**What we learned.**
+- **CKB-VM has no atomic instructions.** The first build crashed on chain with `InvalidInstruction`
+  (opcode `0x2F`, a RISC-V atomic). The lock is now built with `target-feature=-a`
+  ([contracts/ckb/.cargo/config.toml](../contracts/ckb/.cargo/config.toml)), and
+  [scripts/check-lock-binary.ts](../scripts/check-lock-binary.ts) fails the build if an atomic ever
+  comes back (`npm run contract:check`, also run as a test).
+- The organizer never needs the buyer to cooperate after the claim: the secret is public on chain the
+  moment the ticket moves, so settlement can't be withheld by the buyer either.
+- **Not yet shown:** the ticket here is a cell typed by the devnet's genesis `simple_udt`, standing in for a
+  Spore, because Spore isn't deployed on this devnet. The lock checks only that the type is *kept*, so a
+  Spore behaves the same, but we will show it with a real Spore on testnet before we claim it.

@@ -1,0 +1,75 @@
+{
+  "proof": "p5-ticket-htlc",
+  "question": "Can one buyer secret both claim the ticket on CKB L1 and settle the Fiber payment, with no way to steal either?",
+  "date": "2026-12-05",
+  "network": {
+    "fiber": "0.10.1",
+    "topology": "buyer -> hub -> organizer, plus the devnet CKB chain"
+  },
+  "result": "pass",
+  "lock": {
+    "binary": "contracts/ckb/build/htlc-lock",
+    "bytes": 35296,
+    "sha256": "0x33e1c9ca871ad7195feb06cba9930b35fbdcd05f87e15f74968376feecb42ad4",
+    "code_hash_blake2b": "0x2b6922bc5f5429e73f1bba13555d321723c1aacf23686ceecce6bbcd3f95962c",
+    "deploy_tx": "0x3c7cf741388a28f4a062e861b4cd5ee3ff0e25f203ae2d7fdcaf0ea7f3749f8f",
+    "timeout_since": "0x8000000000000004 (relative, 4 blocks)"
+  },
+  "ticket_stand_in": "cell typed by genesis simple_udt (Spore is not deployed on this devnet)",
+  "ticket_1": {
+    "payment_hash": "0xe9cbb786f574d884ff8accefce09627eb7057468e565aa82d879c09ed0063f8c",
+    "mint_tx": "0x4b7a311edf9c91d95bc4e78cfb02749ad0c35552aeb875e769402910573d9357",
+    "attacks": {
+      "wrong_secret": {
+        "refused": true,
+        "script_error_code": 7,
+        "reason": "Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code 7 on page https://nervosnetwork.github.io/ckb-script-er"
+      },
+      "right_secret_ticket_sent_to_attacker": {
+        "refused": true,
+        "script_error_code": 9,
+        "reason": "Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code 9 on page https://nervosnetwork.github.io/ckb-script-er"
+      },
+      "right_secret_ticket_sent_to_organizer": {
+        "refused": true,
+        "script_error_code": 9,
+        "reason": "Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code 9 on page https://nervosnetwork.github.io/ckb-script-er"
+      },
+      "right_secret_type_dropped": {
+        "refused": true,
+        "script_error_code": 10,
+        "reason": "Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code 10 on page https://nervosnetwork.github.io/ckb-script-e"
+      },
+      "refund_with_wrong_since": {
+        "refused": true,
+        "script_error_code": 11,
+        "reason": "Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code 11 on page https://nervosnetwork.github.io/ckb-script-e"
+      },
+      "refund_before_timeout": {
+        "refused": true,
+        "script_error_code": null,
+        "reason": "Client request error TransactionFailedToVerify: Verification failed Transaction(Immature(Inputs[0]): the transaction is immature because of the since requirement)"
+      }
+    },
+    "attacks_all_refused_as_expected": true,
+    "claim_tx": "0x6671ec02d969db1ff636ca4d997230868f4a6330584729bc4bd075f6bdca88a5",
+    "claim_block": 374,
+    "ticket_now_owned_by_buyer": true,
+    "secret_read_from_claim_witness_matches_hash": true,
+    "fiber_settled_with_revealed_secret": "Success"
+  },
+  "ticket_2": {
+    "payment_hash": "0xd0f9b15dceb9e7a24eabb97fbecd6c53a87ee4df4601f08c9f10558b32aa0eaa",
+    "mint_tx": "0x1e6c3c6301634d43c2fe30dd44e75ad8f5772167f84dae82351b719d441bc1bd",
+    "mint_block": 378,
+    "fiber_hold_cancelled_buyer_refunded": true,
+    "refund_before_timeout": {
+      "refused": true,
+      "script_error_code": null,
+      "reason": "Client request error TransactionFailedToVerify: Verification failed Transaction(Immature(Inputs[0]): the transaction is immature because of the since requirement)"
+    },
+    "refund_tx": "0xc19efe309c636c3623582206da8d27b81c8d691e0ec7b7278986364c54f7e4d3",
+    "refund_block": 387,
+    "ticket_back_with_organizer": true
+  }
+}
