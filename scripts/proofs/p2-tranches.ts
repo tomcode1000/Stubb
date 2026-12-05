@@ -4,7 +4,7 @@
  */
 import { ckb } from "../../src/fiber/hex.js";
 import { planTranches, splitTranches, trancheCost } from "../../src/drop/tranche.js";
-import { balances, balancesWhen, invoiceStatus, ms, nodes, now, paymentStatus, saveRun, today } from "./lib.js";
+import { balances, balancesWhen, invoiceStatus, ms, nodes, now, paymentStatus, saveRun, today, runProof } from "./lib.js";
 
 const UNIT = ckb(10);
 const QUANTITY = 10;
@@ -26,7 +26,7 @@ async function main() {
   await Promise.all(invoices.map((inv) => buyer.sendPayment(inv.invoice_address)));
   await Promise.all(tranches.map((t) => invoiceStatus(organizer, t.paymentHash, "Received", 60_000)));
   const allHeldMs = ms(t1);
-  const held = await balancesWhen(buyer, (b) => b.offeredTlc > 0n);
+  const held = await balancesWhen(buyer, (b) => b.offeredTlc > start.offeredTlc);
 
   const { settle, cancel } = splitTranches(tranches, WON);
   const t2 = now();
@@ -37,7 +37,7 @@ async function main() {
   const settled = await Promise.all(settle.map((t) => paymentStatus(buyer, t.paymentHash, ["Success", "Failed"], 60_000)));
   const cancelled = await Promise.all(cancel.map((t) => paymentStatus(buyer, t.paymentHash, ["Success", "Failed"], 60_000)));
   const resolveMs = ms(t2);
-  const end = await balancesWhen(buyer, (b) => b.offeredTlc === 0n && b.local < start.local);
+  const end = await balancesWhen(buyer, (b) => b.offeredTlc === start.offeredTlc && b.local < start.local);
 
   const fees = settled.reduce((s, p) => s + BigInt(p.fee), 0n);
   const paid = start.local - end.local;
@@ -46,7 +46,7 @@ async function main() {
     settled.every((p) => p.status === "Success") &&
     cancelled.every((p) => p.status === "Failed") &&
     paid === expected &&
-    held.offeredTlc >= UNIT * BigInt(QUANTITY);
+    held.offeredTlc - start.offeredTlc >= UNIT * BigInt(QUANTITY);
 
   const record = {
     proof: "p2-tranches",
@@ -59,7 +59,7 @@ async function main() {
     tranches_won: WON,
     issue_10_invoices_ms: issueMs,
     pay_to_all_10_held_ms: allHeldMs,
-    buyer_held_in_tlcs_shannons: held.offeredTlc,
+    buyer_held_in_tlcs_shannons: held.offeredTlc - start.offeredTlc,
     resolve_settle_4_cancel_6_ms: resolveMs,
     settled: settle.map((t, i) => ({ index: t.index, payment_hash: t.paymentHash, status: settled[i]!.status })),
     cancelled: cancel.map((t, i) => ({ index: t.index, payment_hash: t.paymentHash, status: cancelled[i]!.status })),
@@ -73,7 +73,4 @@ async function main() {
   if (!pass) process.exit(1);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+runProof(main);

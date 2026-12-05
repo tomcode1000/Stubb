@@ -20,7 +20,7 @@ import { ccc } from "@ckb-ccc/core";
 import { encodeHtlcArgs, HtlcError, relativeBlocks, scriptErrorCode } from "../../src/ckb/htlc.js";
 import { ckb } from "../../src/fiber/hex.js";
 import { newBuyerSecret, sha256Hex, verifyPreimage } from "../../src/fiber/secret.js";
-import { invoiceStatus, nodes, paymentStatus, saveRun, today } from "./lib.js";
+import { invoiceStatus, nodes, paymentStatus, saveRun, today, runProof } from "./lib.js";
 
 const CKB_RPC = process.env.FAIRLOCK_CKB_RPC ?? "http://127.0.0.1:8114";
 /** fiber-forge's public devnet genesis key (it is in that package's source). Devnet only; never a real key. */
@@ -243,7 +243,4 @@ async function main() {
   if (!pass) process.exit(1);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+runProof(main);

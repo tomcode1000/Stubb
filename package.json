@@ -22,7 +22,8 @@
     "contract:test": "cargo test -p htlc-logic --manifest-path contracts/ckb/Cargo.toml",
     "contract:check": "tsx scripts/check-lock-binary.ts",
     "test:summary": "node scripts/test-summary.mjs",
-    "test:docs": "node scripts/test-docs.mjs"
+    "test:docs": "node scripts/test-docs.mjs",
+    "devnet:release": "tsx scripts/release-held.ts"
   },
   "devDependencies": {
     "@ckb-ccc/core": "^1.24.0",

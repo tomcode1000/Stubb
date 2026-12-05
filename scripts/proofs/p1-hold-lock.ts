@@ -13,7 +13,7 @@
 import { ckb } from "../../src/fiber/hex.js";
 import { FiberRpcError } from "../../src/fiber/rpc.js";
 import { newBuyerSecret, verifyPreimage } from "../../src/fiber/secret.js";
-import { balances, balancesWhen, invoiceStatus, ms, nodes, now, paymentStatus, saveRun, today } from "./lib.js";
+import { balances, balancesWhen, invoiceStatus, ms, nodes, now, paymentStatus, saveRun, today, runProof } from "./lib.js";
 
 const PRICE = ckb(10);
 const { buyer, organizer } = nodes;
@@ -37,7 +37,7 @@ async function main() {
 
   // Path A: lock, then cancel while held.
   const a = await lock("fairlock proof 1A (losing entry)");
-  const held = await balancesWhen(buyer, (x) => x.offeredTlc > 0n);
+  const held = await balancesWhen(buyer, (x) => x.offeredTlc > start.offeredTlc);
   const tc = now();
   let cancelError: string | undefined;
   let cancelStatus: string | undefined;
@@ -49,7 +49,7 @@ async function main() {
   }
   const aPay = cancelError ? undefined : await paymentStatus(buyer, a.secret.paymentHash, ["Failed"]);
   const refundMs = ms(tc);
-  const afterCancel = await balancesWhen(buyer, (x) => x.offeredTlc === 0n);
+  const afterCancel = await balancesWhen(buyer, (x) => x.offeredTlc === start.offeredTlc);
 
   // Path B: lock, try a wrong preimage, then settle with the buyer's secret.
   const b = await lock("fairlock proof 1B (winning entry)");
@@ -65,7 +65,7 @@ async function main() {
   const bPay = await paymentStatus(buyer, b.secret.paymentHash, ["Success", "Failed"]);
   const settleMs = ms(ts);
   const bInvoice = await organizer.getInvoice(b.secret.paymentHash);
-  const end = await balancesWhen(buyer, (x) => x.offeredTlc === 0n && x.local < afterCancel.local);
+  const end = await balancesWhen(buyer, (x) => x.offeredTlc === start.offeredTlc && x.local < afterCancel.local);
   const fee = BigInt(bPay.fee);
 
   const cancelWorked = !cancelError && aPay?.status === "Failed" && afterCancel.local === start.local;
@@ -92,7 +92,7 @@ async function main() {
       buyer_payment_status_while_held: a.buyerStatusWhileHeld,
       buyer_local_balance_before: start.local,
       buyer_local_balance_while_held: held.local,
-      buyer_amount_held_in_tlc: held.offeredTlc,
+      buyer_amount_held_in_tlc: held.offeredTlc - start.offeredTlc,
       cancel_returned_status: cancelStatus ?? null,
       cancel_error: cancelError ?? null,
       buyer_payment_final: aPay?.status ?? null,
@@ -121,7 +121,4 @@ async function main() {
   if (record.result !== "pass") process.exit(1);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+runProof(main);

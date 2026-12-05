@@ -15,7 +15,7 @@
 import { ckb, fromHex, toHex } from "../../src/fiber/hex.js";
 import { FiberRpcError } from "../../src/fiber/rpc.js";
 import { newBuyerSecret } from "../../src/fiber/secret.js";
-import { invoiceStatus, nodes, paymentStatus, saveRun, today } from "./lib.js";
+import { invoiceStatus, nodes, paymentStatus, saveRun, today, runProof } from "./lib.js";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -156,7 +156,4 @@ async function main() {
   if (!pass) process.exit(1);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+runProof(main);

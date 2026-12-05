@@ -9,7 +9,7 @@
 import { ckb, toHex } from "../../src/fiber/hex.js";
 import { FiberRpcError } from "../../src/fiber/rpc.js";
 import { newBuyerSecret } from "../../src/fiber/secret.js";
-import { balances, balancesWhen, ms, nodes, now, saveRun, today } from "./lib.js";
+import { balances, balancesWhen, ms, nodes, now, saveRun, today, runProof } from "./lib.js";
 
 const ENTRIES = Number(process.argv[2] ?? 500);
 const LABEL = process.argv[3] ?? "default-channels";
@@ -123,7 +123,4 @@ async function main() {
   if (!pass) process.exit(1);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+runProof(main);

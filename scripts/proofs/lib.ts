@@ -71,3 +71,37 @@ export function saveRun(slug: string, record: RunRecord): string {
 }
 
 export const today = (): string => new Date().toISOString().slice(0, 10);
+
+/**
+ * Cancels every invoice whose payment is still held at the organizer, so the buyer's money goes back.
+ * A proof that crashes mid-way can leave a hold behind, and Fiber keeps it until it expires (up to
+ * ~14 days), which skews the next run. Returns how many holds were released.
+ */
+export async function releaseHeld(): Promise<number> {
+  const { channels } = await nodes.organizer.listChannels();
+  const held = new Set<Hex>();
+  for (const c of channels) {
+    for (const t of (c.pending_tlcs as Array<{ payment_hash: Hex; status: Record<string, string> }>) ?? []) {
+      if (t.status.Inbound === "Committed") held.add(t.payment_hash);
+    }
+  }
+  let released = 0;
+  for (const hash of held) {
+    const ok = await nodes.organizer.cancelInvoice(hash).then(() => true, () => false);
+    if (ok) released++;
+  }
+  if (released) await balancesWhen(nodes.buyer, (b) => b.offeredTlc === 0n, 30_000).catch(() => undefined);
+  return released;
+}
+
+/** Runs a proof: releases leftovers first, and again if the proof throws, then exits non-zero. */
+export function runProof(main: () => Promise<void>): void {
+  releaseHeld()
+    .then((n) => n && console.log(`released ${n} leftover hold(s) from earlier runs`))
+    .then(main)
+    .catch(async (e: unknown) => {
+      console.error(e);
+      await releaseHeld().catch(() => 0);
+      process.exit(1);
+    });
+}
