@@ -16,7 +16,8 @@
     "proof:1": "tsx scripts/proofs/p1-hold-lock.ts",
     "proof:2": "tsx scripts/proofs/p2-tranches.ts",
     "proof:3": "tsx scripts/proofs/p3-mass-refund.ts",
-    "proof:4": "tsx scripts/proofs/p4-hold-length.ts"
+    "proof:4": "tsx scripts/proofs/p4-hold-length.ts",
+    "proof:5": "tsx scripts/proofs/p5-spore-htlc.ts"
   },
   "devDependencies": {
     "@truthixify/fiber-forge": "^0.4.1",

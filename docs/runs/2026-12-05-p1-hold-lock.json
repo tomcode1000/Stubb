@@ -1,0 +1,41 @@
+{
+  "proof": "p1-hold-lock",
+  "question": "Can a buyer-held-secret hold invoice be locked, then cancelled while held, or settled?",
+  "date": "2026-12-05",
+  "network": {
+    "fiber": "0.10.1",
+    "topology": "buyer -> hub -> organizer (devnet/fairlock.yml)"
+  },
+  "result": "pass",
+  "price_shannons": "1000000000",
+  "pathA_cancel_while_held": {
+    "payment_hash": "0x9a5b8c7b81aa60944712b7b7ce364b327112d37c0a7b6a2d62c0664af7362fe8",
+    "invoice_issue_ms": 16.9,
+    "pay_to_held_ms": 157.8,
+    "organizer_status_while_held": "Received",
+    "buyer_payment_status_while_held": "Inflight",
+    "buyer_local_balance_before": "9988999000000",
+    "buyer_local_balance_while_held": "9988999000000",
+    "buyer_amount_held_in_tlc": "1001000000",
+    "cancel_returned_status": "Cancelled",
+    "cancel_error": null,
+    "buyer_payment_final": "Failed",
+    "cancel_to_refund_ms": 217.2,
+    "buyer_local_balance_after_cancel": "9988999000000",
+    "refunded_in_full": true
+  },
+  "pathB_settle": {
+    "payment_hash": "0x55c4d6636dec57699a671a3c85a1ebf27d355cdc64f4e114b094611260da1234",
+    "pay_to_held_ms": 100,
+    "wrong_preimage_refused": true,
+    "wrong_preimage_error": "settle_invoice: Hash mismatch (code -32000)",
+    "settle_to_success_ms": 131.5,
+    "buyer_payment_final": "Success",
+    "organizer_invoice_final": "Paid",
+    "preimage_returned_matches_buyer_secret": true,
+    "routing_fee_shannons": "1000000",
+    "buyer_local_balance_after_settle": "9987998000000",
+    "buyer_paid_total_shannons": "1001000000",
+    "buyer_paid_equals_price_plus_fee": true
+  }
+}
