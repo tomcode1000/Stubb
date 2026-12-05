@@ -1,0 +1,75 @@
+{
+  "proof": "p2-tranches",
+  "question": "Can one buyer's 10 tranche payments be held, then exactly 4 settled and 6 cancelled?",
+  "date": "2026-12-05",
+  "network": {
+    "fiber": "0.10.1",
+    "topology": "buyer -> hub -> organizer (devnet/fairlock.yml)"
+  },
+  "result": "pass",
+  "unit_price_shannons": "1000000000",
+  "tranches_bid": 10,
+  "tranches_won": 4,
+  "issue_10_invoices_ms": 149.4,
+  "pay_to_all_10_held_ms": 945.8,
+  "buyer_held_in_tlcs_shannons": "10010000000",
+  "resolve_settle_4_cancel_6_ms": 642.1,
+  "settled": [
+    {
+      "index": 0,
+      "payment_hash": "0x74409a456f9c1ecbfe48e93b1cf0406e863e44f1e41c554d4d035eae18b50293",
+      "status": "Success"
+    },
+    {
+      "index": 1,
+      "payment_hash": "0x9d69da04c8a1d6207fbaec1b48cf0f97f6a1671884095918c11a7431fb10a8d5",
+      "status": "Success"
+    },
+    {
+      "index": 2,
+      "payment_hash": "0xeec3243e36e8f825f85cb15d313361c173c7386f0b33688370ee1097918886d2",
+      "status": "Success"
+    },
+    {
+      "index": 3,
+      "payment_hash": "0xa9836fef88d6977de771bbcaad7cfc6b23d447a63d1ede5e84aa70c5d0ff3ea0",
+      "status": "Success"
+    }
+  ],
+  "cancelled": [
+    {
+      "index": 4,
+      "payment_hash": "0xb16cba8a587ba10284c0f3a37b4bbd63fdd37172791343bb1aea29bc5cc3a179",
+      "status": "Failed"
+    },
+    {
+      "index": 5,
+      "payment_hash": "0x68dc8a4065304d3846b44604355d4a7c4d747ee5117faec4cff0b0c4202927b0",
+      "status": "Failed"
+    },
+    {
+      "index": 6,
+      "payment_hash": "0x9e75fd059c77250f1faecf5d9b7adc145cb6a910984dead56406b389af9586b5",
+      "status": "Failed"
+    },
+    {
+      "index": 7,
+      "payment_hash": "0xfc69e51856977a2cf7afd5963483b2689d2330703e7342493da21b17d6c92696",
+      "status": "Failed"
+    },
+    {
+      "index": 8,
+      "payment_hash": "0x9a8268b0d4de2162360e78f4d0d965235949709b320153bf23fd26dc9abac54f",
+      "status": "Failed"
+    },
+    {
+      "index": 9,
+      "payment_hash": "0xe7b35b927be4c64e5c3aa0b658c8029e9544f8c0b0aecacf10665e015c8b0098",
+      "status": "Failed"
+    }
+  ],
+  "routing_fees_shannons": "4000000",
+  "buyer_paid_shannons": "4004000000",
+  "expected_4_x_price_plus_fees_shannons": "4004000000",
+  "buyer_paid_exactly_for_4": true
+}

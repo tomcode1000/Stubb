@@ -16,7 +16,7 @@ npm run proof:1        # or proof:2 ... proof:5
 | # | Question | Answer | Run |
 |---|---|---|---|
 | 1 | Can a buyer-held-secret hold invoice be locked, then cancelled *while held*, or settled? | **Yes, both.** Refund in ~0.2 s, settle in ~0.13 s | [2026-12-05-p1-hold-lock.json](runs/2026-12-05-p1-hold-lock.json) |
-| 2 | Tranches: settle 4 of 10, cancel 6 | to do | |
+| 2 | Can one buyer bid for 10, win 4, and pay for exactly 4? | **Yes.** 10 held in 0.95 s; settle 4 + cancel 6 in 0.64 s; paid exactly 4 x price + fees | [2026-12-05-p2-tranches.json](runs/2026-12-05-p2-tranches.json) |
 | 3 | 500 concurrent holds, then mass refund | to do | |
 | 4 | How long can a hold last? | to do | |
 | 5 | Spore ticket under a sha256 HTLC lock on CKB, claimed by the preimage | to do | |
@@ -55,6 +55,38 @@ and winners must pay by revealing the secret only they hold.
 **What we learned.**
 - The Fiber 0.10.1 RPC docs say `cancel_invoice` works "only when invoice is in status `Open`".
   In practice it also cancels a **held** (`Received`) invoice and the TLC is failed back to the payer.
-  Fairlock depends on this, so this proof runs in CI against the devnet before each release.
+  Fairlock depends on this, so it is the first thing to rerun after any Fiber upgrade.
 - Channel balances update a moment *after* the payment reports its final status. Anything that shows
   a buyer their balance must wait for the commitment, not trust the first read (see `balancesWhen`).
+
+---
+
+## Proof 2: tranches (bid 10, win 4)
+
+**Why it matters.** Real buyers want more than one ticket: a promoter's table, a family, a fund's
+allocation in a token sale. If a buyer asks for 10 and the draw gives them 4, the usual answer is
+"take all 10, refund 6 later", which is exactly the float organizers keep and buyers chase.
+Fairlock splits a bid into **tranches**: one hold payment per ticket, each with its own secret.
+After the draw the organizer settles the tranches won and cancels the rest. The 6 never leave the buyer.
+
+**What the script does** ([p2-tranches.ts](../scripts/proofs/p2-tranches.ts), planner in
+[src/drop/tranche.ts](../src/drop/tranche.ts)):
+
+1. `planTranches(10, 10 CKB)` makes 10 secrets; the organizer issues 10 hold invoices at once.
+2. The buyer pays all 10 in parallel. Wait until all 10 are `Received`.
+3. `splitTranches(tranches, 4)`: settle tranches 0-3, cancel 4-9, **all in parallel**.
+4. Check that 4 payments end `Success` and 6 end `Failed`, and that the buyer paid exactly
+   `4 x 10 CKB + routing fees`.
+
+**Result (2026-12-05, Fiber 0.10.1): pass.**
+
+| Measure | Value |
+|---|---|
+| Issue 10 hold invoices | 149 ms |
+| Pay -> all 10 held | 946 ms |
+| Held while waiting for the draw | 100.1 CKB in offered TLCs (10 x (10 CKB + 0.01 fee)) |
+| Settle 4 + cancel 6, until every payment is final | **642 ms** |
+| Buyer paid | 40.04 CKB = 4 x 10 CKB + 4 x 0.01 CKB fees, **exactly** |
+
+**What we learned.** Settles and cancels can be sent together. Partial allocation costs nothing
+extra: no refund transaction, no float, and the buyer can check the 6 losing tranches simply failed.
