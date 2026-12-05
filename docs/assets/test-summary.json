@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-05T15:01:15.014Z",
-  "tests": 55,
-  "passing": 55,
+  "generatedAt": "2026-12-05T15:50:57.462Z",
+  "tests": 75,
+  "passing": 75,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 42,
+      "passing": 62,
       "failing": 0
     },
     "rust": {
@@ -15,6 +15,8 @@
   },
   "byFile": {
     "test/check-lock-binary.test.ts": 2,
+    "test/draw.test.ts": 14,
+    "test/fairness.test.ts": 6,
     "test/hex.test.ts": 3,
     "test/htlc-args.test.ts": 6,
     "test/rpc.test.ts": 14,

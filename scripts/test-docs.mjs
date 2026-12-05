@@ -11,6 +11,8 @@ const about = {
   "test/secret.test.ts": "The buyer's secret and its sha256 (the hash every hold invoice and ticket lock uses).",
   "test/hex.test.ts": "Fiber's hex-encoded numbers and CKB/shannon conversion.",
   "test/rpc.test.ts": "The typed Fiber RPC client: hold-invoice params, errors, and behaviour under load.",
+  "test/draw.test.ts": "The verifiable draw: reproducible, order-independent, unbiased, and refuses a wrong seed.",
+  "test/fairness.test.ts": "The fairness model behind docs/EVAL.md.",
   "test/tranche.test.ts": "Tranche bids: one hold payment per ticket, settle k and cancel the rest.",
   "test/htlc-args.test.ts": "Encoding the ticket lock's args exactly as the Rust lock reads them.",
   "test/check-lock-binary.test.ts": "The committed lock binary has no RISC-V atomics (CKB-VM rejects them).",

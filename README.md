@@ -1,6 +1,6 @@
 # Fairlock
 
-![tests](https://img.shields.io/badge/tests-55%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-75%20passing-brightgreen)
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-5%20of%205-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 
@@ -9,8 +9,8 @@ instead of sending it. Losers get it back in under a second. Winners swap their 
 on-chain ticket using a secret only they hold, so tickets can't be faked or sold twice.
 
 > **Status, Dec 5 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
-> network and CKB devnet. The drop app itself (create, enter, draw, gate) is being built now.
-> Demo video and hosted page: not yet.
+> network and CKB devnet, and the verifiable draw is built. The drop app (create, enter, gate) is
+> being built now. Demo video and hosted page: not yet.
 
 ## How it uses Fiber
 
@@ -22,8 +22,18 @@ on-chain ticket using a secret only they hold, so tickets can't be faked or sold
 | Claim | The ticket sits on CKB L1 under a lock that opens with the same secret. Claiming it reveals the secret; the organizer settles the Fiber payment with it. | [Proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket) |
 | Window | A hold lasts 2 h 40 min to 13.7 days through one hub, so that bounds a drop. | [Proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be) |
 
-Every proof saves its raw results in [docs/runs/](docs/runs/). Why we chose this design, and what the
-proofs changed: [docs/DECISIONS.md](docs/DECISIONS.md).
+Every proof saves its raw results in [docs/runs/](docs/runs/).
+
+## More evidence
+
+| Question | Answer |
+|---|---|
+| Can the organizer rig the draw? | No: seed committed first, entry list frozen, Bitcoin block mixed in; unbiased, 14 tests. [docs/MATH.md](docs/MATH.md#4-the-draw-is-fair-and-the-organizer-cant-steer-it) |
+| Does Fairlock stop bots? | It stops *speed* bots, not scalping: bots win their share of entries; only an auction removes resale profit. [docs/EVAL.md](docs/EVAL.md) |
+| Who is it for, and how big is it? | [docs/MARKET.md](docs/MARKET.md) (TAM/SAM/SOM with every assumption marked) |
+| How can it be attacked? | [docs/SECURITY.md](docs/SECURITY.md) |
+| Why this design? | [docs/DECISIONS.md](docs/DECISIONS.md) |
+| Where does each number come from? | [docs/REFERENCES.md](docs/REFERENCES.md): 17 outside sources, 6 of our runs; CI fails on a broken citation |
 
 ## What is real, and what is not
 
@@ -44,11 +54,13 @@ proofs changed: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ```bash
 npm install
-npm test                 # 42 TypeScript tests
+npm test                 # 62 TypeScript tests
 npm run contract:test    # 13 Rust tests of the ticket lock's rules
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5; each writes docs/runs/<date>-<proof>.json
 npm run devnet:down
+npm run eval:fairness    # fairness evaluation, no devnet needed
+npm run docs:check       # every doc link and citation resolves
 ```
 
 Proof 3 (500 entries) needs 8 channels per hop:
@@ -85,8 +97,9 @@ FAIRLOCK_CKB_RPC=http://127.0.0.1:8114
 
 | Path | What it is |
 |---|---|
-| [src/](src/) | Fiber client, buyer secrets, tranche bids, ticket lock args |
+| [src/](src/) | Fiber client, buyer secrets, tranche bids, verifiable draw, ticket lock args |
 | [contracts/ckb/](contracts/ckb/) | Ticket lock: rules (`htlc-logic`) and the on-chain binary (`htlc-lock`) |
 | [scripts/proofs/](scripts/proofs/) | The five proofs |
-| [docs/](docs/) | [PROOFS](docs/PROOFS.md), [DECISIONS](docs/DECISIONS.md), [TESTS](docs/TESTS.md), [runs](docs/runs/) |
+| [src/sim/](src/sim/) | Fairness model used by the evaluation |
+| [docs/](docs/) | [PROOFS](docs/PROOFS.md), [EVAL](docs/EVAL.md), [MATH](docs/MATH.md), [MARKET](docs/MARKET.md), [SECURITY](docs/SECURITY.md), [DECISIONS](docs/DECISIONS.md), [REFERENCES](docs/REFERENCES.md), [TESTS](docs/TESTS.md), [runs](docs/runs/) |
 | [PLAN.md](PLAN.md) | Build plan and scope |

@@ -13,7 +13,7 @@ LSP note). Status: **done**, **ongoing** (a habit kept on every change), or **to
 | Simple, elegant UI; core flow easy to find | The web app will have four screens only: create drop, drop page, my ticket, gate. | to do (Dec 9–11) |
 | Demo runnable locally; full flow verified; mark anything mocked | `npm run devnet:up` + proofs run locally; README "What is real, and what is not" names the ticket stand-in. | done for proofs; repeat for the app |
 | Useful README: what, how it uses Fiber, requirements, exact steps, config, limitations | README has exactly those sections, nothing else. | done; **the founder rewrites it in their own words** before submitting |
-| Test what matters: main flow and failure cases | Proofs cover held/cancel/settle, partial wins, 500 refunds, hold limits and six theft attempts; 55 unit/rule tests. | ongoing |
+| Test what matters: main flow and failure cases | Proofs cover held/cancel/settle, partial wins, 500 refunds, hold limits and six theft attempts; 75 unit/rule tests, including the draw's fairness. | ongoing |
 | Run the README commands from a fresh checkout | Done 2026-12-05 for install, tests and lock tests (see below). Repeat on Dec 13 for the whole app. | done once; to do again |
 | Don't submit what you can't explain | Same as the first row. | ongoing |
 | Don't turn every suggestion into a feature | Scope rule in PLAN.md §0; "Considered and deferred" in DECISIONS.md (e.g. post-quantum). | ongoing |
@@ -28,11 +28,11 @@ LSP note). Status: **done**, **ongoing** (a habit kept on every change), or **to
 |---|---|---|
 | Start from a real, painful, frequent problem; **talk to customers** | Problem sourced in PLAN.md §2. Customer conversations: message 10 Lagos party promoters and 10 buyers; log every answer in docs/VALIDATION.md. | **to do (founder)** |
 | Clear value proposition, benefits not tech | README's first lines say what a buyer gets, not how. | done |
-| Product–market fit = users return without rewards | Measure repeat organizers and repeat buyers once live; no token incentives in the design. | to do (MARKET.md) |
-| Market size, UX, security, regulation, funding | docs/MARKET.md (TAM/SAM/SOM with assumptions) and the security/regulation section. | to do |
+| Product–market fit = users return without rewards | Signals defined in [MARKET.md](MARKET.md) §5 (repeat promoters, repeat buyers, no rebates); measured once live. | defined; measure when live |
+| Market size, UX, security, regulation, funding | [MARKET.md](MARKET.md) (TAM/SAM/SOM, every assumption marked), [SECURITY.md](SECURITY.md) (attacks, gaps, questions for a lawyer). | done |
 | Build, measure, learn | Proofs changed the design five times (DECISIONS.md §4). | ongoing |
 | Investors want **complementary teams, not solo founders** | Add a non-developer co-founder (a Lagos promoter or event marketer) before the submission quest. | **to do (founder)** |
-| Revenue model: recurring revenue, margins, CAC | docs/MARKET.md: per-ticket fee, organizer plans, costs per drop. | to do |
+| Revenue model: recurring revenue, margins, CAC | [MARKET.md](MARKET.md) §6–7 and [MATH.md](MATH.md) §8: 2% per settled ticket, costs, promoter-led acquisition. | done |
 | Use CCC for transactions; Spore for assets | CCC builds every CKB transaction in proof 5; real Spore on testnet next. | in progress |
 
 ## Fiber LSP
