@@ -33,6 +33,8 @@ jobs:
         run: |
           npm run test:summary
           git diff --exit-code README.md
+      - name: Every doc link, heading and [R]/[M] citation resolves
+        run: npm run docs:check
       - name: docs/TESTS.md must match the suite
         run: |
           npm run test:docs
