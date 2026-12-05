@@ -44,24 +44,91 @@ export interface PaymentResult {
   last_updated_at: Hex;
 }
 
-export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ json(): Promise<unknown> }>;
+export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ text(): Promise<string> }>;
+
+export interface ClientOptions {
+  /** Most RPC calls in flight at once. The node's HTTP server refuses bursts ("Too many connections"). */
+  maxConcurrent?: number;
+  /** How many times to retry a call the server refused because it was busy. */
+  busyRetries?: number;
+  /** First retry delay in ms; doubles each retry. */
+  retryDelayMs?: number;
+}
+
+/** The node answered with something that is not JSON-RPC (for example a plain-text "busy" reply). */
+export class FiberTransportError extends Error {
+  constructor(
+    readonly method: string,
+    readonly body: string,
+  ) {
+    super(`${method}: node replied with non-JSON: ${body.slice(0, 80)}`);
+    this.name = "FiberTransportError";
+  }
+  get busy(): boolean {
+    return /too many/i.test(this.body);
+  }
+}
 
 export class FiberClient {
   private nextId = 1;
+  private active = 0;
+  private readonly queue: Array<() => void> = [];
+  private readonly maxConcurrent: number;
+  private readonly busyRetries: number;
+  private readonly retryDelayMs: number;
 
   constructor(
     readonly url: string,
     private readonly fetchImpl: Fetch = fetch as unknown as Fetch,
-  ) {}
+    options: ClientOptions = {},
+  ) {
+    this.maxConcurrent = options.maxConcurrent ?? 32;
+    this.busyRetries = options.busyRetries ?? 6;
+    this.retryDelayMs = options.retryDelayMs ?? 50;
+    if (!Number.isInteger(this.maxConcurrent) || this.maxConcurrent < 1) throw new RangeError("maxConcurrent must be >= 1");
+  }
+
+  /** Calls currently waiting for a free slot (for tests and monitoring). */
+  get waiting(): number {
+    return this.queue.length;
+  }
+
+  private async slot<T>(work: () => Promise<T>): Promise<T> {
+    if (this.active >= this.maxConcurrent) await new Promise<void>((resolve) => this.queue.push(resolve));
+    this.active++;
+    try {
+      return await work();
+    } finally {
+      this.active--;
+      this.queue.shift()?.();
+    }
+  }
 
   async call<T>(method: string, params: unknown = {}): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.slot(() => this.once<T>(method, params));
+      } catch (e) {
+        if (!(e instanceof FiberTransportError && e.busy) || attempt >= this.busyRetries) throw e;
+        await new Promise((r) => setTimeout(r, this.retryDelayMs * 2 ** attempt));
+      }
+    }
+  }
+
+  private async once<T>(method: string, params: unknown): Promise<T> {
     const id = this.nextId++;
     const response = await this.fetchImpl(this.url, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id, method, params: [params] }),
     });
-    const body = (await response.json()) as { result?: T; error?: { code: number; message: string } };
+    const text = await response.text();
+    let body: { result?: T; error?: { code: number; message: string } };
+    try {
+      body = JSON.parse(text);
+    } catch {
+      throw new FiberTransportError(method, text);
+    }
     if (body.error) throw new FiberRpcError(method, body.error.code, body.error.message);
     return body.result as T;
   }

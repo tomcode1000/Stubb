@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FiberClient, FiberRpcError, holdInvoiceParams, waitFor, type Fetch } from "../src/fiber/rpc.js";
+import { FiberClient, FiberRpcError, FiberTransportError, holdInvoiceParams, waitFor, type Fetch } from "../src/fiber/rpc.js";
 
 const HASH = `0x${"11".repeat(32)}` as const;
 
 function fakeFetch(reply: unknown, seen: unknown[] = []): Fetch {
   return async (_url, init) => {
     seen.push(JSON.parse(init.body));
-    return { json: async () => reply };
+    return { text: async () => JSON.stringify(reply) };
   };
 }
 
@@ -56,5 +56,61 @@ describe("waitFor", () => {
   });
   it("times out", async () => {
     await expect(waitFor(async () => undefined, 20, 5)).rejects.toThrow("timed out");
+  });
+});
+
+describe("FiberClient under load", () => {
+  it("never has more than maxConcurrent calls in flight", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const slow: Fetch = async () => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 2));
+      inFlight--;
+      return { text: async () => '{"result":1}' };
+    };
+    const client = new FiberClient("http://x", slow, { maxConcurrent: 4 });
+    const results = await Promise.all(Array.from({ length: 50 }, () => client.call("x")));
+    expect(results).toHaveLength(50);
+    expect(peak).toBe(4);
+    expect(client.waiting).toBe(0);
+  });
+
+  it("retries a busy reply, then succeeds", async () => {
+    let n = 0;
+    const busyTwice: Fetch = async () => ({ text: async () => (++n <= 2 ? "Too many connections" : '{"result":"ok"}') });
+    const client = new FiberClient("http://x", busyTwice, { retryDelayMs: 1 });
+    await expect(client.call("x")).resolves.toBe("ok");
+    expect(n).toBe(3);
+  });
+
+  it("gives up after busyRetries", async () => {
+    const alwaysBusy: Fetch = async () => ({ text: async () => "Too many connections" });
+    const client = new FiberClient("http://x", alwaysBusy, { busyRetries: 2, retryDelayMs: 1 });
+    const err = (await client.call("x").catch((e: unknown) => e)) as FiberTransportError;
+    expect(err).toBeInstanceOf(FiberTransportError);
+    expect(err.busy).toBe(true);
+  });
+
+  it("does not retry other non-JSON replies", async () => {
+    let n = 0;
+    const broken: Fetch = async () => ({ text: async () => (n++, "<html>bad gateway</html>") });
+    const client = new FiberClient("http://x", broken, { retryDelayMs: 1 });
+    const err = (await client.call("x").catch((e: unknown) => e)) as FiberTransportError;
+    expect(err).toBeInstanceOf(FiberTransportError);
+    expect(err.busy).toBe(false);
+    expect(n).toBe(1);
+  });
+
+  it("frees its slot when a call throws", async () => {
+    const fails: Fetch = async () => ({ text: async () => '{"error":{"code":1,"message":"x"}}' });
+    const client = new FiberClient("http://x", fails, { maxConcurrent: 1 });
+    await Promise.all(Array.from({ length: 5 }, () => client.call("x").catch(() => 0)));
+    expect(client.waiting).toBe(0);
+  });
+
+  it("refuses maxConcurrent below 1", () => {
+    expect(() => new FiberClient("http://x", undefined, { maxConcurrent: 0 })).toThrow(RangeError);
   });
 });
