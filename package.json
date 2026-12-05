@@ -23,7 +23,8 @@
     "contract:check": "tsx scripts/check-lock-binary.ts",
     "test:summary": "node scripts/test-summary.mjs",
     "test:docs": "node scripts/test-docs.mjs",
-    "devnet:release": "tsx scripts/release-held.ts"
+    "devnet:release": "tsx scripts/release-held.ts",
+    "eval:fairness": "tsx scripts/eval-fairness.ts"
   },
   "devDependencies": {
     "@ckb-ccc/core": "^1.24.0",
