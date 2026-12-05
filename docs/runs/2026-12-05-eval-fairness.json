@@ -1,0 +1,95 @@
+{
+  "eval": "eval-fairness",
+  "date": "2026-12-05",
+  "question": "How many tickets, and how much resale profit, go to bots under FCFS, Fairlock's draw, and a uniform-price auction?",
+  "scenario": {
+    "tickets": 500,
+    "humanEntries": 5000,
+    "price": 25,
+    "resaleMargin": 135.85,
+    "holdHours": 24,
+    "capitalRate": 0.1,
+    "draw_runs_per_row": 200
+  },
+  "sources": {
+    "bot_share_range": "Nike, Inside SNKRS bot protection (R1)",
+    "resale_margin": "Bhave & Budish, NBER w23770 (R7)"
+  },
+  "rows": [
+    {
+      "bot_share_of_entries": 0.1,
+      "bot_entries": 556,
+      "fcfs_worst_case": {
+        "bot_tickets": 500,
+        "bot_ticket_share": 1,
+        "scalper_profit_usd": 67925
+      },
+      "fairlock_draw": {
+        "bot_tickets_mean": 50.4,
+        "bot_tickets_range": [
+          32,
+          66
+        ],
+        "bot_ticket_share": 0.101,
+        "scalper_profit_usd": 6841.41
+      },
+      "uniform_price_auction": {
+        "bot_tickets": 0,
+        "scalper_profit_usd": 0,
+        "clearing_price_usd": 160.85
+      },
+      "bot_cost_to_hold_all_entries_usd": 3.81,
+      "break_even_non_refundable_entry_fee_usd": 12.23
+    },
+    {
+      "bot_share_of_entries": 0.3,
+      "bot_entries": 2143,
+      "fcfs_worst_case": {
+        "bot_tickets": 500,
+        "bot_ticket_share": 1,
+        "scalper_profit_usd": 67925
+      },
+      "fairlock_draw": {
+        "bot_tickets_mean": 148.9,
+        "bot_tickets_range": [
+          121,
+          175
+        ],
+        "bot_ticket_share": 0.298,
+        "scalper_profit_usd": 20231.46
+      },
+      "uniform_price_auction": {
+        "bot_tickets": 0,
+        "scalper_profit_usd": 0,
+        "clearing_price_usd": 160.85
+      },
+      "bot_cost_to_hold_all_entries_usd": 14.68,
+      "break_even_non_refundable_entry_fee_usd": 9.51
+    },
+    {
+      "bot_share_of_entries": 0.5,
+      "bot_entries": 5000,
+      "fcfs_worst_case": {
+        "bot_tickets": 500,
+        "bot_ticket_share": 1,
+        "scalper_profit_usd": 67925
+      },
+      "fairlock_draw": {
+        "bot_tickets_mean": 248.9,
+        "bot_tickets_range": [
+          217,
+          277
+        ],
+        "bot_ticket_share": 0.498,
+        "scalper_profit_usd": 33818.5
+      },
+      "uniform_price_auction": {
+        "bot_tickets": 0,
+        "scalper_profit_usd": 0,
+        "clearing_price_usd": 160.85
+      },
+      "bot_cost_to_hold_all_entries_usd": 34.25,
+      "break_even_non_refundable_entry_fee_usd": 6.79
+    }
+  ]
+}
