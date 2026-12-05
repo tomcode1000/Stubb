@@ -18,7 +18,7 @@ npm run proof:1        # or proof:2 ... proof:5
 | 1 | Can a buyer-held-secret hold invoice be locked, then cancelled *while held*, or settled? | **Yes, both.** Refund in ~0.2 s, settle in ~0.13 s | [2026-12-05-p1-hold-lock.json](runs/2026-12-05-p1-hold-lock.json) |
 | 2 | Can one buyer bid for 10, win 4, and pay for exactly 4? | **Yes.** 10 held in 0.95 s; settle 4 + cancel 6 in 0.64 s; paid exactly 4 x price + fees | [2026-12-05-p2-tranches.json](runs/2026-12-05-p2-tranches.json) |
 | 3 | Can 500 entries be held at once and all refunded together? | **Yes, with 8 channels.** One channel path holds 64. 500 held in 25 s; all 500 refunded in 40 s, every shannon back | [default](runs/2026-12-05-p3-mass-refund-default-channels.json), [8 channels](runs/2026-12-05-p3-mass-refund-eight-channels.json) |
-| 4 | How long can a hold last? | to do | |
+| 4 | How short and how long can a hold be? | **2 h 40 min to 13.7 days** through one hub (not the documented 16 h to 14 d) | [2026-12-05-p4-hold-length.json](runs/2026-12-05-p4-hold-length.json) |
 | 5 | Spore ticket under a sha256 HTLC lock on CKB, claimed by the preimage | to do | |
 
 ---
@@ -120,7 +120,7 @@ twice: on the normal devnet, then on [fairlock-wide.yml](../devnet/fairlock-wide
   125 as the default in-flight limit a node *accepts*; we measured 64 end to end and have not yet pinned
   down which side sets it.) So an organizer needs about **one channel per 64 open entries**, or an LSP
   that opens channels with a higher limit. Fairlock's hosted organizer accounts get this from the LSP;
-  the drop page refuses to open more entries than the organizer's channels can hold.
+  the drop page will refuse to open more entries than the organizer's channels can hold (planned; see PLAN.md).
 - **Refunds are fast, but not free at scale.** One refund takes ~0.2 s (proof 1). 500 at once took
   40 s here, where **one** laptop node plays all 500 buyers through one hub. In a real drop each buyer
   has their own channel, so the load spreads, but we only claim what we measured: *a 500-entry drop's
@@ -128,3 +128,42 @@ twice: on the normal devnet, then on [fairlock-wide.yml](../devnet/fairlock-wide
 - **The organizer's own server is a bottleneck before Fiber is.** At 500 parallel calls the node's RPC
   answered `Too many connections`; the client now caps calls in flight and retries
   ([rpc.ts](../src/fiber/rpc.ts), 6 tests).
+
+---
+
+## Proof 4: how short and how long a hold can be
+
+**Why it matters.** An entry is held from the moment the buyer pays until the draw. If the organizer
+vanishes, the buyer's money comes back only when the hold expires. So the hold should be *just*
+longer than the entry window plus the draw: long enough for a two-week presale, short enough that a
+flash drop never locks a buyer's money for a day.
+
+**What the script does** ([p4-hold-length.ts](../scripts/proofs/p4-hold-length.ts)):
+1. Issues hold invoices with `final_expiry_delta` from 1 h to 15 days and records which the node accepts,
+   and which short ones can actually be paid.
+2. Binary-searches, to the hour, the longest hold a buyer can pay **through one hub**: first with the
+   payer's default `tlc_expiry_limit`, then with the largest limit Fiber accepts.
+3. Pays that longest hold, reads the held TLC's `expiry` straight off the organizer's channel, then refunds it.
+
+**Result (2026-12-05, Fiber 0.10.1): pass.**
+
+| Measure | Documented | Measured |
+|---|---|---|
+| Shortest hold the node issues | 16 h | **2 h 40 min** (`must be greater than or equal to 9600000`); 1 h and 2 h 39 min refused, 2 h 40 min paid and held |
+| Longest invoice the node issues | 14 days | 14 days (15 days refused: `must be less than or equal to 1209600000`) |
+| Longest hold **payable through one hub** (default payer limit) | not stated | **328 h = 13.7 days** (329 h: `no path found`) |
+| Same, payer limit at the maximum Fiber accepts (14 d - 1 ms) | not stated | 327 h |
+| The hub's own expiry delta per hop | not stated | 4 h |
+| The 327 h hold, as read off the organizer's channel | | expires **331 h** after payment |
+
+**What we learned.**
+- A payment's whole route must fit in 14 days, and every hop takes its own delta (4 h here) out of that
+  budget. So the longest hold a buyer can pay is **14 days minus the hops**, about 13.7 days through one hub.
+  An invoice for a full 14 days can be *issued* but not *paid* through a hub.
+- The documented 16 h minimum is not what the node enforces: **2 h 40 min** is. That makes flash drops
+  practical: a drop that closes in an hour can hold entries for under 3 hours, not 16.
+- **Product rule:** the hold Fairlock asks for is `entry window + draw buffer + hops`, clamped to
+  `[2 h 40 min, 14 d - 4 h x hops]`. A presale longer than ~13 days must close and reopen; the drop
+  designer refuses windows that don't fit. This also fixes the order of the three timeouts in the
+  USDT swap (PLAN.md §4a): the ticket claim (T1) must expire before the Fiber hold (T2), and the hold
+  before the USDT refund (T3).

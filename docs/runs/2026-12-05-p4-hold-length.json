@@ -1,0 +1,114 @@
+{
+  "proof": "p4-hold-length",
+  "question": "What is the longest hold a buyer can actually pay through a hub, and how long does it really lock?",
+  "date": "2026-12-05",
+  "network": {
+    "fiber": "0.10.1",
+    "topology": "buyer -> hub -> organizer",
+    "hub_tlc_expiry_delta_hours": [
+      4
+    ]
+  },
+  "result": "pass",
+  "invoice_issue_edges": [
+    {
+      "final_expiry_delta_hours": 15,
+      "issued": true,
+      "error": null
+    },
+    {
+      "final_expiry_delta_hours": 16,
+      "issued": true,
+      "error": null
+    },
+    {
+      "final_expiry_delta_hours": 168,
+      "issued": true,
+      "error": null
+    },
+    {
+      "final_expiry_delta_hours": 336,
+      "issued": true,
+      "error": null
+    },
+    {
+      "final_expiry_delta_hours": 360,
+      "issued": false,
+      "error": "new_invoice: final_expiry_delta must be less than or equal to 1209600000 (code -32000)"
+    }
+  ],
+  "documented_range": "16 h to 14 days (Fiber 0.10.1 RPC docs, new_invoice.final_expiry_delta)",
+  "issue_results_that_differ_from_docs": [
+    "15 h"
+  ],
+  "short_holds_payable": [
+    {
+      "final_expiry_delta_minutes": 60,
+      "payable": false,
+      "refused_at": "issue",
+      "error": "new_invoice: final_expiry_delta must be greater than or equal to 9600000 (code -32000)"
+    },
+    {
+      "final_expiry_delta_minutes": 159,
+      "payable": false,
+      "refused_at": "issue",
+      "error": "new_invoice: final_expiry_delta must be greater than or equal to 9600000 (code -32000)"
+    },
+    {
+      "final_expiry_delta_minutes": 160,
+      "payable": true,
+      "refused_at": null,
+      "error": null
+    },
+    {
+      "final_expiry_delta_minutes": 240,
+      "payable": true,
+      "refused_at": null,
+      "error": null
+    },
+    {
+      "final_expiry_delta_minutes": 900,
+      "payable": true,
+      "refused_at": null,
+      "error": null
+    },
+    {
+      "final_expiry_delta_minutes": 960,
+      "payable": true,
+      "refused_at": null,
+      "error": null
+    }
+  ],
+  "payer_limit_of_exactly_14d": "accepted",
+  "longest_payable_with_default_payer_limit": {
+    "longest_hours": 328,
+    "longest_days": 13.67,
+    "first_refused_hours": 329,
+    "refusal": "send_payment: Send payment error: Failed to build route, PathFind error: no path found (code -32000)",
+    "tries": 9
+  },
+  "longest_payable_with_max_payer_limit": {
+    "payer_limit_ms": 1209599999,
+    "longest_hours": 327,
+    "longest_days": 13.63,
+    "first_refused_hours": 328,
+    "refusal": "send_payment: Send payment error: Failed to build route, PathFind error: no path found (code -32000)",
+    "tries": 9
+  },
+  "longest_hold_observed": {
+    "held_tlc": {
+      "id": "0x59",
+      "amount": "0x5f5e100",
+      "payment_hash": "0x7d4c340d4eef987a4e1439ca49725329bbaaa7de97ed7885201001268ad1c83f",
+      "expiry": "0x1a28da7f5a6",
+      "forwarding_channel_id": null,
+      "forwarding_tlc_id": null,
+      "status": {
+        "Inbound": "Committed"
+      }
+    },
+    "expiry_unix_ms": 1797672924582,
+    "hold_lasts_hours_from_payment": 331,
+    "refunded_after_reading": true
+  }
+}
