@@ -1,66 +1,92 @@
 # Fairlock
 
-![tests](https://img.shields.io/badge/tests-58%20passing-brightgreen)
-![proofs](https://img.shields.io/badge/devnet%20proofs-5%20of%205%20pass-brightgreen)
+![tests](https://img.shields.io/badge/tests-55%20passing-brightgreen)
+![devnet proofs](https://img.shields.io/badge/devnet%20proofs-5%20of%205-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
-![CKB](https://img.shields.io/badge/CKB-L1%20ticket%20lock-blue)
 
-**Fair drops for tickets and launches, settled on Fiber Network.** Enter with a lock, not a payment:
-lose and your money comes back in a fraction of a second; win and the ticket and the payment swap
-atomically, by one secret only you hold.
+**Fair ticket drops on Fiber.** When tickets are scarce, everyone who enters locks their payment
+instead of sending it. Losers get it back in under a second. Winners swap their payment for an
+on-chain ticket using a secret only they hold, so tickets can't be faked or sold twice.
 
-> Status: **proving the base (Dec 5, 2026).** The five things Fairlock depends on are tested on a real
-> Fiber 0.10.1 network and a CKB devnet chain. The product (drop pages, Studio, gate) is next.
-> Built for the *Show Me the Use Case: Fiber Network Product Hackathon*.
+> **Status, Dec 5 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
+> network and CKB devnet. The drop app itself (create, enter, draw, gate) is being built now.
+> Demo video and hosted page: not yet.
 
-Demo video: _coming_ · Live demo: _coming_ · Plan: [PLAN.md](PLAN.md) · How we got here: [docs/DECISIONS.md](docs/DECISIONS.md)
+## How it uses Fiber
 
-## For judges: every claim, with its evidence
+| Step | Fiber / CKB feature | Proven in |
+|---|---|---|
+| Enter | The buyer makes a secret; the organizer issues a **hold invoice** on its sha256. The money is held, not taken. | [Proof 1](docs/PROOFS.md#proof-1-lock-then-cancel-or-settle) |
+| Lose | The organizer **cancels** the held invoice; the buyer is refunded (one in ~0.2 s, 500 in 41 s). | [Proofs 1, 3](docs/PROOFS.md#proof-3-500-entries-held-at-once-then-a-mass-refund) |
+| Win some | A bid for 10 is 10 hold invoices; settle the 4 won, cancel 6. | [Proof 2](docs/PROOFS.md#proof-2-tranches-bid-10-win-4) |
+| Claim | The ticket sits on CKB L1 under a lock that opens with the same secret. Claiming it reveals the secret; the organizer settles the Fiber payment with it. | [Proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket) |
+| Window | A hold lasts 2 h 40 min to 13.7 days through one hub, so that bounds a drop. | [Proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be) |
 
-| Claim | Evidence |
-|---|---|
-| An entry is a Fiber hold invoice on the **buyer's** secret: held, then cancelled (refund in 217 ms) or settled (132 ms) | [Proof 1](docs/PROOFS.md#proof-1-lock-then-cancel-or-settle) · [run record](docs/runs/2026-12-05-p1-hold-lock.json) · [script](scripts/proofs/p1-hold-lock.ts) |
-| Bid for 10, win 4, pay for exactly 4: settle 4 and cancel 6 together in 642 ms | [Proof 2](docs/PROOFS.md#proof-2-tranches-bid-10-win-4) · [run record](docs/runs/2026-12-05-p2-tranches.json) · [planner](src/drop/tranche.ts) |
-| 500 entries held at once and all refunded to the shannon (8 channels; one channel holds 64) | [Proof 3](docs/PROOFS.md#proof-3-500-entries-held-at-once-then-a-mass-refund) · [1 channel](docs/runs/2026-12-05-p3-mass-refund-default-channels.json) · [8 channels](docs/runs/2026-12-05-p3-mass-refund-eight-channels.json) |
-| A hold can last from 2 h 40 min to 13.7 days through one hub (measured, not the documented 16 h to 14 d) | [Proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be) · [run record](docs/runs/2026-12-05-p4-hold-length.json) |
-| One secret claims the ticket on CKB L1 **and** settles the Fiber payment; 6 theft attempts refused on chain | [Proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket) · [run record](docs/runs/2026-12-05-p5-ticket-htlc.json) · [lock](contracts/ckb/htlc-logic/src/lib.rs) |
-| Tests: 45 TypeScript + 13 Rust lock-rule tests, each listed and linked | [docs/TESTS.md](docs/TESTS.md) · [summary](docs/assets/test-summary.json) · [CI](.github/workflows/ci.yml) |
-| Pay with USDT: three-leg atomic swap (BSC -> Fiber -> CKB) | _to build (PLAN.md §4a)_ |
-| The draw is publicly verifiable | _to build_ |
-| Fairness: scalper profit under first-come, draw and auction | _to build (docs/EVAL.md)_ |
+Every proof saves its raw results in [docs/runs/](docs/runs/). Why we chose this design, and what the
+proofs changed: [docs/DECISIONS.md](docs/DECISIONS.md).
 
-## What is live, and what is not
+## What is real, and what is not
 
 | Part | Status |
 |---|---|
-| Hold invoices, cancel, settle, tranches, mass refund | **Real**, on a local Fiber 0.10.1 network (3 nodes, routed through a hub) |
-| Ticket HTLC lock | **Real** CKB script, deployed and exercised on a local CKB devnet chain |
-| The ticket itself | **Stand-in**: a cell typed by the devnet's `simple_udt`, because Spore isn't on the devnet. Real Spore on testnet: to do |
-| Testnet / mainnet | Not yet |
-| Drop pages, Studio, gate, USDT and exchange payments | Not built yet |
+| Hold, cancel, settle, tranches, 500-entry refund | **Real**, local Fiber 0.10.1 network (buyer -> hub -> organizer) |
+| Ticket lock (Rust, CKB-VM) | **Real**, deployed and attacked on a local CKB devnet chain |
+| The ticket | **Stand-in**: a token-typed cell, because Spore isn't on the devnet. Real Spore on testnet: next |
+| Drop app, hosted page, testnet | Not built yet |
 
-## Run it yourself
+## Requirements
 
-Needs Node 22, Docker, and (for the lock) Rust with the `riscv64imac-unknown-none-elf` target.
+- Node 22 and npm
+- Docker (the devnet runs Fiber and CKB in containers)
+- For the lock only: Rust stable with `rustup target add riscv64imac-unknown-none-elf`
+
+## Run it
 
 ```bash
 npm install
-npm test                  # 45 TypeScript tests
-npm run contract:test     # 13 lock-rule tests (Rust)
-npm run devnet:up         # local Fiber 0.10.1 network + CKB chain (about 2 minutes)
-npm run proof:1           # ... through proof:5; each writes docs/runs/<date>-<proof>.json
+npm test                 # 42 TypeScript tests
+npm run contract:test    # 13 Rust tests of the ticket lock's rules
+npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
+npm run proof:1          # then proof:2, proof:4, proof:5; each writes docs/runs/<date>-<proof>.json
+npm run devnet:down
 ```
 
-Proof 3's 500-entry run uses the 8-channel network: `npx tsx scripts/devnet.ts up devnet/fairlock-wide.yml`.
+Proof 3 (500 entries) needs 8 channels per hop:
+
+```bash
+npm run devnet:down
+npx tsx scripts/devnet.ts up devnet/fairlock-wide.yml
+npx tsx scripts/proofs/p3-mass-refund.ts 500 eight-channels
+```
+
+To rebuild the lock: `npm run contract:build`, then `npm run contract:check` (fails if the binary
+contains atomic instructions, which CKB-VM rejects).
+
+## Configuration
+
+The proofs talk to the devnet on these defaults; override them to point at other nodes:
+
+```bash
+FAIRLOCK_BUYER_RPC=http://127.0.0.1:8300
+FAIRLOCK_HUB_RPC=http://127.0.0.1:8301
+FAIRLOCK_ORGANIZER_RPC=http://127.0.0.1:8302
+FAIRLOCK_CKB_RPC=http://127.0.0.1:8114
+```
+
+## Known limitations
+
+- One channel holds at most 64 open entries; bigger drops need more channels (proof 3).
+- A drop's entry window must fit in a hold: at most ~13.7 days through one hub (proof 4).
+- Fairlock relies on cancelling a *held* invoice, which works on Fiber 0.10.1 but the docs say it
+  shouldn't. Rerun proof 1 after any Fiber upgrade.
+- Fairlock guarantees ticket-or-refund, not that the event happens.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| [src/fiber/](src/fiber/) | Typed Fiber RPC client, buyer secrets, hex helpers |
-| [src/drop/](src/drop/) | Drop logic: tranche bids (the draw and auction come next) |
-| [src/ckb/](src/ckb/) | Ticket lock args, `since` values |
-| [contracts/ckb/](contracts/ckb/) | The ticket HTLC lock: rules (`htlc-logic`) and the on-chain binary (`htlc-lock`) |
+| [src/](src/) | Fiber client, buyer secrets, tranche bids, ticket lock args |
+| [contracts/ckb/](contracts/ckb/) | Ticket lock: rules (`htlc-logic`) and the on-chain binary (`htlc-lock`) |
 | [scripts/proofs/](scripts/proofs/) | The five proofs |
-| [devnet/](devnet/) | Devnet topologies |
-| [docs/](docs/) | [PROOFS](docs/PROOFS.md), [DECISIONS](docs/DECISIONS.md), [TESTS](docs/TESTS.md), [runs](docs/runs/), [SUBMISSION](docs/SUBMISSION.md) |
+| [docs/](docs/) | [PROOFS](docs/PROOFS.md), [DECISIONS](docs/DECISIONS.md), [TESTS](docs/TESTS.md), [runs](docs/runs/) |
+| [PLAN.md](PLAN.md) | Build plan and scope |

@@ -29,8 +29,10 @@ jobs:
           cargo build --release --target riscv64imac-unknown-none-elf -p htlc-lock --manifest-path contracts/ckb/Cargo.toml
           npx tsx scripts/check-lock-binary.ts contracts/ckb/target/riscv64imac-unknown-none-elf/release/htlc-lock
           npm run contract:check
-      - name: Test summary (feeds the README badge)
-        run: npm run test:summary
+      - name: Test summary; README test counts must already be right
+        run: |
+          npm run test:summary
+          git diff --exit-code README.md
       - name: docs/TESTS.md must match the suite
         run: |
           npm run test:docs

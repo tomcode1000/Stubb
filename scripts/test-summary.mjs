@@ -47,5 +47,11 @@ writeFileSync(
   "docs/assets/test-badge.json",
   `${JSON.stringify({ schemaVersion: 1, label: "tests", message: `${passed} passing`, color: failed ? "red" : "brightgreen" })}\n`,
 );
+// Keep the README's test count true: rewrite its badge and the per-suite counts.
+const readme = readFileSync("README.md", "utf8")
+  .replace(/tests-\d+%20passing/, `tests-${passed}%20passing`)
+  .replace(/npm test {17}# \d+ TypeScript tests/, `npm test                 # ${v.numPassedTests} TypeScript tests`)
+  .replace(/# \d+ Rust tests/, `# ${rust.passed} Rust tests`);
+writeFileSync("README.md", readme);
 console.log(JSON.stringify(summary, null, 2));
 if (failed || rust.passed === 0) process.exit(1);
