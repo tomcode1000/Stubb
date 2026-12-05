@@ -1,0 +1,87 @@
+# Market
+
+Who Fairlock is for, how big the opportunity is, and how we reach it. Every outside number has an
+[R] source in [REFERENCES.md](REFERENCES.md); every number without one is marked **assumption**.
+These are working notes: the CKBoost quest answers (quests 6–12) are written by the founder from them.
+
+## 1. Who it is for
+
+| User | Who exactly | What hurts today |
+|---|---|---|
+| **Organizer** (pays us) | Lagos party promoters and small venues running 200–2,000-capacity paid events, selling by bank transfer plus Instagram and WhatsApp | Fake bank alerts hit clubs, lounges and restaurants hardest [R6]; fake tickets for their events damage their name [R4]; overselling turns paying fans away at the gate [R5] |
+| **Buyer** | Young Lagos partygoers and diaspora visitors in December, many already holding crypto (Nigeria ranks 6th in crypto adoption [R12]) | Paying a stranger's account for a ticket that may be fake [R3, R4]; no way to get money back |
+| **Later: token projects** | Teams running oversubscribed public sales | Everyone's money is locked to give most of it back (MegaETH: $1.39B bid for ~$50M [R2]) |
+
+**Not for:** free events; promoters tied to an exclusive ticketing contract; buyers with no crypto wallet
+and no wish to get one (we have no card on-ramp planned); events that need ID checks at the door.
+
+## 2. Evidence the problem is real
+
+- Ticket fraud at scale: one Coldplay Jakarta suspect was linked to Rp5.1bn across 2,268 tickets [R3].
+- Lagos' consumer agency warned Detty December visitors about fake event tickets [R4].
+- Paying fans were turned away at a Lagos concert in December 2025 [R5]. That was overcrowding: with
+  tickets as on-chain cells, a drop cannot sell more tickets than exist.
+- Nigerians lost ₦25.85bn to digital payment fraud in 2025 [R8]; fake alerts target exactly the venues
+  our organizers run [R6]. A Fiber payment is confirmed by the organizer's own node, so there is no alert to fake.
+- **Formal ticketing barely records this market**: Nigeria's recorded live-music ticket sales were about
+  $1M in 2024 [R10], while Lagos reported $71.6M of Detty December 2024 revenue across hospitality and
+  events [R9]. Most event money moves informally, which is the gap we target.
+- **Still to do:** conversations with 10 promoters and 10 buyers, logged in docs/VALIDATION.md (founder).
+
+## 3. Size (TAM, SAM, SOM)
+
+| | Size | How we got it |
+|---|---|---|
+| **TAM** | $53–85B a year: online event ticketing worldwide [R13] (plus public token sales, where the top five alone raised $2.92B in 2025 [R14]) | Published estimates; they differ by method, so we quote the range |
+| **SAM** | about **$18M** of ticket sales per Lagos December, plus oversubscribed token sales | Lagos December: 1.2M visitors [R9] × 30% attend a paid party (**assumption**) × 2 events each (**assumption**) × $25 average ticket (**assumption**). Residents are not counted, so this is conservative on volume and uncertain on price |
+| **SOM, year 1** | $600k of tickets → **$12k revenue** | 20 promoters (**assumption**) × 4 drops × 300 tickets × $25 × 2% fee (**assumption**, see §6) |
+
+The year-1 number is small on purpose: it is what a two-person team can reach through promoters in
+one city. The size comes from repeating it city by city (Accra, Nairobi and the diaspora party circuit
+have the same December pattern; **assumption**, not yet researched) and from token sales, where one
+$5M sale at a 0.5% fee is $25k.
+
+## 4. Competition and why now
+
+| Option today | What it does | Where it fails |
+|---|---|---|
+| Bank transfer + WhatsApp | Free, instant | Fake alerts [R6], fake tickets [R4], no refunds |
+| Tix Africa and similar | Card and bank checkout, 8% + ₦100 per ticket [R11] | First-come-first-served, manual refunds, tickets are QR images that can be copied |
+| Crypto launchpads | Lock bids, allocate, refund later | Money locked for the whole sale; refunds are transactions someone must send |
+| **Fairlock** | Entries are held payments; losers refunded by cancelling (no transaction); winners swap payment for an on-chain ticket with one secret | Needs a crypto wallet; drops are bounded by hold time and channel capacity [M3, M4] |
+
+**Why now:** the drop needs Fiber hold invoices where the *buyer* holds the secret. Fiber 0.10.1
+supports them, and we have measured its real limits [M1–M4].
+
+**Hard to copy:** the product depends on three things working together and measured: hold invoices on
+Fiber, a CKB lock bound to the same hash and the buyer's address [M5], and operating limits nobody has
+published (64 entries per channel, holds from 2 h 40 min to 328 h). The relationships with promoters are
+the other moat, and those we still have to build.
+
+## 5. Signs of product–market fit (measured once live, no incentives)
+
+- A promoter's second and third drops run on Fairlock without us asking.
+- Buyers who come back for a different promoter's drop.
+- Drops that sell out, with zero refund disputes.
+- Organizers paying the fee with no rebates or token rewards.
+
+## 6. Revenue and costs
+
+| Line | Rate | Note |
+|---|---|---|
+| Ticket fee | 2% of settled tickets; losing entries pay nothing | **Assumption**, chosen to undercut 8% + ₦100 [R11] |
+| Auction mode (later) | share of revenue above face value | **Assumption**; only after the core |
+| USDT conversion (later) | 0.5% hub spread | **Assumption**; PLAN.md §4a |
+
+Costs: one server running our Fiber node and a CKB node; channel liquidity (capital that comes back, not
+spend); at least 274 CKB locked per ticket, recoverable after the event ([MATH.md](MATH.md) §7). We do not
+rely on token incentives.
+
+## 7. Reaching users
+
+1. **Promoter-led.** Start with promoters we can reach directly (the co-founder slot is meant for one).
+   Each drop page and flyer says "Fair drop by Fairlock", so every buyer sees it.
+2. **Onboarding, organizer:** create drop (name, date, price, tickets, artwork) → share the link. One screen.
+3. **Onboarding, buyer:** open the link → enter (pay) → see "won" or "refunded" → ticket in "My tickets"
+   → show the QR at the gate.
+4. **Cost to acquire:** founder time per promoter at first; no paid ads until repeat drops show up (§5).
