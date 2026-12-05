@@ -1,0 +1,6 @@
+# Pinned: this is the compiler the proven lock was built with. Newer stable compilers refuse to build
+# the `bytes` crate (used by ckb-std's types) without atomics, and CKB-VM has no atomics. CI uses this too.
+[toolchain]
+channel = "1.91.1"
+targets = ["riscv64imac-unknown-none-elf"]
+profile = "minimal"
