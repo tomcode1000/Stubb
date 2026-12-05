@@ -1,0 +1,9 @@
+[package]
+name = "htlc-logic"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Fairlock ticket HTLC: the rules, with no chain access, so they can be tested on any machine"
+
+[dependencies]
+sha2 = { version = "0.10", default-features = false }

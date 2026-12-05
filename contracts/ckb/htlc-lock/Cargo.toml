@@ -1,0 +1,11 @@
+[package]
+name = "htlc-lock"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Fairlock ticket HTLC lock script for CKB (RISC-V binary)"
+
+[dependencies]
+htlc-logic = { path = "../htlc-logic" }
+# "libc" is left out: it compiles C and needs a RISC-V gcc. This script needs only Rust.
+ckb-std = { version = "0.17", default-features = false, features = ["allocator", "calc-hash", "ckb-types", "dummy-atomic"] }

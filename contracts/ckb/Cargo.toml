@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["htlc-logic", "htlc-lock"]
+
+[profile.release]
+overflow-checks = true
+strip = true
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
