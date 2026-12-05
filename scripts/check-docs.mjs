@@ -42,8 +42,16 @@ for (const file of docs) {
       errors.push(`${file}: link to missing heading ${target}`);
     }
   }
-  for (const [, id] of text.matchAll(/\[([RM]\d+)\]/g)) {
-    if (!defined.has(id)) errors.push(`${file}: cites ${id}, which docs/REFERENCES.md does not list`);
+  // Citations: [R1], [R3, R4], [M1–M4] (a range expands to every ID in it).
+  for (const [, group] of text.matchAll(/\[((?:[RM]\d+(?:[–-][RM]?\d+)?(?:,\s*)?)+)\]/g)) {
+    for (const part of group.split(/,\s*/)) {
+      const m = /^([RM])(\d+)(?:[–-][RM]?(\d+))?$/.exec(part);
+      if (!m) continue;
+      const [, kind, from, to] = m;
+      for (let n = Number(from); n <= Number(to ?? from); n++) {
+        if (!defined.has(`${kind}${n}`)) errors.push(`${file}: cites ${kind}${n}, which docs/REFERENCES.md does not list`);
+      }
+    }
   }
 }
 
