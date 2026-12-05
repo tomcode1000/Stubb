@@ -45,7 +45,8 @@ LSP note). Status: **done**, **ongoing** (a habit kept on every change), or **to
 
 | Date | Commands | Result |
 |---|---|---|
-| 2026-12-05 | `git clone` · `npm ci` · `npm test` · `npm run contract:test` · `npm run contract:check` · `npm run proof:1` (against the running devnet) | see the commit that adds this line |
+| 2026-12-05, 1st | `git clone` · `npm ci` · `npm test` · `npm run contract:test` · `npm run contract:check` · `npm run proof:1` | Tests passed; **proof 1 hung**: holds left by earlier interrupted runs were still on the devnet. Fixed: every proof now releases leftover holds first (`npm run devnet:release` does it by hand). |
+| 2026-12-05, 2nd | same, plus `proof:2`, `proof:4`, `proof:5` | **All pass** (42 + 13 tests, lock check, 4 proofs). Proofs ran against the devnet already running; `devnet:up` itself was not repeated from the clone. |
 
 ## Founder's checklist before submitting
 
