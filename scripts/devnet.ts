@@ -11,8 +11,8 @@
 import { readFileSync } from "node:fs";
 import { createFiberForge, parseTopology } from "@truthixify/fiber-forge/sdk";
 
-export const FIBER_IMAGE = "nervos/fiber:0.10.1";
-export const CKB_IMAGE = "nervos/ckb:v0.201.0";
+const FIBER_IMAGE = "nervos/fiber:0.10.1";
+const CKB_IMAGE = "nervos/ckb:v0.201.0";
 
 async function main(): Promise<void> {
   const command = process.argv[2] ?? "up";

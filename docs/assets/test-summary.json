@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-05T14:48:25.788Z",
-  "tests": 58,
-  "passing": 58,
+  "generatedAt": "2026-12-05T15:00:10.359Z",
+  "tests": 55,
+  "passing": 55,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 45,
+      "passing": 42,
       "failing": 0
     },
     "rust": {
@@ -15,8 +15,8 @@
   },
   "byFile": {
     "test/check-lock-binary.test.ts": 2,
-    "test/hex.test.ts": 4,
-    "test/htlc-args.test.ts": 8,
+    "test/hex.test.ts": 3,
+    "test/htlc-args.test.ts": 6,
     "test/rpc.test.ts": 14,
     "test/secret.test.ts": 7,
     "test/tranche.test.ts": 10,

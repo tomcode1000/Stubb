@@ -13,10 +13,6 @@ export function fromHex(value: string): bigint {
   return BigInt(value);
 }
 
-export function isHash256(value: string): value is Hex {
-  return /^0x[0-9a-f]{64}$/.test(value);
-}
-
 /** 1 CKB = 10^8 shannons. */
 export const SHANNONS_PER_CKB = 100_000_000n;
 

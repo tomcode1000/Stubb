@@ -41,23 +41,10 @@ export function encodeHtlcArgs(a: HtlcArgs): `0x${string}` {
   return `0x${out.toString("hex")}`;
 }
 
-export function decodeHtlcArgs(hex: string): HtlcArgs {
-  const b = Buffer.from(hex.replace(/^0x/, ""), "hex");
-  if (b.length !== HTLC_ARGS_LEN) throw new RangeError(`HTLC args must be ${HTLC_ARGS_LEN} bytes, got ${b.length}`);
-  const h = (s: number) => `0x${b.subarray(s, s + 32).toString("hex")}`;
-  return { paymentHash: h(0), claimLockHash: h(32), refundLockHash: h(64), timeoutSince: b.readBigUInt64LE(96) };
-}
-
 /** A relative `since` measured in blocks: valid only once the input's cell is `blocks` deep. */
 export function relativeBlocks(blocks: number): bigint {
   if (!Number.isInteger(blocks) || blocks < 0 || blocks >= 2 ** 56) throw new RangeError("blocks out of range");
   return (1n << 63n) | BigInt(blocks);
-}
-
-/** A relative `since` measured in seconds of median block time. */
-export function relativeSeconds(seconds: number): bigint {
-  if (!Number.isInteger(seconds) || seconds < 0 || seconds >= 2 ** 56) throw new RangeError("seconds out of range");
-  return (1n << 63n) | (0b10n << 61n) | BigInt(seconds);
 }
 
 /** Pulls the script's exit code out of a CKB node's rejection message, if there is one. */
