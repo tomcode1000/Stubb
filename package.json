@@ -28,10 +28,13 @@
     "docs:check": "node scripts/check-docs.mjs",
     "testnet:wallet": "tsx scripts/testnet-wallet.mts",
     "studio:try": "tsx scripts/studio-try.ts",
-    "studio:render": "tsx scripts/studio-render.ts"
+    "studio:render": "tsx scripts/studio-render.ts",
+    "proof:6": "tsx scripts/proofs/p6-testnet-spore.ts",
+    "testnet:reclaim": "tsx scripts/testnet-reclaim.ts"
   },
   "devDependencies": {
     "@ckb-ccc/core": "^1.24.0",
+    "@ckb-ccc/spore": "^1.6.17",
     "@truthixify/fiber-forge": "^0.4.1",
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",

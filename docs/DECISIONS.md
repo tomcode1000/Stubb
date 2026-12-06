@@ -36,6 +36,7 @@ money conditionally and releasing or returning it instantly), not from a categor
 | **Everything settles in RUSD** | One stable unit for organizers; buyers paying in USDT or CKB are converted by the hub inside the same atomic swap (PLAN.md §4). |
 | **Self-serve and permissionless** | Any promoter can create a drop without asking us; the trust lives in the locks, not in Stubb. |
 | **Fixed designs per event kind; AI paints only the background** | When the AI wrote whole tickets the layout changed every time, text overlapped and long names overflowed. Our code now owns layout, text, barcode, number and stamp; the AI adds variety where it can't break anything. SVG, not images: sharp at every size and 2–3 KB on chain ([STUDIO.md](STUDIO.md)). |
+| **The ticket design is stored once per drop, not in every ticket** | Proof 6 measured 5,292 CKB locked per ticket when each Spore carries the full design; 500 tickets would lock about 2.6M CKB. A Spore cluster holds the design; tickets hold their number and a reference [M8]. |
 | **Lagos parties first, token sales as the bigger market** | Detty December has fake tickets and fake bank alerts right now; oversubscribed token sales have the same "everyone pays, few win" shape at a much bigger size (PLAN.md §2). |
 
 ## 4. Decisions the proofs forced

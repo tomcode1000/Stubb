@@ -1,0 +1,76 @@
+{
+  "proof": "p6-testnet-spore",
+  "question": "Does a real Spore ticket with the Stubb design, under the ticket lock on CKB testnet, go to the buyer only with the secret, and back to the organizer only after the timeout?",
+  "date": "2026-12-06",
+  "network": {
+    "fiber": "not in this run (see proof 5)",
+    "topology": "CKB public testnet (Pudge)"
+  },
+  "result": "pass",
+  "explorer": "https://testnet.explorer.nervos.org",
+  "lock": {
+    "binary": "contracts/ckb/build/htlc-lock",
+    "bytes": 35296,
+    "sha256": "0x33e1c9ca871ad7195feb06cba9930b35fbdcd05f87e15f74968376feecb42ad4",
+    "code_hash_blake2b": "0x2b6922bc5f5429e73f1bba13555d321723c1aacf23686ceecce6bbcd3f95962c",
+    "deploy_out_point": {
+      "tx_hash": "0x070557f245343cea1ab8d26d22fa7828e72dc0f6e5f058974c0bec2f8b44168e",
+      "index": 0
+    },
+    "deploy_link": "https://testnet.explorer.nervos.org/transaction/0x070557f245343cea1ab8d26d22fa7828e72dc0f6e5f058974c0bec2f8b44168e",
+    "deployed_in_this_run": false,
+    "timeout_since": "0x800000000000000a (relative, 10 blocks)"
+  },
+  "spore": {
+    "code_hash": "0x685a60219309029d01310311dba953d67029170ca4848a4ff638e57002130a0d",
+    "content_type": "image/svg+xml",
+    "design": "src/studio party theme, rendered by renderTicket()"
+  },
+  "ticket_1": {
+    "spore_id": "0x3cfde29e3da2311b8c533013bdabdfa4b56f72783dc3b60ceb918cb7cb9bcfb0",
+    "payment_hash": "0x66725041012605d3f42941deba4413ca86d3daf31812542d5c45033fe133ca0f",
+    "design_bytes": 5044,
+    "cell_capacity_ckb": "5292",
+    "mint_tx": "0x6972022202c295e94a2342ca9af5a60b91d6b906b8915b63d0fd1b4171235661",
+    "mint_link": "https://testnet.explorer.nervos.org/transaction/0x6972022202c295e94a2342ca9af5a60b91d6b906b8915b63d0fd1b4171235661",
+    "attacks": {
+      "wrong_secret": {
+        "refused": true,
+        "script_error_code": 7,
+        "reason": "Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code 7 on page https://nervosnetwork.github.io/ckb-script-er"
+      },
+      "right_secret_ticket_sent_to_attacker": {
+        "refused": true,
+        "script_error_code": 9,
+        "reason": "Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code 9 on page https://nervosnetwork.github.io/ckb-script-er"
+      },
+      "refund_before_timeout": {
+        "refused": true,
+        "script_error_code": null,
+        "reason": "Client request error TransactionFailedToVerify: Verification failed Transaction(Immature(Inputs[0]): the transaction is immature because of the since requirement)"
+      }
+    },
+    "attacks_all_refused_as_expected": true,
+    "claim_tx": "0xa934e96ef55d1cfa37978230470e617e457650d731447cc07468d794272f87e5",
+    "claim_link": "https://testnet.explorer.nervos.org/transaction/0xa934e96ef55d1cfa37978230470e617e457650d731447cc07468d794272f87e5",
+    "secret_read_from_claim_witness_matches_hash": true,
+    "ticket_now_owned_by_buyer": true,
+    "design_unchanged": true
+  },
+  "ticket_2": {
+    "spore_id": "0xf77328381ce146b595f3030b446f59688ade68206abb73d3117f1adf142a5a2f",
+    "mint_tx": "0x72ad74808e47c9d0a6768b3b86c9cd1dc2a581d6121be6ccb9baee44a41d1b54",
+    "mint_link": "https://testnet.explorer.nervos.org/transaction/0x72ad74808e47c9d0a6768b3b86c9cd1dc2a581d6121be6ccb9baee44a41d1b54",
+    "mint_block": 23299058,
+    "refund_before_timeout": {
+      "refused": true,
+      "script_error_code": null,
+      "reason": "Client request error TransactionFailedToVerify: Verification failed Transaction(Immature(Inputs[0]): the transaction is immature because of the since requirement)"
+    },
+    "refund_tx": "0xb4819726e8cf22d5b6238952c226b91aa5d3ba13f54de4bcc0b5e953e5a52291",
+    "refund_link": "https://testnet.explorer.nervos.org/transaction/0xb4819726e8cf22d5b6238952c226b91aa5d3ba13f54de4bcc0b5e953e5a52291",
+    "refund_block": 23299072,
+    "ticket_back_with_organizer": true
+  },
+  "organizer_ckb_spent_this_run": "10584.00012248"
+}

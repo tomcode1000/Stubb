@@ -15,6 +15,9 @@ npm run devnet:up      # needs Docker; about 2 minutes
 npm run proof:1        # or proof:2 ... proof:5
 ```
 
+Proof 6 runs on the public CKB testnet instead (no Docker): `npm run testnet:wallet`, fund the
+printed address from https://faucet.nervos.org, then `npm run proof:6`.
+
 | # | Question | Answer | Run |
 |---|---|---|---|
 | 1 | Can a buyer-held-secret hold invoice be locked, then cancelled *while held*, or settled? | **Yes, both.** Refund in ~0.2 s, settle in ~0.13 s | [2026-12-05-p1-hold-lock.json](runs/2026-12-05-p1-hold-lock.json) |
@@ -22,6 +25,7 @@ npm run proof:1        # or proof:2 ... proof:5
 | 3 | Can 500 entries be held at once and all refunded together? | **Yes, with 8 channels.** One channel path holds 64. 500 held in 25 s; all 500 refunded in 40 s, every shannon back | [default](runs/2026-12-05-p3-mass-refund-default-channels.json), [8 channels](runs/2026-12-05-p3-mass-refund-eight-channels.json) |
 | 4 | How short and how long can a hold be? | **2 h 40 min to 13.7 days** through one hub (not the documented 16 h to 14 d) | [2026-12-05-p4-hold-length.json](runs/2026-12-05-p4-hold-length.json) |
 | 5 | Can one secret both claim the ticket on CKB L1 and settle the Fiber payment, with no way to steal either? | **Yes.** 6 attacks refused on chain; claim reveals the secret; organizer settles Fiber with it; unclaimed ticket returns after timeout | [2026-12-05-p5-ticket-htlc.json](runs/2026-12-05-p5-ticket-htlc.json) |
+| 6 | Does a real Spore ticket with the Stubb design work under the ticket lock on the public CKB testnet? | **Yes.** Attacks refused; buyer claims with the secret; unclaimed ticket returns after 10 blocks. Every step has an explorer link | [2026-12-06-p6-testnet-spore.json](runs/2026-12-06-p6-testnet-spore.json) |
 
 ---
 
@@ -222,6 +226,43 @@ is taken back after the timeout.
   [scripts/build-lock.mjs](../scripts/build-lock.mjs), which always runs cargo there.
 - The organizer never needs the buyer to cooperate after the claim: the secret is public on chain the
   moment the ticket moves, so settlement can't be withheld by the buyer either.
-- **Not yet shown:** the ticket here is a cell typed by the devnet's genesis `simple_udt`, standing in for a
-  Spore, because Spore isn't deployed on this devnet. The lock checks only that the type is *kept*, so a
-  Spore behaves the same, but we will show it with a real Spore on testnet before we claim it.
+- The ticket here is a cell typed by the devnet's genesis `simple_udt`, standing in for a Spore, because
+  Spore isn't deployed on this devnet. Proof 6 repeats the ticket side with a **real Spore on testnet**.
+
+## Proof 6: a real Spore ticket on the public CKB testnet
+
+**Why it matters.** Proof 5 used a stand-in ticket on a private devnet. This is the same lock on the
+public testnet, with a real Spore (the NFT standard on CKB) whose content is the Stubb ticket design.
+Anyone can open the transactions below and check them.
+
+**What the script does** ([p6-testnet-spore.ts](../scripts/proofs/p6-testnet-spore.ts)): deploys the
+lock (or reuses our deployment), mints ticket #1 as a Spore under `HTLC(H, buyer, organizer, 10 blocks)`
+with the party design as its content, tries three attacks, lets the buyer claim, reads the secret back
+from the chain, then mints ticket #2 and takes it back after the timeout. Not in this run: the Fiber
+payment (our Fiber testnet node comes later; proof 5 showed the revealed secret settles it).
+
+**Result (2026-12-06, CKB public testnet): pass.**
+
+| Step | Outcome | On the explorer |
+|---|---|---|
+| Lock deployed | 35,296 bytes, the same binary as proof 5 (sha256 `0x33e1c9ca…`) | [deploy](https://testnet.explorer.nervos.org/transaction/0x070557f245343cea1ab8d26d22fa7828e72dc0f6e5f058974c0bec2f8b44168e) |
+| Ticket #1 minted | Spore `0x3cfde29e…`, content `image/svg+xml`, the 5,044-byte party design | [mint](https://testnet.explorer.nervos.org/transaction/0x6972022202c295e94a2342ca9af5a60b91d6b906b8915b63d0fd1b4171235661) |
+| Wrong secret | refused, lock exit **7** (`WrongSecret`) | refused before broadcast |
+| Right secret, ticket sent to an attacker | refused, exit **9** (`WrongRecipient`) | refused before broadcast |
+| Refund before the timeout | refused by consensus (immature `since`) | refused before broadcast |
+| Buyer claims with the secret | the Spore is now the buyer's, design unchanged; the secret read back from the witness matches `H` | [claim](https://testnet.explorer.nervos.org/transaction/0xa934e96ef55d1cfa37978230470e617e457650d731447cc07468d794272f87e5) |
+| Ticket #2 minted, never claimed | Spore `0xf7732838…` | [mint](https://testnet.explorer.nervos.org/transaction/0x72ad74808e47c9d0a6768b3b86c9cd1dc2a581d6121be6ccb9baee44a41d1b54) |
+| Ticket #2 taken back after 10 blocks | back with the organizer, type intact (block 23,299,072) | [refund](https://testnet.explorer.nervos.org/transaction/0xb4819726e8cf22d5b6238952c226b91aa5d3ba13f54de4bcc0b5e953e5a52291) |
+
+**What we learned.**
+- **The testnet Spore script uses cobuild.** Our first claim was refused by the Spore type script
+  (exit 8): a transfer must declare a `TransferSpore` action. It goes in a second witness; our lock
+  reads only the first (the secret), so the two don't clash. The interrupted run left a ticket whose
+  secret was gone; [scripts/testnet-reclaim.ts](../scripts/testnet-reclaim.ts) took it back through the
+  lock's refund path ([tx](https://testnet.explorer.nervos.org/transaction/0x80b8304c994fed5b29de01dc72c6740dc9648f841c4b0539ec7aa5c3fd0d1bfb)),
+  and proof 6 now runs that first.
+- **A full design in every ticket is too expensive.** Each ticket cell locked **5,292 CKB** (5,044-byte
+  design plus Spore and lock overhead, plus 1 CKB for the move fee). That is recoverable, but for 500
+  tickets it would be 2.6M CKB. The drop stores the design once, in a Spore cluster, and each ticket
+  carries only its number and a reference ([MATH.md](MATH.md#7-what-a-ticket-costs-on-chain)).
+

@@ -37,4 +37,5 @@ Sources were read on 2026-12-05. Where a source is a secondary report, we say so
 | M4 | Holds from 2 h 40 min to 328 h through one hub; hub delta 4 h | [runs/2026-12-05-p4-hold-length.json](runs/2026-12-05-p4-hold-length.json) |
 | M5 | Ticket lock: six attacks refused on chain; one secret claims the ticket and settles Fiber | [runs/2026-12-05-p5-ticket-htlc.json](runs/2026-12-05-p5-ticket-htlc.json) |
 | M6 | Fairness evaluation: bots' tickets and profit under FCFS, draw and auction | [runs/2026-12-05-eval-fairness.json](runs/2026-12-05-eval-fairness.json) |
+| M8 | Real Spore ticket under the ticket lock on CKB testnet: attacks refused, buyer claims with the secret, unclaimed ticket returns after 10 blocks; 5,292 CKB per full-design ticket | [runs/2026-12-06-p6-testnet-spore.json](runs/2026-12-06-p6-testnet-spore.json) |
 | M7 | AI ticket art: 6 of 6 DeepSeek backgrounds valid on the first try, 1,590–3,080 bytes, 2.4–4.0 s | [runs/2026-12-06-studio-design.json](runs/2026-12-06-studio-design.json) |

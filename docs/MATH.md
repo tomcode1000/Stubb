@@ -98,8 +98,13 @@ destroyed. Our devnet ticket [M5]:
 | Data (16-byte amount + 48-byte label) | 64 |
 | **Total** | **274 → at least 274 CKB locked per ticket** |
 
-That CKB is locked, not spent: it is recoverable after the event. A real Spore ticket has a different
-type and data layout; we will measure it on testnet rather than guess.
+That CKB is locked, not spent: it is recoverable after the event.
+
+**Measured on testnet with a real Spore [M8]:** a ticket carrying the full 5,044-byte design locked
+**5,292 CKB** (data 5,081 bytes: the design plus 37 bytes of Spore fields; lock 137; type 65; capacity 8;
+plus 1 CKB we add so the ticket can pay its own move fee). For a 500-ticket drop that is about 2.6M CKB,
+so the design is stored **once per drop** in a Spore cluster, and each ticket holds only its number and a
+reference: a few hundred CKB per ticket, to be measured when the cluster version is built.
 
 ## 8. Unit economics per ticket (assumptions marked)
 

@@ -2,6 +2,7 @@
 
 ![tests](https://img.shields.io/badge/tests-123%20passing-brightgreen)
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-5%20of%205-brightgreen)
+![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 
 **Ticket-or-refund checkout for events, on Fiber.** Buyers never send money to a promoter and hope:
@@ -9,8 +10,10 @@ their payment is held until they hold a real ticket, or it comes back. The ticke
 claimed with the same secret that pays, so it can't be faked, sold twice or oversold, and there is no
 bank alert to forge. When demand beats supply, a draw nobody can rig decides who gets in.
 
-> **Status, Dec 5 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
-> network and CKB devnet, and the verifiable draw is built. The drop app (create, enter, gate) is
+> **Status, Dec 6 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
+> network and CKB devnet, a real Spore ticket works under our lock on the **public CKB testnet**
+> ([claim tx](https://testnet.explorer.nervos.org/transaction/0xa934e96ef55d1cfa37978230470e617e457650d731447cc07468d794272f87e5)),
+> and the verifiable draw and ticket designs are built. The drop app (create, enter, gate) is
 > being built now. Demo video and hosted page: not yet.
 >
 > **Name:** Stubb was called Fairlock until Dec 6 2026. Run records from before then
@@ -23,7 +26,7 @@ bank alert to forge. When demand beats supply, a draw nobody can rig decides who
 | Enter | The buyer makes a secret; the organizer issues a **hold invoice** on its sha256. The money is held, not taken. | [Proof 1](docs/PROOFS.md#proof-1-lock-then-cancel-or-settle) |
 | Lose | The organizer **cancels** the held invoice; the buyer is refunded (one in ~0.2 s, 500 in 41 s). | [Proofs 1, 3](docs/PROOFS.md#proof-3-500-entries-held-at-once-then-a-mass-refund) |
 | Win some | A bid for 10 is 10 hold invoices; settle the 4 won, cancel 6. | [Proof 2](docs/PROOFS.md#proof-2-tranches-bid-10-win-4) |
-| Claim | The ticket sits on CKB L1 under a lock that opens with the same secret. Claiming it reveals the secret; the organizer settles the Fiber payment with it. | [Proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket) |
+| Claim | The ticket sits on CKB L1 under a lock that opens with the same secret. Claiming it reveals the secret; the organizer settles the Fiber payment with it. | [Proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket); real Spore on testnet: [proof 6](docs/PROOFS.md#proof-6-a-real-spore-ticket-on-the-public-ckb-testnet) |
 | Window | A hold lasts 2 h 40 min to 13.7 days through one hub, so that bounds a drop. | [Proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be) |
 
 Every proof saves its raw results in [docs/runs/](docs/runs/).
@@ -38,16 +41,16 @@ Every proof saves its raw results in [docs/runs/](docs/runs/).
 | Who is it for, and how big is it? | [docs/MARKET.md](docs/MARKET.md) (TAM/SAM/SOM with every assumption marked) |
 | How can it be attacked? | [docs/SECURITY.md](docs/SECURITY.md) |
 | Why this design? | [docs/DECISIONS.md](docs/DECISIONS.md) |
-| Where does each number come from? | [docs/REFERENCES.md](docs/REFERENCES.md): 17 outside sources, 7 of our runs; CI fails on a broken citation |
+| Where does each number come from? | [docs/REFERENCES.md](docs/REFERENCES.md): 17 outside sources, 8 of our runs; CI fails on a broken citation |
 
 ## What is real, and what is not
 
 | Part | Status |
 |---|---|
 | Hold, cancel, settle, tranches, 500-entry refund | **Real**, local Fiber 0.10.1 network (buyer -> hub -> organizer) |
-| Ticket lock (Rust, CKB-VM) | **Real**, deployed and attacked on a local CKB devnet chain |
-| The ticket | **Stand-in**: a token-typed cell, because Spore isn't on the devnet. Real Spore on testnet: next |
-| Drop app, hosted page, testnet | Not built yet |
+| Ticket lock (Rust, CKB-VM) | **Real**, deployed and attacked on a local devnet and on the **public CKB testnet** |
+| The ticket | **Real Spore on CKB testnet**, carrying the Stubb design (proof 6). On the devnet (proof 5) a token-typed cell stands in |
+| Drop app, hosted page, Fiber on testnet | Not built yet |
 
 ## Requirements
 
@@ -66,6 +69,15 @@ npm run proof:1          # then proof:2, proof:4, proof:5; each writes docs/runs
 npm run devnet:down
 npm run eval:fairness    # fairness evaluation, no devnet needed
 npm run docs:check       # every doc link and citation resolves
+```
+
+Proof 6 (real Spore ticket on the public CKB testnet, no Docker):
+
+```bash
+npm run testnet:wallet   # creates keys/testnet-organizer.key (gitignored) and prints its address
+# fund that address at https://faucet.nervos.org, then:
+npm run proof:6          # deploys the lock (once), mints, attacks, claims, refunds
+npm run testnet:reclaim  # takes back expired tickets left by interrupted runs
 ```
 
 Proof 3 (500 entries) needs 8 channels per hop:
