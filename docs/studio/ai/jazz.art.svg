@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 320">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3ead8"/>
+      <stop offset="1" stop-color="#e9dcc4"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c9a95a"/>
+      <stop offset="1" stop-color="#b08d3c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.85" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#b08d3c" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#b08d3c" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="650" height="320" fill="url(#bg)"/>
+  <rect width="650" height="320" fill="url(#glow)"/>
+  <circle cx="120" cy="70" r="150" fill="#3d4a66" opacity="0.06"/>
+  <circle cx="60" cy="260" r="120" fill="#b08d3c" opacity="0.07"/>
+  <circle cx="330" cy="180" r="90" fill="#3d4a66" opacity="0.05"/>
+  <g opacity="0.35" fill="#3d4a66">
+    <path d="M430 0 L650 0 L650 20 L446 20 Z"/>
+    <path d="M470 34 L650 34 L650 46 L482 46 Z"/>
+    <path d="M510 60 L650 60 L650 68 L518 68 Z"/>
+  </g>
+  <g fill="none" stroke="#b08d3c" stroke-width="3" opacity="0.9">
+    <path d="M650 130 L560 130 L560 146 L650 146"/>
+    <path d="M650 160 L590 160 L590 172 L650 172"/>
+    <path d="M650 186 L612 186 L612 194 L650 194"/>
+  </g>
+  <g fill="none" stroke="url(#gold)" stroke-linecap="round">
+    <path d="M540 300 C540 250 500 230 500 196 C500 162 534 150 534 126 C534 104 516 96 500 96 C484 96 470 108 470 126 C470 140 480 150 494 150" stroke-width="9"/>
+    <path d="M494 150 C508 150 520 140 520 124" stroke-width="6" fill="none"/>
+    <path d="M500 196 C520 210 548 216 570 210" stroke-width="7"/>
+  </g>
+  <g fill="#3d4a66" opacity="0.85">
+    <circle cx="566" cy="207" r="7"/>
+    <rect x="582" y="200" width="8" height="8" rx="2"/>
+    <rect x="600" y="192" width="7" height="7" rx="2"/>
+  </g>
+  <g stroke="#b08d3c" stroke-width="2" opacity="0.55">
+    <line x1="40" y1="300" x2="380" y2="300"/>
+    <line x1="40" y1="14" x2="380" y2="14"/>
+  </g>
+</svg>

@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-06T13:57:08.170Z",
-  "tests": 120,
-  "passing": 120,
+  "generatedAt": "2026-12-06T14:32:33.868Z",
+  "tests": 123,
+  "passing": 123,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 107,
+      "passing": 110,
       "failing": 0
     },
     "rust": {
@@ -22,7 +22,8 @@
     "test/htlc-args.test.ts": 6,
     "test/rpc.test.ts": 14,
     "test/secret.test.ts": 7,
-    "test/studio.test.ts": 38,
+    "test/studio.test.ts": 27,
+    "test/ticket.test.ts": 14,
     "test/tranche.test.ts": 10,
     "contracts/ckb/htlc-logic/src/lib.rs": 13
   },

@@ -8,7 +8,7 @@ LSP note). Status: **done**, **ongoing** (a habit kept on every change), or **to
 | Guideline | How we follow it | Status |
 |---|---|---|
 | Understand every change you accept | Small modules (largest source file 193 lines, largest proof script 249); every proof script states what it checks at the top. Before submitting, the founder walks through each file and can explain it (see the checklist below). | ongoing |
-| Keep the scope focused: one problem, core flow first | PLAN.md §0: core = create (with AI ticket design, added after a live run passed 5 of 5), enter, draw, claim, gate. USDT, auction and social exports wait until the core runs end to end; exchange mode is cut. | done |
+| Keep the scope focused: one problem, core flow first | PLAN.md §0: core = create (fixed ticket designs per event kind, optional AI background), enter, draw, claim, gate. USDT, auction and social exports wait until the core runs end to end; exchange mode is cut. | done |
 | Keep the code simple; remove unused code and dependencies | Unused helpers removed (commit "Cleanup"). Six dev dependencies, no runtime ones: TypeScript, tsx, Vitest, Node types, fiber-forge (devnet) and CCC (CKB transactions); each is used. Empty scaffold folders removed. | ongoing |
 | Simple, elegant UI; core flow easy to find | The web app will have four screens only: create drop, drop page, my ticket, gate. | to do (Dec 9–11) |
 | Demo runnable locally; full flow verified; mark anything mocked | `npm run devnet:up` + proofs run locally; README "What is real, and what is not" names the ticket stand-in. | done for proofs; repeat for the app |

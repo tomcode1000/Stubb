@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320">
+<defs><clipPath id="fl-card"><rect width="800" height="320" rx="18"/></clipPath>
+<linearGradient id="fl-scrim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a1166" stop-opacity="0.9"/>
+<stop offset="0.7" stop-color="#3a1166" stop-opacity="0.55"/><stop offset="1" stop-color="#3a1166" stop-opacity="0"/></linearGradient></defs>
+<g clip-path="url(#fl-card)">
+<rect width="800" height="320" fill="#3a1166"/>
+<svg x="0" y="0" width="650" height="320" viewBox="0 0 650 320"><defs><pattern id="fl-adire" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+<rect x="9" y="9" width="10" height="10" fill="none" stroke="#f2c14e" stroke-opacity="0.25"/><circle cx="0" cy="0" r="2" fill="#f2c14e" fill-opacity="0.3"/></pattern>
+<linearGradient id="fl-fade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a1166" stop-opacity="0.95"/><stop offset="0.55" stop-color="#3a1166" stop-opacity="0.6"/><stop offset="1" stop-color="#3a1166" stop-opacity="0"/></linearGradient></defs>
+<rect width="650" height="320" fill="url(#fl-adire)"/><rect width="650" height="320" fill="url(#fl-fade)"/>
+<g fill="none" stroke="#f2c14e" stroke-width="2"><path d="M560 320A90 90 0 0 1 650 230" opacity="0.9"/><path d="M530 320A120 120 0 0 1 650 200" opacity="0.7"/>
+<path d="M500 320A150 150 0 0 1 650 170" opacity="0.5"/><path d="M470 320A180 180 0 0 1 650 140" opacity="0.3"/></g>
+<g fill="none" stroke="#f2c14e" stroke-width="3"><path d="M600 24H626V50"/><path d="M24 296V270"/></g></svg>
+<rect x="40" y="34" width="80" height="26" rx="13" fill="#f2c14e"/>
+<text x="80" y="51.5" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="2" fill="#3a1166">OWAMBE</text>
+<text x="40" y="126" font-family="Georgia, serif" font-size="46" font-weight="700" fill="#f8d77a">Owambe Royale</text>
+<text x="40" y="176" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#efe4ff">Fri 19 Dec 2026, 4pm</text>
+<text x="40" y="204" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#efe4ff">Eko Hotel, Victoria Island</text>
+<rect x="40" y="228" width="120" height="40" rx="8" fill="none" stroke="#f2c14e" stroke-width="1.5"/>
+<text x="56" y="254.5" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#f2c14e">₦20,000</text>
+<rect x="650" width="150" height="320" fill="#2a0b4c"/>
+<line x1="650" y1="0" x2="650" y2="320" stroke="#f2c14e" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="691" y="22" width="68" height="214" rx="4" fill="#fff"/><g transform="translate(749 32) rotate(90)"><path transform="translate(0 0)" d="M0 0h1.94v48h-1.94zM2.91 0h0.97v48h-0.97zM5.82 0h0.97v48h-0.97zM10.67 0h0.97v48h-0.97zM14.55 0h1.94v48h-1.94zM19.4 0h0.97v48h-0.97zM21.34 0h0.97v48h-0.97zM25.22 0h1.94v48h-1.94zM28.13 0h2.91v48h-2.91zM32.01 0h0.97v48h-0.97zM34.92 0h1.94v48h-1.94zM37.83 0h2.91v48h-2.91zM42.68 0h0.97v48h-0.97zM45.59 0h0.97v48h-0.97zM47.53 0h1.94v48h-1.94zM53.35 0h0.97v48h-0.97zM56.26 0h2.91v48h-2.91zM61.11 0h1.94v48h-1.94zM64.02 0h0.97v48h-0.97zM66.93 0h0.97v48h-0.97zM71.78 0h1.94v48h-1.94zM74.69 0h1.94v48h-1.94zM78.57 0h2.91v48h-2.91zM83.42 0h0.97v48h-0.97zM85.36 0h0.97v48h-0.97zM90.21 0h0.97v48h-0.97zM92.15 0h1.94v48h-1.94zM96.03 0h1.94v48h-1.94zM99.91 0h0.97v48h-0.97zM101.85 0h2.91v48h-2.91zM106.7 0h0.97v48h-0.97zM111.55 0h0.97v48h-0.97zM114.46 0h1.94v48h-1.94zM117.37 0h1.94v48h-1.94zM121.25 0h0.97v48h-0.97zM124.16 0h2.91v48h-2.91zM128.04 0h0.97v48h-0.97zM130.95 0h1.94v48h-1.94zM133.86 0h2.91v48h-2.91zM138.71 0h0.97v48h-0.97zM141.62 0h2.91v48h-2.91zM145.5 0h1.94v48h-1.94zM149.38 0h0.97v48h-0.97zM152.29 0h2.91v48h-2.91zM156.17 0h1.94v48h-1.94zM160.05 0h1.94v48h-1.94zM163.93 0h2.91v48h-2.91zM168.78 0h0.97v48h-0.97zM170.72 0h0.97v48h-0.97zM172.66 0h2.91v48h-2.91zM176.54 0h3.88v48h-3.88zM181.39 0h1.94v48h-1.94zM186.24 0h2.91v48h-2.91zM190.12 0h0.97v48h-0.97zM192.06 0h1.94v48h-1.94z" fill="#000"/></g>
+<text x="725" y="268" text-anchor="middle" font-family="Georgia, serif" font-size="20" font-weight="700" fill="#f8d77a">No. 002</text>
+<text x="725" y="289" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10" letter-spacing="1.5" fill="#f8d77a" opacity="0.75">a1b2c3d4</text>
+<g transform="rotate(-14 590 246)" opacity="0.95"><circle cx="590" cy="246" r="42" fill="#f4efe6"/><circle cx="590" cy="246" r="38" fill="none" stroke="#c0392b" stroke-width="2.5"/><circle cx="590" cy="246" r="33" fill="none" stroke="#c0392b" stroke-dasharray="2 3"/><text x="590" y="234" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="7" font-weight="700" letter-spacing="2" fill="#c0392b">FAIRLOCK</text><text x="590" y="251" text-anchor="middle" font-family="Georgia, serif" font-size="10" font-weight="700" fill="#c0392b">FAIR DROP</text><text x="590" y="264" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="7" letter-spacing="2" fill="#c0392b">ON CKB</text></g>
+</g></svg>
