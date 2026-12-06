@@ -1,6 +1,6 @@
 # Fairlock
 
-![tests](https://img.shields.io/badge/tests-107%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-120%20passing-brightgreen)
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-5%20of%205-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 
@@ -31,7 +31,7 @@ Every proof saves its raw results in [docs/runs/](docs/runs/).
 |---|---|
 | Can the organizer rig the draw? | No: seed committed first, entry list frozen, Bitcoin block mixed in; unbiased, 14 tests. [docs/MATH.md](docs/MATH.md#4-the-draw-is-fair-and-the-organizer-cant-steer-it) |
 | Does Fairlock stop bots? | It stops *speed* bots, not scalping: bots win their share of entries; only an auction removes resale profit. [docs/EVAL.md](docs/EVAL.md) |
-| Can AI design the tickets safely? | Yes: the AI writes SVG code, an allow-list refuses anything unsafe, and code fills in the event text. 5 of 5 live briefs valid on the first try, 3–4 KB each [M7]. [docs/STUDIO.md](docs/STUDIO.md) |
+| Can AI design the tickets safely? | Yes: the AI writes SVG code, an allow-list refuses anything unsafe, and code fills in the event text. Code adds a stamp and a barcode. 5 of 5 live briefs valid, 2–3 KB each [M7]. [docs/STUDIO.md](docs/STUDIO.md) |
 | Who is it for, and how big is it? | [docs/MARKET.md](docs/MARKET.md) (TAM/SAM/SOM with every assumption marked) |
 | How can it be attacked? | [docs/SECURITY.md](docs/SECURITY.md) |
 | Why this design? | [docs/DECISIONS.md](docs/DECISIONS.md) |
@@ -56,7 +56,7 @@ Every proof saves its raw results in [docs/runs/](docs/runs/).
 
 ```bash
 npm install
-npm test                 # 94 TypeScript tests
+npm test                 # 107 TypeScript tests
 npm run contract:test    # 13 Rust tests of the ticket lock's rules
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5; each writes docs/runs/<date>-<proof>.json

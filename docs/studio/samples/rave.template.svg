@@ -1,75 +1,47 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#050605"/>
-      <stop offset="1" stop-color="#0b120c"/>
+      <stop offset="0" stop-color="#050805"/>
+      <stop offset="0.6" stop-color="#0a120a"/>
+      <stop offset="1" stop-color="#020402"/>
     </linearGradient>
     <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <path d="M20 0 L0 0 L0 20" fill="none" stroke="#1d3a24" stroke-width="1"/>
+      <path d="M20 0H0V20" fill="none" stroke="#123a12" stroke-width="1"/>
     </pattern>
-    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#39ff6a"/>
-      <stop offset="1" stop-color="#00e5a0"/>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#39ff14"/>
+      <stop offset="1" stop-color="#0aff9d"/>
     </linearGradient>
-    <clipPath id="bodyClip">
-      <rect x="0" y="0" width="620" height="320"/>
+    <clipPath id="ticket">
+      <rect x="0" y="0" width="800" height="320" rx="14"/>
     </clipPath>
   </defs>
-  <rect x="0" y="0" width="800" height="320" fill="url(#bg)"/>
-  <rect x="0" y="0" width="800" height="320" fill="url(#grid)"/>
-  <g clip-path="url(#bodyClip)">
-    <rect x="24" y="60" width="180" height="10" fill="#39ff6a" opacity="0.85"/>
-    <rect x="24" y="76" width="120" height="4" fill="#00e5a0" opacity="0.6"/>
-    <rect x="150" y="70" width="60" height="3" fill="#39ff6a" opacity="0.4"/>
-    <rect x="24" y="0" width="6" height="320" fill="url(#neon)" opacity="0.5"/>
-    <rect x="592" y="0" width="3" height="320" fill="#1d3a24"/>
-    <path d="M40 300 L560 300" stroke="#39ff6a" stroke-width="2" opacity="0.35"/>
+  <rect x="0" y="0" width="800" height="320" rx="14" fill="url(#bg)"/>
+  <rect x="0" y="0" width="800" height="320" fill="url(#grid)" clip-path="url(#ticket)"/>
+  <rect x="0" y="0" width="620" height="6" fill="url(#glow)"/>
+  <rect x="0" y="314" width="620" height="6" fill="url(#glow)"/>
+  <rect x="24" y="30" width="120" height="4" fill="#39ff14"/>
+  <rect x="24" y="44" width="64" height="4" fill="#39ff14" opacity="0.6"/>
+  <rect x="24" y="58" width="92" height="4" fill="#39ff14" opacity="0.3"/>
+  <rect x="24" y="86" width="6" height="70" fill="#39ff14"/>
+  <text x="46" y="126" font-family="Helvetica, Arial, sans-serif" font-size="42" font-weight="bold" fill="#c9ffcf">{{EVENT}}</text>
+  <text x="46" y="182" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#39ff14" opacity="0.85">{{DATE}}</text>
+  <text x="46" y="212" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#e8ffe8" opacity="0.8">{{VENUE}}</text>
+  <rect x="46" y="240" width="180" height="38" fill="#0d1a0d" stroke="#39ff14" stroke-width="2"/>
+  <text x="58" y="266" font-family="Georgia, serif" font-size="20" fill="#39ff14">{{PRICE}}</text>
+  <rect x="330" y="86" width="2" height="130" fill="#1d4d1d"/>
+  <rect x="336" y="86" width="2" height="130" fill="#1d4d1d" opacity="0.5"/>
+  <g stroke="#39ff14" stroke-width="1" opacity="0.5">
+    <path d="M380 100 L400 100 L400 104 L420 104 L420 108 L380 108 Z"/>
+    <path d="M380 130 L410 130 L410 134 L440 134 L440 138 L380 138 Z"/>
+    <path d="M380 164 L396 164 L396 168 L424 168 L424 172 L380 172 Z"/>
   </g>
-  <rect x="0" y="0" width="800" height="320" fill="none" stroke="#39ff6a" stroke-width="2" opacity="0.7"/>
-  <line x1="620" y1="8" x2="620" y2="312" stroke="#39ff6a" stroke-width="3" stroke-dasharray="10 8" opacity="0.9"/>
-  <circle cx="620" cy="0" r="12" fill="#050605"/>
-  <circle cx="620" cy="320" r="12" fill="#050605"/>
-  <text x="44" y="150" font-family="Helvetica, Arial, sans-serif" font-size="44" font-weight="bold" fill="#39ff6a" letter-spacing="2">{{EVENT}}</text>
-  <text x="44" y="122" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#00e5a0" letter-spacing="6">LIVE // UNDERGROUND</text>
-  <text x="44" y="205" font-family="Helvetica, Arial, sans-serif" font-size="20" fill="#d8ffe4" letter-spacing="1">{{DATE}}</text>
-  <text x="44" y="240" font-family="Helvetica, Arial, sans-serif" font-size="20" fill="#d8ffe4" letter-spacing="1">{{VENUE}}</text>
-  <rect x="44" y="262" width="150" height="2" fill="#39ff6a" opacity="0.5"/>
-  <text x="44" y="292" font-family="Georgia, serif" font-size="20" fill="#39ff6a">{{PRICE}}</text>
-  <g transform="translate(640,0)">
-    <text x="0" y="60" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#00e5a0" letter-spacing="3">ADMIT</text>
-    <text x="0" y="82" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#00e5a0" letter-spacing="3">ONE</text>
-    <g fill="#39ff6a">
-      <rect x="0" y="110" width="8" height="8"/>
-      <rect x="16" y="110" width="8" height="8"/>
-      <rect x="32" y="110" width="8" height="8"/>
-      <rect x="48" y="110" width="8" height="8"/>
-      <rect x="64" y="110" width="8" height="8"/>
-      <rect x="80" y="110" width="8" height="8"/>
-      <rect x="96" y="110" width="8" height="8"/>
-      <rect x="112" y="110" width="8" height="8"/>
-      <rect x="0" y="126" width="8" height="8"/>
-      <rect x="112" y="126" width="8" height="8"/>
-      <rect x="0" y="142" width="8" height="8"/>
-      <rect x="16" y="142" width="8" height="8"/>
-      <rect x="32" y="142" width="8" height="8"/>
-      <rect x="48" y="142" width="8" height="8"/>
-      <rect x="64" y="142" width="8" height="8"/>
-      <rect x="80" y="142" width="8" height="8"/>
-      <rect x="96" y="142" width="8" height="8"/>
-      <rect x="112" y="142" width="8" height="8"/>
-      <rect x="0" y="158" width="8" height="8"/>
-      <rect x="112" y="158" width="8" height="8"/>
-      <rect x="0" y="174" width="8" height="8"/>
-      <rect x="16" y="174" width="8" height="8"/>
-      <rect x="32" y="174" width="8" height="8"/>
-      <rect x="48" y="174" width="8" height="8"/>
-      <rect x="64" y="174" width="8" height="8"/>
-      <rect x="80" y="174" width="8" height="8"/>
-      <rect x="96" y="174" width="8" height="8"/>
-      <rect x="112" y="174" width="8" height="8"/>
-    </g>
-    <text x="0" y="240" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#d8ffe4" letter-spacing="2">NO</text>
-    <text x="0" y="262" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#d8ffe4" letter-spacing="2">RE-ENTRY</text>
-    <rect x="0" y="284" width="120" height="3" fill="url(#neon)"/>
+  <g fill="#39ff14" opacity="0.35">
+    <rect x="380" y="200" width="22" height="4"/>
+    <rect x="410" y="200" width="10" height="4"/>
+    <rect x="428" y="200" width="30" height="4"/>
   </g>
+  <line x1="620" y1="14" x2="620" y2="306" stroke="#39ff14" stroke-width="3" stroke-dasharray="10 10" opacity="0.8"/>
+  <rect x="620" y="0" width="180" height="320" fill="#08120a"/>
+  <rect x="620" y="0" width="6" height="320" fill="#0f2a0f"/>
 </svg>

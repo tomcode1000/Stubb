@@ -5,7 +5,7 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { designTicket, openAiChat, SYSTEM_PROMPT } from "../src/studio/design.js";
-import { fillTicket, type TicketText } from "../src/studio/svg.js";
+import { addStub, fillTicket, type TicketText } from "../src/studio/svg.js";
 import { saveRun, today } from "./proofs/lib.js";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
@@ -37,7 +37,7 @@ for (const c of CASES) {
     const ms = Date.now() - started;
     if (r.check.ok) {
       writeFileSync(`${out}/${c.slug}.template.svg`, r.template + "\n");
-      writeFileSync(`${out}/${c.slug}.svg`, fillTicket(r.template, c.text) + "\n");
+      writeFileSync(`${out}/${c.slug}.svg`, addStub(fillTicket(r.template, c.text), CASES.indexOf(c) + 1, "a1b2c3d4e5f60718") + "\n");
     }
     results.push({ slug: c.slug, brief: c.brief, ok: r.check.ok, attempts: r.attempts, bytes: r.check.bytes, ms, errors: r.check.errors });
     console.log(`${c.slug}: ${r.check.ok ? "valid" : "REJECTED"} after ${r.attempts} attempt(s), ${r.check.bytes} bytes, ${ms} ms`);

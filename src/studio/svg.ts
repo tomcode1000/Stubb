@@ -5,6 +5,8 @@
  * fillTicket() replaces with the organizer's exact, escaped text, so names and dates are always right.
  */
 
+import { barcodePath, code128Widths } from "./barcode.js";
+
 export const TICKET_VIEWBOX = "0 0 800 320";
 export const MAX_TEMPLATE_BYTES = 8_000;
 
@@ -128,4 +130,59 @@ export function fillTicket(template: string, text: TicketText): string {
     if (value.length > MAX_FIELD_LENGTH[field]) throw new Error(`${field} is longer than ${MAX_FIELD_LENGTH[field]}`);
   }
   return template.replace(PLACEHOLDER, (_, field: Field) => escapeXml(text[field].trim()));
+}
+
+/**
+ * The stub (x 620–800) is drawn by our code, never by the AI: a round stamp with the ticket number, and
+ * a vertical Code 128 barcode of the ticket id. Same on every ticket; the prompt tells the AI to keep
+ * the stub clear. Both are labels, not proof: a picture can be copied, so the gate checks on-chain
+ * ownership with a fresh signed QR.
+ */
+export const STAMP = { cx: 690, cy: 160, r: 54 } as const;
+export const BARCODE = { x: 790, y: 20, length: 280, height: 26 } as const;
+
+export function ticketId(ticketNo: number, dropId: string): string {
+  if (!Number.isInteger(ticketNo) || ticketNo < 1 || ticketNo > 99_999) throw new Error("ticket number must be 1–99999");
+  const id = dropId.replace(/^0x/, "").toLowerCase();
+  if (!/^[0-9a-f]{8,}$/.test(id)) throw new Error("drop id must be hex, at least 8 characters");
+  return `FL-${id.slice(0, 8)}-${String(ticketNo).padStart(3, "0")}`;
+}
+
+export function stampSvg(ticketNo: number, dropId: string): string {
+  const [, id, no] = ticketId(ticketNo, dropId).split("-") as [string, string, string];
+  const { cx, cy, r } = STAMP;
+  const ink = "#b3261e";
+  const sans = "Helvetica, Arial, sans-serif";
+  return [
+    `<g transform="rotate(-12 ${cx} ${cy})">`,
+    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#f4efe6"/>`,
+    `<circle cx="${cx}" cy="${cy}" r="${r - 4}" fill="none" stroke="${ink}" stroke-width="3"/>`,
+    `<circle cx="${cx}" cy="${cy}" r="${r - 10}" fill="none" stroke="${ink}" stroke-width="1" stroke-dasharray="3 3"/>`,
+    `<text x="${cx}" y="${cy - 17}" text-anchor="middle" font-family="${sans}" font-size="8" font-weight="700" letter-spacing="2" fill="${ink}">FAIRLOCK</text>`,
+    `<text x="${cx}" y="${cy + 7}" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="700" fill="${ink}">No. ${no}</text>`,
+    `<text x="${cx}" y="${cy + 23}" text-anchor="middle" font-family="${sans}" font-size="8" letter-spacing="1" fill="${ink}">${id}</text>`,
+    `</g>`,
+  ].join("");
+}
+
+/** Vertical barcode along the stub's right edge, on a white quiet zone so it reads on any art. */
+export function barcodeSvg(ticketNo: number, dropId: string): string {
+  const text = ticketId(ticketNo, dropId);
+  const modules = code128Widths(text).reduce((a, b) => a + b, 0);
+  const module = +(BARCODE.length / modules).toFixed(3);
+  const { d, width } = barcodePath(text, module, BARCODE.height);
+  const offset = +((BARCODE.length - width) / 2).toFixed(2);
+  return [
+    `<g transform="translate(${BARCODE.x} ${BARCODE.y}) rotate(90)">`,
+    `<rect x="-8" y="-4" width="${BARCODE.length + 16}" height="${BARCODE.height + 8}" rx="3" fill="#fff"/>`,
+    `<path transform="translate(${offset} 0)" d="${d}" fill="#000"/>`,
+    `</g>`,
+  ].join("");
+}
+
+/** Adds the stamp and the barcode on top of a filled ticket. */
+export function addStub(svg: string, ticketNo: number, dropId: string): string {
+  const end = svg.lastIndexOf("</svg>");
+  if (end === -1) throw new Error("not an SVG");
+  return `${svg.slice(0, end)}${stampSvg(ticketNo, dropId)}${barcodeSvg(ticketNo, dropId)}\n${svg.slice(end)}`;
 }

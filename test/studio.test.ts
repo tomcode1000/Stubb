@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkTemplate, escapeXml, fillTicket, MAX_TEMPLATE_BYTES, type TicketText } from "../src/studio/svg.js";
+import { addStub, barcodeSvg, checkTemplate, escapeXml, fillTicket, MAX_TEMPLATE_BYTES, stampSvg, ticketId, type TicketText } from "../src/studio/svg.js";
 import { designTicket, extractSvg, type Chat } from "../src/studio/design.js";
 
 const GOOD = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320">
@@ -124,5 +124,39 @@ describe("designTicket", () => {
     const r = await designTicket("gold", chat, 2);
     expect(r).toMatchObject({ attempts: 2, check: { ok: false } });
     expect(r.check.errors).toContain("reply had no <svg> element");
+  });
+});
+
+describe("stub: stamp and barcode", () => {
+  it("the ticket id joins the drop's short id and the padded number", () => {
+    expect(ticketId(42, "0xA1B2C3D4E5F6")).toBe("FL-a1b2c3d4-042");
+    expect(ticketId(12345, "deadbeef")).toBe("FL-deadbeef-12345");
+  });
+  it("the stamp shows the number, the drop id and the Fairlock mark", () => {
+    const s = stampSvg(42, "0xA1B2C3D4E5F6");
+    expect(s).toContain("No. 042");
+    expect(s).toContain(">a1b2c3d4<");
+    expect(s).toContain("FAIRLOCK");
+  });
+  it("uses only SVG the checker allows, so a template with the stub still passes", () => {
+    expect(checkTemplate(addStub(GOOD, 7, "deadbeef")).ok).toBe(true);
+  });
+  it("goes on top of the art, just before </svg>", () => {
+    const svg = addStub(fillTicket(GOOD, TEXT), 1, "deadbeef");
+    expect(svg.indexOf("No. 001")).toBeGreaterThan(svg.indexOf(TEXT.PRICE));
+    expect(svg.indexOf("rotate(90)")).toBeGreaterThan(svg.indexOf("No. 001"));
+    expect(svg.trimEnd().endsWith("</svg>")).toBe(true);
+  });
+  it("the barcode fits the stub's length", () => {
+    const widths = [...barcodeSvg(99_999, "ffffffff").matchAll(/h([\d.]+)v/g)];
+    expect(widths.length).toBeGreaterThan(20);
+    expect(barcodeSvg(1, "deadbeef")).toMatch(/translate\(790 20\) rotate\(90\)/);
+  });
+  it("refuses bad ticket numbers and drop ids", () => {
+    expect(() => stampSvg(0, "deadbeef")).toThrow(/ticket number/);
+    expect(() => stampSvg(1.5, "deadbeef")).toThrow(/ticket number/);
+    expect(() => barcodeSvg(100_000, "deadbeef")).toThrow(/ticket number/);
+    expect(() => stampSvg(1, "xyz")).toThrow(/drop id/);
+    expect(() => barcodeSvg(1, "<script>")).toThrow(/drop id/);
   });
 });

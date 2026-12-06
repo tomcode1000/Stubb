@@ -14,21 +14,37 @@ stored once on chain as the drop's ticket art.
 | The AI breaks a rule | The errors go back to the model and it tries again, up to 3 times | [src/studio/design.ts](../src/studio/design.ts) |
 | Art too big to store cheaply | Templates over 8,000 bytes are refused (at most ~8,000 CKB locked, 1 CKB per byte) | `MAX_TEMPLATE_BYTES` |
 
-32 tests cover these, most of them attacks the checker must refuse ([TESTS.md](TESTS.md)).
+## The stub: stamp and barcode (drawn by code)
+
+The right 180 px of every ticket is ours, not the AI's; the prompt tells the model to keep it empty.
+
+- **Stamp:** "FAIRLOCK", the ticket number (`No. 042`) and the drop's short id, in red ink on a paper
+  disc so it reads on any art.
+- **Barcode:** a real Code 128 barcode of the ticket id, e.g. `FL-a1b2c3d4-042`, on a white strip.
+  [src/studio/barcode.ts](../src/studio/barcode.ts); tests check the pattern table, the checksum and
+  that the widths decode back to the same id.
+- **What they are not:** proof. A picture can be copied, so the gate never trusts the art; it checks
+  a fresh QR signed by the ticket owner's key against the owner on chain.
+
+45 tests cover the checker, the filling, the stub and the barcode ([TESTS.md](TESTS.md)).
 
 ## Live run, 2026-12-06 [M7]
 
-`npm run studio:try`: five real briefs to DeepSeek (`deepseek-chat`), each checked and filled.
+`npm run studio:try`: five real briefs to DeepSeek (`deepseek-chat`), each checked, filled and stamped.
+This is the second run of the day, after the prompt was changed to keep the stub clear.
 
 | Brief | Valid | Attempts | Bytes | Time |
 |---|---|---|---|---|
-| Afrobeats beach party, gold and black | yes | 1 | 3,466 | 5.9 s |
-| Owambe, purple and gold, adire pattern | yes | 1 | 2,955 | 3.4 s |
-| Underground techno rave, neon green | yes | 1 | 4,441 | 4.9 s |
-| Jazz evening, cream and navy, art deco | yes | 1 | 2,985 | 3.6 s |
-| Tech conference, white and electric blue | yes | 1 | 3,178 | 3.6 s |
+| Afrobeats beach party, gold and black | yes | 1 | 3,087 | 4.5 s |
+| Owambe, purple and gold, adire pattern | yes | 1 | 2,761 | 3.5 s |
+| Underground techno rave, neon green | yes | 1 | 2,748 | 3.3 s |
+| Jazz evening, cream and navy, art deco | yes | 1 | 2,225 | 2.8 s |
+| Tech conference, white and electric blue | yes | 2 | 1,811 | 5.8 s |
 
-Rendered (headless Chrome, 800×320), with the event text filled in by code:
+The first run (before the stub rule) was also 5 of 5 valid, 2,955–4,441 bytes, all on the first try.
+Its record was replaced by this one.
+
+Rendered (headless Chrome, 800×320), with the event text and the stub drawn by code:
 
 ![Afrobeats](studio/previews/afrobeats.png)
 ![Owambe](studio/previews/owambe.png)
@@ -41,8 +57,8 @@ Templates and filled tickets: [studio/samples/](studio/samples/). Full record, i
 
 ## What the run showed that the checker can't
 
-- **Overlap.** In the rave ticket the model's small tagline sits on top of the event name. The SVG is
-  valid; the layout is wrong.
+- **Overlap.** In the first run, the rave ticket's tagline sat on top of the event name. The SVG was
+  valid; the layout was wrong. It did not recur in the second run, but nothing prevents it.
 - **Long names.** "Blue Notes on the Island" (24 characters) nearly fills the space; a 40-character
   name would run off the edge.
 

@@ -18,7 +18,9 @@ Rules (the SVG is rejected if any is broken):
 - Text must stay readable: strong contrast, {{EVENT}} at least 36px, others at least 16px.
 - Fonts: font-family="Georgia, serif" or "Helvetica, Arial, sans-serif" only.
 - Keep it under ${MAX_TEMPLATE_BYTES} bytes: few, simple shapes; round numbers to whole pixels.
-- Leave the right 180px as a tear-off stub separated by a dashed line.`;
+- Leave the right 180px (x 620 to 800) as a tear-off stub separated by a dashed line at x = 620.
+  We draw a stamp and a barcode on the stub, so keep it empty: background colour or texture only,
+  no text or shapes. Put every placeholder, including {{PRICE}}, left of x = 600.`;
 
 export type Chat = (messages: { role: "system" | "user" | "assistant"; content: string }[]) => Promise<string>;
 

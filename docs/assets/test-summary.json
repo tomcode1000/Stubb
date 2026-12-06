@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-06T13:19:04.096Z",
-  "tests": 107,
-  "passing": 107,
+  "generatedAt": "2026-12-06T13:57:08.170Z",
+  "tests": 120,
+  "passing": 120,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 94,
+      "passing": 107,
       "failing": 0
     },
     "rust": {
@@ -14,6 +14,7 @@
     }
   },
   "byFile": {
+    "test/barcode.test.ts": 7,
     "test/check-lock-binary.test.ts": 2,
     "test/draw.test.ts": 14,
     "test/fairness.test.ts": 6,
@@ -21,7 +22,7 @@
     "test/htlc-args.test.ts": 6,
     "test/rpc.test.ts": 14,
     "test/secret.test.ts": 7,
-    "test/studio.test.ts": 32,
+    "test/studio.test.ts": 38,
     "test/tranche.test.ts": 10,
     "contracts/ckb/htlc-logic/src/lib.rs": 13
   },
