@@ -1,4 +1,4 @@
-//! Fairlock's ticket lock (an HTLC on CKB L1), as pure rules.
+//! Stubb's ticket lock (an HTLC on CKB L1), as pure rules.
 //!
 //! A ticket cell (a Spore) sits under this lock after the organizer mints it for a buyer.
 //! Lock args (104 bytes):

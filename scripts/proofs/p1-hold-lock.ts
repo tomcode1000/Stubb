@@ -8,7 +8,7 @@
  * Plus: settling with the wrong preimage is refused while the money is held.
  *
  * The open question this answers: the 0.10.1 RPC docs say cancel_invoice only works while
- * an invoice is "Open". Fairlock needs to cancel a HELD ("Received") invoice.
+ * an invoice is "Open". Stubb needs to cancel a HELD ("Received") invoice.
  */
 import { ckb } from "../../src/fiber/hex.js";
 import { FiberRpcError } from "../../src/fiber/rpc.js";
@@ -36,7 +36,7 @@ async function main() {
   const start = await balances(buyer);
 
   // Path A: lock, then cancel while held.
-  const a = await lock("fairlock proof 1A (losing entry)");
+  const a = await lock("stubb proof 1A (losing entry)");
   const held = await balancesWhen(buyer, (x) => x.offeredTlc > start.offeredTlc);
   const tc = now();
   let cancelError: string | undefined;
@@ -52,7 +52,7 @@ async function main() {
   const afterCancel = await balancesWhen(buyer, (x) => x.offeredTlc === start.offeredTlc);
 
   // Path B: lock, try a wrong preimage, then settle with the buyer's secret.
-  const b = await lock("fairlock proof 1B (winning entry)");
+  const b = await lock("stubb proof 1B (winning entry)");
   const wrong = newBuyerSecret().preimage;
   let wrongError: string | undefined;
   try {
@@ -81,7 +81,7 @@ async function main() {
     proof: "p1-hold-lock",
     question: "Can a buyer-held-secret hold invoice be locked, then cancelled while held, or settled?",
     date: today(),
-    network: { fiber: version, topology: "buyer -> hub -> organizer (devnet/fairlock.yml)" },
+    network: { fiber: version, topology: "buyer -> hub -> organizer (devnet/stubb.yml)" },
     result: (cancelWorked && settleWorked ? "pass" : "fail") as "pass" | "fail",
     price_shannons: PRICE,
     pathA_cancel_while_held: {

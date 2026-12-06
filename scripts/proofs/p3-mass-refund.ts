@@ -100,7 +100,7 @@ async function main() {
     run: LABEL,
     question: `How many entries can be held at once on this topology, and can they all be refunded together?`,
     date: today(),
-    network: { fiber: version, topology: "buyer -> hub -> organizer (devnet/fairlock.yml)", organizer_channels: channels },
+    network: { fiber: version, topology: "buyer -> hub -> organizer (devnet/stubb.yml)", organizer_channels: channels },
     result: (pass ? "pass" : "fail") as "pass" | "fail",
     entries_attempted: ENTRIES,
     price_shannons: PRICE,

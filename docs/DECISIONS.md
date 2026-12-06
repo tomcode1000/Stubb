@@ -1,6 +1,6 @@
 # Decisions
 
-How Fairlock came to be what it is: the ideas we killed and why, the product calls we made,
+How Stubb came to be what it is: the ideas we killed and why, the product calls we made,
 and the ones the proofs forced on us. Newest decisions at the bottom of each section.
 
 ## 1. The rule we judged every idea by
@@ -34,7 +34,7 @@ money conditionally and releasing or returning it instantly), not from a categor
 | **Tickets are cells on CKB L1 under an HTLC with the same hash** | Revealing the secret to claim the ticket is the same act that lets the payment settle. No fake tickets, no double-selling, no "screenshot of a bank alert". Proof 5. |
 | **Tranche bids** (one hold payment per ticket) | A partial win is exact: the organizer settles the k won and cancels the rest. No refund float. Proof 2. |
 | **Everything settles in RUSD** | One stable unit for organizers; buyers paying in USDT or CKB are converted by the hub inside the same atomic swap (PLAN.md §4). |
-| **Self-serve and permissionless** | Any promoter can create a drop without asking us; the trust lives in the locks, not in Fairlock. |
+| **Self-serve and permissionless** | Any promoter can create a drop without asking us; the trust lives in the locks, not in Stubb. |
 | **Fixed designs per event kind; AI paints only the background** | When the AI wrote whole tickets the layout changed every time, text overlapped and long names overflowed. Our code now owns layout, text, barcode, number and stamp; the AI adds variety where it can't break anything. SVG, not images: sharp at every size and 2–3 KB on chain ([STUDIO.md](STUDIO.md)). |
 | **Lagos parties first, token sales as the bigger market** | Detty December has fake tickets and fake bank alerts right now; oversubscribed token sales have the same "everyone pays, few win" shape at a much bigger size (PLAN.md §2). |
 
@@ -42,13 +42,13 @@ money conditionally and releasing or returning it instantly), not from a categor
 
 | Finding | Decision |
 |---|---|
-| `cancel_invoice` works on a **held** invoice, though the docs say only `Open` (proof 1) | Fairlock depends on undocumented behaviour, so proof 1 is the first thing rerun after any Fiber upgrade. |
+| `cancel_invoice` works on a **held** invoice, though the docs say only `Open` (proof 1) | Stubb depends on undocumented behaviour, so proof 1 is the first thing rerun after any Fiber upgrade. |
 | One channel path holds **64** entries at once; 8 channels held 500 (proof 3) | Organizers need about one channel per 64 open entries. The drop designer will cap open entries at what the organizer's channels can hold. |
 | 500 refunds took **40 s**, not milliseconds (proof 3) | We say "one refund in ~0.2 s; a 500-entry drop fully refunded within 41 s", which is what we measured. |
 | Holds run **2 h 40 min to ~13.7 days** through one hub, not 16 h to 14 days (proof 4) | Hold = entry window + draw buffer + hops, clamped to that range. Presales over ~13 days close and reopen. Flash drops become possible. |
 | The node's RPC refuses bursts (`Too many connections`) at 500 parallel calls | The client caps calls in flight and retries busy replies. |
 | CKB-VM has **no atomic instructions** (proof 5) | The lock is built with `target-feature=-a`, and every binary is checked in CI. |
-| The draw gives bots their share of entries, but holding money costs them only $4–34, so it doesn't deter them ([EVAL.md](EVAL.md)) | We don't claim Fairlock stops bots. The core sells **trust** (no fake tickets, no fake alerts, no overselling); the auction mode, after the core, is the answer to scalping. |
+| The draw gives bots their share of entries, but holding money costs them only $4–34, so it doesn't deter them ([EVAL.md](EVAL.md)) | We don't claim Stubb stops bots. The core sells **trust** (no fake tickets, no fake alerts, no overselling); the auction mode, after the core, is the answer to scalping. |
 
 ## 5. Considered and deferred
 
@@ -57,7 +57,7 @@ money conditionally and releasing or returning it instantly), not from a categor
 CKB can verify post-quantum signatures (for example SPHINCS+) as an ordinary lock script, with no fork.
 We decided **not** to make post-quantum part of the product now:
 
-- **The money path can't be post-quantum yet.** Fiber channels sign with secp256k1. Calling Fairlock
+- **The money path can't be post-quantum yet.** Fiber channels sign with secp256k1. Calling Stubb
   "quantum-safe" while every payment rides on secp256k1 would be untrue.
 - **What moves money is already a hash.** Hold invoices, the ticket lock and the swap all hinge on one
   sha256 secret. A quantum computer only weakens a hash quadratically (Grover), leaving about 128-bit
@@ -65,5 +65,5 @@ We decided **not** to make post-quantum part of the product now:
 - **Tickets live days, not decades.** "Harvest now, break later" matters for long-lived assets.
 - **Where it fits: the tokenised-offer roadmap.** A holder of a long-lived asset could keep it under a
   post-quantum lock. The ticket lock only checks that the type is kept, so a different owner lock needs no
-  new Fairlock code. Before we claim it, we will confirm which post-quantum lock is deployed on CKB mainnet
+  new Stubb code. Before we claim it, we will confirm which post-quantum lock is deployed on CKB mainnet
   and cite it.

@@ -14,7 +14,7 @@ describe("Code 128", () => {
     expect(code128Values("PJJ123C")).toEqual([104, 48, 42, 42, 17, 18, 19, 35, 55, 106]);
   });
   it("decodes back to the same text (a scanner's view of the widths)", () => {
-    const w = code128Widths("FL-a1b2c3d4-042").join("");
+    const w = code128Widths("ST-a1b2c3d4-042").join("");
     const symbols: number[] = [];
     for (let i = 0; i + 6 <= w.length; i += 6) {
       const v = CODE128.PATTERNS.indexOf(w.slice(i, i + 6));
@@ -23,16 +23,16 @@ describe("Code 128", () => {
     }
     expect(symbols[0]).toBe(104);
     const text = symbols.slice(1, -1).map((v) => String.fromCharCode(v + 32)).join("");
-    expect(text).toBe("FL-a1b2c3d4-042");
+    expect(text).toBe("ST-a1b2c3d4-042");
   });
   it("frames the data with Start B, the checksum and Stop", () => {
-    const v = code128Values("FL-a1b2c3d4-042");
+    const v = code128Values("ST-a1b2c3d4-042");
     expect(v[0]).toBe(104);
     expect(v.at(-1)).toBe(106);
     expect(v).toHaveLength(15 + 3);
   });
   it("starts and ends on a bar, 11 modules per symbol plus 13 for Stop", () => {
-    const w = code128Widths("FL-a1b2c3d4-042");
+    const w = code128Widths("ST-a1b2c3d4-042");
     expect(w.length % 2).toBe(1);
     expect(w.reduce((a, b) => a + b, 0)).toBe(17 * 11 + 13);
   });

@@ -1,4 +1,4 @@
-# Fairlock
+# Stubb
 
 ![tests](https://img.shields.io/badge/tests-123%20passing-brightgreen)
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-5%20of%205-brightgreen)
@@ -12,6 +12,9 @@ bank alert to forge. When demand beats supply, a draw nobody can rig decides who
 > **Status, Dec 5 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
 > network and CKB devnet, and the verifiable draw is built. The drop app (create, enter, gate) is
 > being built now. Demo video and hosted page: not yet.
+>
+> **Name:** Stubb was called Fairlock until Dec 6 2026. Run records from before then
+> ([docs/runs/](docs/runs/)) keep the old name, because records are never edited.
 
 ## How it uses Fiber
 
@@ -30,7 +33,7 @@ Every proof saves its raw results in [docs/runs/](docs/runs/).
 | Question | Answer |
 |---|---|
 | Can the organizer rig the draw? | No: seed committed first, entry list frozen, Bitcoin block mixed in; unbiased, 14 tests. [docs/MATH.md](docs/MATH.md#4-the-draw-is-fair-and-the-organizer-cant-steer-it) |
-| Does Fairlock stop bots? | It stops *speed* bots, not scalping: bots win their share of entries; only an auction removes resale profit. [docs/EVAL.md](docs/EVAL.md) |
+| Does Stubb stop bots? | It stops *speed* bots, not scalping: bots win their share of entries; only an auction removes resale profit. [docs/EVAL.md](docs/EVAL.md) |
 | Can AI design the tickets safely? | Yes, within limits: each event kind has a fixed design (text, barcode, number, stamp drawn by our code); the AI only paints the background, checked against an allow-list. 6 of 6 live briefs valid on the first try [M7]. [docs/STUDIO.md](docs/STUDIO.md) |
 | Who is it for, and how big is it? | [docs/MARKET.md](docs/MARKET.md) (TAM/SAM/SOM with every assumption marked) |
 | How can it be attacked? | [docs/SECURITY.md](docs/SECURITY.md) |
@@ -69,7 +72,7 @@ Proof 3 (500 entries) needs 8 channels per hop:
 
 ```bash
 npm run devnet:down
-npx tsx scripts/devnet.ts up devnet/fairlock-wide.yml
+npx tsx scripts/devnet.ts up devnet/stubb-wide.yml
 npx tsx scripts/proofs/p3-mass-refund.ts 500 eight-channels
 ```
 
@@ -81,19 +84,19 @@ contains atomic instructions, which CKB-VM rejects).
 The proofs talk to the devnet on these defaults; override them to point at other nodes:
 
 ```bash
-FAIRLOCK_BUYER_RPC=http://127.0.0.1:8300
-FAIRLOCK_HUB_RPC=http://127.0.0.1:8301
-FAIRLOCK_ORGANIZER_RPC=http://127.0.0.1:8302
-FAIRLOCK_CKB_RPC=http://127.0.0.1:8114
+STUBB_BUYER_RPC=http://127.0.0.1:8300
+STUBB_HUB_RPC=http://127.0.0.1:8301
+STUBB_ORGANIZER_RPC=http://127.0.0.1:8302
+STUBB_CKB_RPC=http://127.0.0.1:8114
 ```
 
 ## Known limitations
 
 - One channel holds at most 64 open entries; bigger drops need more channels (proof 3).
 - A drop's entry window must fit in a hold: at most ~13.7 days through one hub (proof 4).
-- Fairlock relies on cancelling a *held* invoice, which works on Fiber 0.10.1 but the docs say it
+- Stubb relies on cancelling a *held* invoice, which works on Fiber 0.10.1 but the docs say it
   shouldn't. Rerun proof 1 after any Fiber upgrade.
-- Fairlock guarantees ticket-or-refund, not that the event happens.
+- Stubb guarantees ticket-or-refund, not that the event happens.
 
 ## Layout
 

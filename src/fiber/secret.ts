@@ -1,7 +1,7 @@
 /**
  * The buyer's secret.
  *
- * In Fairlock the BUYER makes the 32-byte secret, not the organizer. The organizer
+ * In Stubb the BUYER makes the 32-byte secret, not the organizer. The organizer
  * only ever sees sha256(secret) and issues a hold invoice on that hash. Until the
  * buyer reveals the secret, the organizer cannot take the money; until the draw
  * says "won", the buyer has no reason to reveal it. The same hash later locks the

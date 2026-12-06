@@ -1,5 +1,5 @@
 /**
- * Proof 4: how long can a Fairlock entry stay held?
+ * Proof 4: how long can a Stubb entry stay held?
  *
  * A drop's entry window must fit inside the hold. Fiber 0.10.1 documents an invoice's
  * final_expiry_delta as "minimal 16 hours, maximal 14 days". But a payment's TOTAL expiry across

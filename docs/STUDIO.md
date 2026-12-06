@@ -10,11 +10,11 @@ Every ticket has the same fixed layout, drawn by our code. What changes per even
 | Layout: where the name, date, venue and price go | Our code ([src/studio/ticket.ts](../src/studio/ticket.ts)) | No |
 | The event's text | The organizer's exact words, escaped; long names shrink to fit | No |
 | Stub (right panel): long vertical Code 128 barcode in a white slot, ticket number under it | Our code ([src/studio/barcode.ts](../src/studio/barcode.ts)) | No |
-| Stamp on the main panel's corner ("FAIRLOCK · FAIR DROP · ON CKB") | Our code | No |
+| Stamp on the main panel's corner ("STUBB · FAIR DROP · ON CKB") | Our code | No |
 | Colours and fonts | The event kind's theme ([src/studio/themes.ts](../src/studio/themes.ts)) | No |
 | Background art of the main panel | The theme's own art, **or** AI art from the organizer's one-line brief | Only this |
 
-The barcode encodes the ticket id, e.g. `FL-a1b2c3d4-001`. Barcode and stamp are labels, not proof: a
+The barcode encodes the ticket id, e.g. `ST-a1b2c3d4-001`. Barcode and stamp are labels, not proof: a
 picture can be copied, so the gate checks a fresh QR signed by the ticket owner's key against the
 owner on chain.
 
@@ -37,7 +37,7 @@ panel's background in the theme's colours. Its output is checked before use
 ([src/studio/svg.ts](../src/studio/svg.ts)):
 
 - Allow-list of SVG shapes, gradients, patterns and simple filters. **No text at all**, no scripts,
-  links, images, CSS, entities or comments; `url()` only inside the file; our `fl-` ids are reserved.
+  links, images, CSS, entities or comments; `url()` only inside the file; our `st-` ids are reserved.
 - At most 6,000 bytes, so cheap to store on chain (1 CKB per byte).
 - On failure the errors go back to the model, up to 3 attempts.
 - A soft shaded layer goes behind the text so it reads on any art.

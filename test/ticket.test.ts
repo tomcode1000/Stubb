@@ -8,8 +8,8 @@ const ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 320"><rect
 
 describe("ticketId", () => {
   it("joins the drop's short id and the padded number", () => {
-    expect(ticketId(42, "0xA1B2C3D4E5F6")).toBe("FL-a1b2c3d4-042");
-    expect(ticketId(12345, "deadbeef")).toBe("FL-deadbeef-12345");
+    expect(ticketId(42, "0xA1B2C3D4E5F6")).toBe("ST-a1b2c3d4-042");
+    expect(ticketId(12345, "deadbeef")).toBe("ST-deadbeef-12345");
   });
   it("refuses bad ticket numbers and drop ids", () => {
     for (const n of [0, 1.5, 100_000]) expect(() => ticketId(n, "deadbeef")).toThrow(/ticket number/);
@@ -63,11 +63,11 @@ describe("renderTicket", () => {
     expect(renderTicket(BASE)).toContain("FAIR DROP");
   });
   it("uses the theme art by default and AI art when given, with a scrim behind the text", () => {
-    expect(renderTicket(BASE)).toContain("fl-glow");
+    expect(renderTicket(BASE)).toContain("st-glow");
     const withArt = renderTicket({ ...BASE, art: ART });
-    expect(withArt).not.toContain("fl-glow");
+    expect(withArt).not.toContain("st-glow");
     expect(withArt).toContain('fill="#222"');
-    expect(withArt).toContain('fill="url(#fl-scrim)"');
+    expect(withArt).toContain('fill="url(#st-scrim)"');
   });
   it("re-checks AI art and refuses anything unsafe", () => {
     const bad = ART.replace("<rect", "<script></script><rect");

@@ -3,7 +3,7 @@ name = "htlc-lock"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Fairlock ticket HTLC lock script for CKB (RISC-V binary)"
+description = "Stubb ticket HTLC lock script for CKB (RISC-V binary)"
 
 [dependencies]
 htlc-logic = { path = "../htlc-logic" }

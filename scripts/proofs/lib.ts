@@ -4,9 +4,9 @@ import { FiberClient, waitFor, type InvoiceStatus, type PaymentStatus } from "..
 import type { Hex } from "../../src/fiber/hex.js";
 
 export const nodes = {
-  buyer: new FiberClient(process.env.FAIRLOCK_BUYER_RPC ?? "http://127.0.0.1:8300"),
-  hub: new FiberClient(process.env.FAIRLOCK_HUB_RPC ?? "http://127.0.0.1:8301"),
-  organizer: new FiberClient(process.env.FAIRLOCK_ORGANIZER_RPC ?? "http://127.0.0.1:8302"),
+  buyer: new FiberClient(process.env.STUBB_BUYER_RPC ?? "http://127.0.0.1:8300"),
+  hub: new FiberClient(process.env.STUBB_HUB_RPC ?? "http://127.0.0.1:8301"),
+  organizer: new FiberClient(process.env.STUBB_ORGANIZER_RPC ?? "http://127.0.0.1:8302"),
 };
 
 export const now = (): number => performance.now();

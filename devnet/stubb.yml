@@ -1,8 +1,8 @@
-# Fairlock local devnet: one buyer, one routing hub, one organizer.
+# Stubb local devnet: one buyer, one routing hub, one organizer.
 # The buyer pays the organizer through the hub, so every proof runs over a
 # routed (two-hop) payment, the same shape as a real buyer -> LSP -> organizer.
 # Start it with `npm run devnet:up` (runs Fiber 0.10.1, which has hold invoices).
-name: fairlock
+name: stubb
 
 nodes:
   - name: buyer

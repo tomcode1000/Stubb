@@ -1,5 +1,5 @@
 /**
- * Start or stop the Fairlock devnet.
+ * Start or stop the Stubb devnet.
  *
  * fiber-forge 0.4.1 pins Fiber 0.9.0-rc7, which predates hold invoices.
  * The CLI has no image flag, so this script calls the SDK with Fiber 0.10.1.
@@ -17,7 +17,7 @@ const CKB_IMAGE = "nervos/ckb:v0.201.0";
 async function main(): Promise<void> {
   const command = process.argv[2] ?? "up";
   const forge = createFiberForge();
-  const file = process.argv[3] ?? "devnet/fairlock.yml";
+  const file = process.argv[3] ?? "devnet/stubb.yml";
   const topology = parseTopology(readFileSync(file, "utf8"));
 
   if (command === "down") {

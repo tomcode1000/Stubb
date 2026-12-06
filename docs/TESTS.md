@@ -137,7 +137,7 @@ AI background art: the allow-list refuses text, scripts, links, images and CSS; 
 | checkArt refuses | [<style> and the style attribute](../test/studio.test.ts#L44) |
 | checkArt refuses | [remote url() references](../test/studio.test.ts#L48) |
 | checkArt refuses | [javascript: and data: values](../test/studio.test.ts#L49) |
-| checkArt refuses | [ids that would shadow ours (fl-*)](../test/studio.test.ts#L53) |
+| checkArt refuses | [ids that would shadow ours (st-*)](../test/studio.test.ts#L53) |
 | checkArt refuses | [comments, doctypes, XML declarations and entities](../test/studio.test.ts#L54) |
 | checkArt refuses | [single-quoted attributes](../test/studio.test.ts#L60) |
 | checkArt refuses | [the wrong viewBox](../test/studio.test.ts#L61) |

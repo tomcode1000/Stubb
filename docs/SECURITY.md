@@ -18,7 +18,7 @@
 
 ## 2. Known gaps (we say these out loud)
 
-- **Fake events.** Fairlock guarantees ticket-or-refund, not that the show happens. Mitigations on the
+- **Fake events.** Stubb guarantees ticket-or-refund, not that the show happens. Mitigations on the
   roadmap: organizer history and a verified badge.
 - **Undocumented behaviour.** Cancelling a *held* invoice works on Fiber 0.10.1, but the docs say it
   shouldn't [R17]. Proof 1 is rerun after any Fiber upgrade.

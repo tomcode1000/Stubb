@@ -15,7 +15,7 @@ Rules (the SVG is rejected if any is broken):
 - No text of any kind: no <text>, no letters, numbers or logos. We add the words ourselves.
 - Use only shapes, paths, gradients, patterns, clip paths and simple filters.
   No <image>, <use>, <style>, <script>, <a>, <foreignObject>, no style or href attributes, no CSS.
-- Attribute values in double quotes. url() only as url(#someId). Ids must not start with "fl-". No & anywhere.
+- Attribute values in double quotes. url() only as url(#someId). Ids must not start with "st-". No & anywhere.
 - Colours: background ${theme.bg}, accent ${theme.accent}, light ${theme.muted}. Stay close to these.
 - The event's name and details sit on the left 60% of the panel: keep that area calm (large soft
   shapes, low contrast). Put the bold motifs in the right third.

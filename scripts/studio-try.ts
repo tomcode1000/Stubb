@@ -12,7 +12,7 @@ import { saveRun, today } from "./proofs/lib.js";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 const key = process.env.DEEPSEEK_API_KEY;
-if (!key) throw new Error("Put DEEPSEEK_API_KEY=... in fairlock/.env (it is gitignored)");
+if (!key) throw new Error("Put DEEPSEEK_API_KEY=... in .env (it is gitignored)");
 const model = process.env.STUDIO_MODEL ?? "deepseek-chat";
 const chat = openAiChat({ url: "https://api.deepseek.com/chat/completions", key, model });
 

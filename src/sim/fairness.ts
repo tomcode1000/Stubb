@@ -1,6 +1,6 @@
 /**
  * Fairness evaluation: how many tickets, and how much resale profit, go to bots under
- * first-come-first-served (FCFS), Fairlock's draw, and a uniform-price auction.
+ * first-come-first-served (FCFS), Stubb's draw, and a uniform-price auction.
  *
  * Inputs are stated, not hidden: tickets, human entries, the share of entries that are bots
  * (Nike reports 10-50% on SNKRS), the face price, and the resale margin per ticket (the gap
@@ -44,7 +44,7 @@ export function fcfs(s: Scenario): Outcome {
 
 const h = (x: string): Hex => `0x${createHash("sha256").update(x).digest("hex")}`;
 
-/** Fairlock's draw, run `runs` times with different seeds: mean and range of bot tickets. */
+/** Stubb's draw, run `runs` times with different seeds: mean and range of bot tickets. */
 export function drawOutcome(s: Scenario, runs: number): Outcome & { minBotTickets: number; maxBotTickets: number } {
   const bots = botEntries(s);
   const entries: Hex[] = [];

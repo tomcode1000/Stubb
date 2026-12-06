@@ -1,6 +1,6 @@
 # Market
 
-Who Fairlock is for, how big the opportunity is, and how we reach it. Every outside number has an
+Who Stubb is for, how big the opportunity is, and how we reach it. Every outside number has an
 [R] source in [REFERENCES.md](REFERENCES.md); every number without one is marked **assumption**.
 These are working notes: the CKBoost quest answers (quests 6–12) are written by the founder from them.
 
@@ -51,7 +51,7 @@ $5M sale at a 0.5% fee is $25k.
 | Bank transfer + WhatsApp | Free, instant | Fake alerts [R6], fake tickets [R4], no refunds |
 | Tix Africa and similar | Card and bank checkout, 8% + ₦100 per ticket [R11] | First-come-first-served, manual refunds, tickets are QR images that can be copied |
 | Crypto launchpads | Lock bids, allocate, refund later | Money locked for the whole sale; refunds are transactions someone must send |
-| **Fairlock** | Entries are held payments; losers refunded by cancelling (no transaction); winners swap payment for an on-chain ticket with one secret | Needs a crypto wallet; drops are bounded by hold time and channel capacity [M3, M4] |
+| **Stubb** | Entries are held payments; losers refunded by cancelling (no transaction); winners swap payment for an on-chain ticket with one secret | Needs a crypto wallet; drops are bounded by hold time and channel capacity [M3, M4] |
 
 **Why now:** the drop needs Fiber hold invoices where the *buyer* holds the secret. Fiber 0.10.1
 supports them, and we have measured its real limits [M1–M4].
@@ -63,7 +63,7 @@ the other moat, and those we still have to build.
 
 ## 5. Signs of product–market fit (measured once live, no incentives)
 
-- A promoter's second and third drops run on Fairlock without us asking.
+- A promoter's second and third drops run on Stubb without us asking.
 - Buyers who come back for a different promoter's drop.
 - Drops that sell out, with zero refund disputes.
 - Organizers paying the fee with no rebates or token rewards.
@@ -83,7 +83,7 @@ rely on token incentives.
 ## 7. Reaching users
 
 1. **Promoter-led.** Start with promoters we can reach directly (the co-founder slot is meant for one).
-   Each drop page and flyer says "Fair drop by Fairlock", so every buyer sees it.
+   Each drop page and flyer says "Fair drop by Stubb", so every buyer sees it.
 2. **Onboarding, organizer:** create drop (name, date, price, tickets, artwork) → share the link. One screen.
 3. **Onboarding, buyer:** open the link → enter (pay) → see "won" or "refunded" → ticket in "My tickets"
    → show the QR at the gate.

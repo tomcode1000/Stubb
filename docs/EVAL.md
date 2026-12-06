@@ -1,7 +1,7 @@
 # Fairness evaluation
 
 **Question.** If bots enter a sold-out drop, how many tickets do they get, and how much can they
-make reselling them, under first-come-first-served (FCFS), Fairlock's draw, and a uniform-price auction?
+make reselling them, under first-come-first-served (FCFS), Stubb's draw, and a uniform-price auction?
 
 **Run it:** `npm run eval:fairness` → [runs/2026-12-05-eval-fairness.json](runs/2026-12-05-eval-fairness.json) [M6].
 Model: [src/sim/fairness.ts](../src/sim/fairness.ts) (6 tests). The draw column runs the real draw
@@ -19,7 +19,7 @@ code ([src/drop/draw.ts](../src/drop/draw.ts)) 200 times per row with different 
 
 ## Results
 
-| Bots' share of entries | Bot entries | FCFS (bots always first) | **Fairlock draw** (mean, range over 200 draws) | Uniform-price auction |
+| Bots' share of entries | Bot entries | FCFS (bots always first) | **Stubb draw** (mean, range over 200 draws) | Uniform-price auction |
 |---|---|---|---|---|
 | 10% | 556 | 500 tickets (100%), $67,925 | **50.4 tickets (32–66), $6,841** | 0 profit; clears at $160.85 |
 | 30% | 2,143 | 500 (100%), $67,925 | **148.9 (121–175), $20,231** | 0 profit |

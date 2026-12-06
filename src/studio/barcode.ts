@@ -1,6 +1,6 @@
 /**
  * Code 128 (code set B) barcodes, drawn as one SVG path. Used on the ticket stub to print the ticket's
- * id, e.g. "FL-a1b2c3d4-042". Like the stamp, it is a label: a picture can be copied, so the gate
+ * id, e.g. "ST-a1b2c3d4-042". Like the stamp, it is a label: a picture can be copied, so the gate
  * checks on-chain ownership with a fresh signed QR, not this barcode.
  */
 

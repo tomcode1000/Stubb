@@ -1,9 +1,11 @@
 # Proofs
 
-Before building the product, each thing Fairlock depends on is tested on a real Fiber network.
+Before building the product, each thing Stubb depends on is tested on a real Fiber network.
 A proof is a script in [scripts/proofs/](../scripts/proofs/), run against the local devnet
-([devnet/fairlock.yml](../devnet/fairlock.yml): buyer -> hub -> organizer, Fiber **0.10.1**).
-Every run is saved as dated JSON in [docs/runs/](runs/). Nothing in a run record is edited by hand.
+([devnet/stubb.yml](../devnet/stubb.yml): buyer -> hub -> organizer, Fiber **0.10.1**).
+Every run is saved as dated JSON in [docs/runs/](runs/). Nothing in a run record is edited by hand,
+so runs from before Dec 6 2026 still say Fairlock (the product's earlier name) and
+`devnet/fairlock.yml` (now [devnet/stubb.yml](../devnet/stubb.yml), unchanged otherwise).
 
 Rerun any proof yourself:
 
@@ -55,7 +57,7 @@ and winners must pay by revealing the secret only they hold.
 **What we learned.**
 - The Fiber 0.10.1 RPC docs say `cancel_invoice` works "only when invoice is in status `Open`".
   In practice it also cancels a **held** (`Received`) invoice and the TLC is failed back to the payer.
-  Fairlock depends on this, so it is the first thing to rerun after any Fiber upgrade.
+  Stubb depends on this, so it is the first thing to rerun after any Fiber upgrade.
 - Channel balances update a moment *after* the payment reports its final status. Anything that shows
   a buyer their balance must wait for the commitment, not trust the first read (see `balancesWhen`).
 
@@ -66,7 +68,7 @@ and winners must pay by revealing the secret only they hold.
 **Why it matters.** Real buyers want more than one ticket: a promoter's table, a family, a fund's
 allocation in a token sale. If a buyer asks for 10 and the draw gives them 4, the usual answer is
 "take all 10, refund 6 later", which is exactly the float organizers keep and buyers chase.
-Fairlock splits a bid into **tranches**: one hold payment per ticket, each with its own secret.
+Stubb splits a bid into **tranches**: one hold payment per ticket, each with its own secret.
 After the draw the organizer settles the tranches won and cancels the rest. The 6 never leave the buyer.
 
 **What the script does** ([p2-tranches.ts](../scripts/proofs/p2-tranches.ts), planner in
@@ -101,7 +103,7 @@ moment and all refunded at the same moment. This is the shape of the load, not a
 **What the script does** ([p3-mass-refund.ts](../scripts/proofs/p3-mass-refund.ts)): makes 500
 buyer secrets and 500 hold invoices (2 CKB each), pays all 500 in parallel, waits until each is
 either held or failed, then cancels every held entry at once and waits for every refund. It was run
-twice: on the normal devnet, then on [fairlock-wide.yml](../devnet/fairlock-wide.yml), which has
+twice: on the normal devnet, then on [stubb-wide.yml](../devnet/stubb-wide.yml), which has
 8 parallel channels on each hop.
 
 **Result (2026-12-05, Fiber 0.10.1).**
@@ -119,7 +121,7 @@ twice: on the normal devnet, then on [fairlock-wide.yml](../devnet/fairlock-wide
 - **Capacity is per channel, not per node.** One channel path held 64 entries at once. (The RPC docs give
   125 as the default in-flight limit a node *accepts*; we measured 64 end to end and have not yet pinned
   down which side sets it.) So an organizer needs about **one channel per 64 open entries**, or an LSP
-  that opens channels with a higher limit. Fairlock's hosted organizer accounts get this from the LSP;
+  that opens channels with a higher limit. Stubb's hosted organizer accounts get this from the LSP;
   the drop page will refuse to open more entries than the organizer's channels can hold (planned; see PLAN.md).
 - **Refunds are fast, but not free at scale.** One refund takes ~0.2 s (proof 1). 500 at once took
   40 s here, where **one** laptop node plays all 500 buyers through one hub. In a real drop each buyer
@@ -162,7 +164,7 @@ flash drop never locks a buyer's money for a day.
   An invoice for a full 14 days can be *issued* but not *paid* through a hub.
 - The documented 16 h minimum is not what the node enforces: **2 h 40 min** is. That makes flash drops
   practical: a drop that closes in an hour can hold entries for under 3 hours, not 16.
-- **Product rule:** the hold Fairlock asks for is `entry window + draw buffer + hops`, clamped to
+- **Product rule:** the hold Stubb asks for is `entry window + draw buffer + hops`, clamped to
   `[2 h 40 min, 14 d - 4 h x hops]`. A presale longer than ~13 days must close and reopen; the drop
   designer refuses windows that don't fit. This also fixes the order of the three timeouts in the
   USDT swap (PLAN.md §4a): the ticket claim (T1) must expire before the Fiber hold (T2), and the hold
@@ -172,7 +174,7 @@ flash drop never locks a buyer's money for a day.
 
 ## Proof 5: one secret settles the payment and claims the ticket
 
-**Why it matters.** This is what makes a Fairlock ticket impossible to fake or double-sell. The ticket
+**Why it matters.** This is what makes a Stubb ticket impossible to fake or double-sell. The ticket
 lives on CKB L1 under a lock that opens only with the buyer's secret, the *same* secret that settles
 the buyer's Fiber payment. The buyer cannot get the ticket without paying, and the organizer cannot
 take the money without handing over the ticket.

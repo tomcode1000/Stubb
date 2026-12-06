@@ -1,4 +1,4 @@
-//! Fairlock ticket HTLC lock: loads the transaction, then applies the rules in `htlc-logic`.
+//! Stubb ticket HTLC lock: loads the transaction, then applies the rules in `htlc-logic`.
 #![cfg_attr(not(test), no_std)]
 #![cfg_attr(not(test), no_main)]
 

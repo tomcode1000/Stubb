@@ -22,7 +22,7 @@ import { ckb } from "../../src/fiber/hex.js";
 import { newBuyerSecret, sha256Hex, verifyPreimage } from "../../src/fiber/secret.js";
 import { invoiceStatus, nodes, paymentStatus, saveRun, today, runProof } from "./lib.js";
 
-const CKB_RPC = process.env.FAIRLOCK_CKB_RPC ?? "http://127.0.0.1:8114";
+const CKB_RPC = process.env.STUBB_CKB_RPC ?? "http://127.0.0.1:8114";
 /** fiber-forge's public devnet genesis key (it is in that package's source). Devnet only; never a real key. */
 const DEVNET_TREASURY_KEY = "0xd00c06bfd800d27397002dca6fb0993d5ba6399b4238b2f29ee9deb97593d2bc";
 const SIMPLE_UDT_CODE_HASH = "0xe1e354d6d643ad42724d40967e334984534e0367405c5ae42a9d7d63d77df419";
@@ -105,7 +105,7 @@ async function main() {
   const ticketData = (n: number) => {
     const amount = Buffer.alloc(16);
     amount.writeUInt8(1, 0);
-    return ccc.hexFrom(Buffer.concat([amount, Buffer.from(`FAIRLOCK TICKET #${n} | Lagos Detty Dec devnet drop`)]));
+    return ccc.hexFrom(Buffer.concat([amount, Buffer.from(`STUBB TICKET #${n} | Lagos Detty Dec devnet drop`.padEnd(48))]));
   };
 
   async function mintTicket(n: number, paymentHash: string) {

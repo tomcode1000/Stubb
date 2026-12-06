@@ -20,7 +20,7 @@ const rows = [0.1, 0.3, 0.5].map((botShare) => {
     bot_share_of_entries: botShare,
     bot_entries: botEntries(s),
     fcfs_worst_case: { bot_tickets: f.botTickets, bot_ticket_share: round(f.botTicketShare, 3), scalper_profit_usd: round(f.scalperProfit) },
-    fairlock_draw: {
+    stubb_draw: {
       bot_tickets_mean: round(d.botTickets, 1),
       bot_tickets_range: [d.minBotTickets, d.maxBotTickets],
       bot_ticket_share: round(d.botTicketShare, 3),
@@ -35,7 +35,7 @@ const rows = [0.1, 0.3, 0.5].map((botShare) => {
 const record = {
   eval: "eval-fairness",
   date: new Date().toISOString().slice(0, 10),
-  question: "How many tickets, and how much resale profit, go to bots under FCFS, Fairlock's draw, and a uniform-price auction?",
+  question: "How many tickets, and how much resale profit, go to bots under FCFS, Stubb's draw, and a uniform-price auction?",
   scenario: { ...base, draw_runs_per_row: RUNS },
   sources: { bot_share_range: "Nike, Inside SNKRS bot protection (R1)", resale_margin: "Bhave & Budish, NBER w23770 (R7)" },
   rows,

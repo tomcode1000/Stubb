@@ -1,4 +1,4 @@
-# The maths behind Fairlock
+# The maths behind Stubb
 
 Each section is a rule the product follows, how we got it, and what it rests on: our measurements
 [M] or outside sources [R] (see [REFERENCES.md](REFERENCES.md)).
@@ -105,8 +105,8 @@ type and data layout; we will measure it on testnet rather than guess.
 
 | Item | Value | Basis |
 |---|---|---|
-| Fairlock fee | 2% of settled tickets only; losing entries pay nothing | **Assumption**, set below Tix Africa's 8% + ₦100 [R11] |
-| On a $25 ticket | $0.50 to Fairlock | Arithmetic |
+| Stubb fee | 2% of settled tickets only; losing entries pay nothing | **Assumption**, set below Tix Africa's 8% + ₦100 [R11] |
+| On a $25 ticket | $0.50 to Stubb | Arithmetic |
 | Routing fee | 0.1%, $0.025, paid by the buyer, goes to route nodes | Measured [M1] |
 | Refunds | Free to everyone; a cancelled hold moves no money | Measured [M1, M3] |
 | CKB locked per ticket | at least 274 CKB, recoverable | Section 7 |

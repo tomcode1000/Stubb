@@ -34,7 +34,7 @@ export function ticketId(ticketNo: number, dropId: string): string {
   if (!Number.isInteger(ticketNo) || ticketNo < 1 || ticketNo > 99_999) throw new Error("ticket number must be 1–99999");
   const id = dropId.replace(/^0x/, "").toLowerCase();
   if (!/^[0-9a-f]{8,}$/.test(id)) throw new Error("drop id must be hex, at least 8 characters");
-  return `FL-${id.slice(0, 8)}-${String(ticketNo).padStart(3, "0")}`;
+  return `ST-${id.slice(0, 8)}-${String(ticketNo).padStart(3, "0")}`;
 }
 
 /** Largest font size (max → min) at which `text` fits `width`, estimating glyphs at `em` of the size. */
@@ -80,7 +80,7 @@ function stamp(): string {
     `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#f4efe6"/>` +
     `<circle cx="${cx}" cy="${cy}" r="${r - 4}" fill="none" stroke="${ink}" stroke-width="2.5"/>` +
     `<circle cx="${cx}" cy="${cy}" r="${r - 9}" fill="none" stroke="${ink}" stroke-dasharray="2 3"/>` +
-    `<text x="${cx}" y="${cy - 12}" text-anchor="middle" font-family="${SANS}" font-size="7" font-weight="700" letter-spacing="2" fill="${ink}">FAIRLOCK</text>` +
+    `<text x="${cx}" y="${cy - 12}" text-anchor="middle" font-family="${SANS}" font-size="7" font-weight="700" letter-spacing="2" fill="${ink}">STUBB</text>` +
     `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="Georgia, serif" font-size="9" font-weight="700" fill="${ink}">FAIR DROP</text>` +
     `<text x="${cx}" y="${cy + 18}" text-anchor="middle" font-family="${SANS}" font-size="7" letter-spacing="2" fill="${ink}">ON CKB</text></g>`;
 }
@@ -93,7 +93,7 @@ export function renderTicket(input: TicketInput): string {
   const e = Object.fromEntries(FIELDS.map((f) => [f, escapeXml(text[f])])) as TicketText;
 
   const art = input.art
-    ? embedArt(input.art) + `<rect width="${ART_WIDTH}" height="${ART_HEIGHT}" fill="url(#fl-scrim)"/>`
+    ? embedArt(input.art) + `<rect width="${ART_WIDTH}" height="${ART_HEIGHT}" fill="url(#st-scrim)"/>`
     : `<svg x="0" y="0" width="${ART_WIDTH}" height="${ART_HEIGHT}" viewBox="${ART_VIEWBOX}">${t.art}</svg>`;
   const pillWidth = Math.round(t.label.length * 8.6 + 28);
   const titleSize = fitFontSize(text.EVENT, 46, 20, 560);
@@ -103,10 +103,10 @@ export function renderTicket(input: TicketInput): string {
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TICKET_WIDTH} ${TICKET_HEIGHT}">`,
-    `<defs><clipPath id="fl-card"><rect width="${TICKET_WIDTH}" height="${TICKET_HEIGHT}" rx="18"/></clipPath>`,
-    `<linearGradient id="fl-scrim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${t.bg}" stop-opacity="0.9"/>`,
+    `<defs><clipPath id="st-card"><rect width="${TICKET_WIDTH}" height="${TICKET_HEIGHT}" rx="18"/></clipPath>`,
+    `<linearGradient id="st-scrim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${t.bg}" stop-opacity="0.9"/>`,
     `<stop offset="0.7" stop-color="${t.bg}" stop-opacity="0.55"/><stop offset="1" stop-color="${t.bg}" stop-opacity="0"/></linearGradient></defs>`,
-    `<g clip-path="url(#fl-card)">`,
+    `<g clip-path="url(#st-card)">`,
     `<rect width="${TICKET_WIDTH}" height="${TICKET_HEIGHT}" fill="${t.bg}"/>`,
     art,
     `<rect x="40" y="34" width="${pillWidth}" height="26" rx="13" fill="${t.accent}"/>`,

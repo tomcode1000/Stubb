@@ -25,7 +25,7 @@ describe("checkArt accepts", () => {
   });
   it("every static theme's own art, wrapped as a panel", () => {
     for (const t of Object.values(THEMES)) {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 320">${t.art.replace(/id="fl-/g, 'id="t-').replace(/#fl-/g, "#t-")}</svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 320">${t.art.replace(/id="st-/g, 'id="t-').replace(/#st-/g, "#t-")}</svg>`;
       expect(checkArt(svg).errors, t.label).toEqual([]);
     }
   });
@@ -50,7 +50,7 @@ describe("checkArt refuses", () => {
     rejects('stop-color="#111"', 'stop-color="javascript:x"', /link or script/);
     rejects('stop-color="#111"', 'stop-color="data:x"', /link or script/);
   });
-  it("ids that would shadow ours (fl-*)", () => rejects('id="g"', 'id="fl-card"', /reserved/));
+  it("ids that would shadow ours (st-*)", () => rejects('id="g"', 'id="st-card"', /reserved/));
   it("comments, doctypes, XML declarations and entities", () => {
     rejects("<defs>", "<!-- hi --><defs>", /unreadable markup/);
     expect(checkArt(`<?xml version="1.0"?>${ART}`).ok).toBe(false);

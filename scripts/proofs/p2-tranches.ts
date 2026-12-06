@@ -52,7 +52,7 @@ async function main() {
     proof: "p2-tranches",
     question: "Can one buyer's 10 tranche payments be held, then exactly 4 settled and 6 cancelled?",
     date: today(),
-    network: { fiber: version, topology: "buyer -> hub -> organizer (devnet/fairlock.yml)" },
+    network: { fiber: version, topology: "buyer -> hub -> organizer (devnet/stubb.yml)" },
     result: (pass ? "pass" : "fail") as "pass" | "fail",
     unit_price_shannons: UNIT,
     tranches_bid: QUANTITY,

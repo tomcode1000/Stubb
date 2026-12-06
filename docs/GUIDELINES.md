@@ -1,4 +1,4 @@
-# Organiser guidelines: how Fairlock follows each one
+# Organiser guidelines: how Stubb follows each one
 
 From the Nervos Community Catalyst registration email (AI do's and don'ts, registration-week talks,
 LSP note). Status: **done**, **ongoing** (a habit kept on every change), or **to do** with an owner.

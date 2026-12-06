@@ -44,8 +44,8 @@ function checkValue(tag: string, name: string, value: string, errors: string[]):
   if (/[<>&]/.test(value)) errors.push(`<${tag} ${name}> contains <, > or &`);
   if (/url\(/i.test(value) && !LOCAL_URL.test(value.trim())) errors.push(`<${tag} ${name}> uses a non-local url()`);
   if (/(javascript|data|https?):/i.test(value)) errors.push(`<${tag} ${name}> contains a link or script URL`);
-  // Our own ids start with "fl-"; the art may not shadow them.
-  if (name === "id" && /^fl-/i.test(value)) errors.push(`id "${value}" is reserved`);
+  // Our own ids start with "st-"; the art may not shadow them.
+  if (name === "id" && /^st-/i.test(value)) errors.push(`id "${value}" is reserved`);
 }
 
 /** Checks AI-written background art. Every rule failure is reported, not just the first. */

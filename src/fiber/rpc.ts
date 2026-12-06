@@ -1,4 +1,4 @@
-/** A small typed client for the Fiber 0.10.1 JSON-RPC methods Fairlock uses. */
+/** A small typed client for the Fiber 0.10.1 JSON-RPC methods Stubb uses. */
 import type { Hex } from "./hex.js";
 import { toHex } from "./hex.js";
 
