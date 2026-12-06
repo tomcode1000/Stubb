@@ -25,7 +25,8 @@
     "test:docs": "node scripts/test-docs.mjs",
     "devnet:release": "tsx scripts/release-held.ts",
     "eval:fairness": "tsx scripts/eval-fairness.ts",
-    "docs:check": "node scripts/check-docs.mjs"
+    "docs:check": "node scripts/check-docs.mjs",
+    "testnet:wallet": "tsx scripts/testnet-wallet.mts"
   },
   "devDependencies": {
     "@ckb-ccc/core": "^1.24.0",
