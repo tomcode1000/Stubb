@@ -14,6 +14,7 @@ const about = {
   "test/draw.test.ts": "The verifiable draw: reproducible, order-independent, unbiased, and refuses a wrong seed.",
   "test/fairness.test.ts": "The fairness model behind docs/EVAL.md.",
   "test/tranche.test.ts": "Tranche bids: one hold payment per ticket, settle k and cancel the rest.",
+  "test/studio.test.ts": "AI ticket design: the SVG allow-list refuses scripts, links, images and CSS; event text is filled and escaped by code; the model is retried with its errors.",
   "test/htlc-args.test.ts": "Encoding the ticket lock's args exactly as the Rust lock reads them.",
   "test/check-lock-binary.test.ts": "The committed lock binary has no RISC-V atomics (CKB-VM rejects them).",
   "contracts/ckb/htlc-logic/src/lib.rs": "The ticket lock's rules: who can claim, who can refund, and when.",
