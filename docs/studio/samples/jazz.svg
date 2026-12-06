@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320">
+  <defs>
+    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7f1e1"/>
+      <stop offset="1" stop-color="#efe5cd"/>
+    </linearGradient>
+    <linearGradient id="navy" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101c33"/>
+      <stop offset="1" stop-color="#1d2f4f"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="800" height="320" fill="#0d1729"/>
+  <rect x="14" y="14" width="772" height="292" rx="10" fill="url(#cream)"/>
+  <rect x="620" y="14" width="166" height="292" rx="0" fill="url(#navy)"/>
+  <rect x="620" y="14" width="166" height="292" fill="none" stroke="#c9a44c" stroke-width="2"/>
+  <line x1="620" y1="14" x2="620" y2="306" stroke="#c9a44c" stroke-width="3" stroke-dasharray="8 7"/>
+  <rect x="34" y="34" width="562" height="252" fill="none" stroke="#c9a44c" stroke-width="2"/>
+  <rect x="42" y="42" width="546" height="236" fill="none" stroke="#1d2f4f" stroke-width="1"/>
+  <path d="M42 60 L60 42 M588 60 L570 42 M42 260 L60 278 M588 260 L570 278" stroke="#c9a44c" stroke-width="2" fill="none"/>
+  <path d="M300 60 L330 60 L318 96 L288 96 Z" fill="#1d2f4f" opacity="0.85"/>
+  <path d="M270 60 L288 60 L276 96 L258 96 Z" fill="#c9a44c" opacity="0.8"/>
+  <path d="M330 60 L348 60 L336 96 L318 96 Z" fill="#c9a44c" opacity="0.8"/>
+  <line x1="240" y1="96" x2="384" y2="96" stroke="#1d2f4f" stroke-width="2"/>
+  <text x="60" y="150" font-family="Georgia, serif" font-size="40" fill="#101c33" font-weight="bold">Blue Notes on the Island</text>
+  <line x1="60" y1="166" x2="560" y2="166" stroke="#c9a44c" stroke-width="1"/>
+  <text x="60" y="206" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#1d2f4f" letter-spacing="1">Thu 18 Dec 2026, 7pm</text>
+  <text x="60" y="238" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#1d2f4f" letter-spacing="1">Terra Kulture, Lagos</text>
+  <rect x="60" y="254" width="150" height="30" fill="#101c33"/>
+  <text x="72" y="274" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#f7f1e1" letter-spacing="1">$30</text>
+  <path d="M540 60 L570 60 L570 42" fill="none" stroke="#c9a44c" stroke-width="2"/>
+  <path d="M540 260 L570 260 L570 278" fill="none" stroke="#c9a44c" stroke-width="2"/>
+  <g stroke="#c9a44c" stroke-width="2" fill="none" opacity="0.9">
+    <path d="M646 40 L760 40"/>
+    <path d="M646 280 L760 280"/>
+    <path d="M646 48 L760 48"/>
+    <path d="M646 272 L760 272"/>
+  </g>
+  <path d="M703 60 L680 100 L726 100 Z" fill="none" stroke="#c9a44c" stroke-width="2"/>
+  <path d="M703 76 L690 100 L716 100 Z" fill="#c9a44c"/>
+  <circle cx="703" cy="150" r="22" fill="none" stroke="#c9a44c" stroke-width="2"/>
+  <circle cx="703" cy="150" r="12" fill="none" stroke="#f7f1e1" stroke-width="2"/>
+  <path d="M703 60 L703 128 M703 172 L703 240" stroke="#c9a44c" stroke-width="2"/>
+  <path d="M679 240 L727 240 L703 206 Z" fill="none" stroke="#c9a44c" stroke-width="2"/>
+</svg>

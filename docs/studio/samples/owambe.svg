@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4B1D8F"/>
+      <stop offset="1" stop-color="#2E0F5C"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6D365"/>
+      <stop offset="1" stop-color="#C99A1E"/>
+    </linearGradient>
+    <pattern id="adire" width="40" height="40" patternUnits="userSpaceOnUse">
+      <rect width="40" height="40" fill="none"/>
+      <path d="M0 20 L20 0 L40 20 L20 40 Z" fill="none" stroke="#F6D365" stroke-width="1.5" opacity="0.25"/>
+      <path d="M20 20 L40 40 M20 20 L0 40" stroke="#F6D365" stroke-width="1" opacity="0.18"/>
+    </pattern>
+    <pattern id="adireStub" width="24" height="24" patternUnits="userSpaceOnUse">
+      <rect width="24" height="24" fill="#3B1672"/>
+      <path d="M0 12 L12 0 L24 12 L12 24 Z" fill="none" stroke="#F6D365" stroke-width="1" opacity="0.4"/>
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="800" height="320" rx="18" fill="url(#bg)"/>
+  <rect x="0" y="0" width="620" height="320" rx="18" fill="url(#adire)"/>
+  <rect x="620" y="0" width="180" height="320" rx="18" fill="url(#adireStub)"/>
+  <rect x="10" y="10" width="600" height="300" rx="12" fill="none" stroke="url(#gold)" stroke-width="2" opacity="0.7"/>
+  <line x1="620" y1="14" x2="620" y2="306" stroke="#F6D365" stroke-width="3" stroke-dasharray="10 8"/>
+  <circle cx="620" cy="0" r="14" fill="#2E0F5C"/>
+  <circle cx="620" cy="320" r="14" fill="#2E0F5C"/>
+  <path d="M40 52 L60 32 L80 52 L60 72 Z" fill="url(#gold)" opacity="0.9"/>
+  <path d="M56 200 L76 180 L96 200 L76 220 Z" fill="url(#gold)" opacity="0.8"/>
+  <text x="110" y="60" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#F6D365" letter-spacing="3">OWAMBE CELEBRATION</text>
+  <text x="110" y="118" font-family="Georgia, serif" font-size="42" fill="#FFFFFF" font-weight="bold">Owambe Royale</text>
+  <line x1="110" y1="140" x2="560" y2="140" stroke="#F6D365" stroke-width="1.5" opacity="0.6"/>
+  <text x="110" y="182" font-family="Helvetica, Arial, sans-serif" font-size="20" fill="#F6D365">Fri 19 Dec 2026, 4pm</text>
+  <text x="110" y="216" font-family="Helvetica, Arial, sans-serif" font-size="20" fill="#EDE3FF">Eko Hotel, Victoria Island</text>
+  <rect x="110" y="240" width="220" height="40" rx="8" fill="url(#gold)"/>
+  <text x="220" y="266" font-family="Helvetica, Arial, sans-serif" font-size="20" fill="#2E0F5C" font-weight="bold" text-anchor="middle">₦20,000</text>
+  <text x="710" y="150" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#F6D365" text-anchor="middle" letter-spacing="4" transform="rotate(90 710 150)">ADMIT ONE</text>
+  <path d="M660 60 L680 40 L700 60 L680 80 Z" fill="none" stroke="#F6D365" stroke-width="2" opacity="0.8"/>
+  <path d="M660 250 L680 230 L700 250 L680 270 Z" fill="none" stroke="#F6D365" stroke-width="2" opacity="0.8"/>
+</svg>

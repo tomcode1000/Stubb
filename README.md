@@ -31,10 +31,11 @@ Every proof saves its raw results in [docs/runs/](docs/runs/).
 |---|---|
 | Can the organizer rig the draw? | No: seed committed first, entry list frozen, Bitcoin block mixed in; unbiased, 14 tests. [docs/MATH.md](docs/MATH.md#4-the-draw-is-fair-and-the-organizer-cant-steer-it) |
 | Does Fairlock stop bots? | It stops *speed* bots, not scalping: bots win their share of entries; only an auction removes resale profit. [docs/EVAL.md](docs/EVAL.md) |
+| Can AI design the tickets safely? | Yes: the AI writes SVG code, an allow-list refuses anything unsafe, and code fills in the event text. 5 of 5 live briefs valid on the first try, 3–4 KB each [M7]. [docs/STUDIO.md](docs/STUDIO.md) |
 | Who is it for, and how big is it? | [docs/MARKET.md](docs/MARKET.md) (TAM/SAM/SOM with every assumption marked) |
 | How can it be attacked? | [docs/SECURITY.md](docs/SECURITY.md) |
 | Why this design? | [docs/DECISIONS.md](docs/DECISIONS.md) |
-| Where does each number come from? | [docs/REFERENCES.md](docs/REFERENCES.md): 17 outside sources, 6 of our runs; CI fails on a broken citation |
+| Where does each number come from? | [docs/REFERENCES.md](docs/REFERENCES.md): 17 outside sources, 7 of our runs; CI fails on a broken citation |
 
 ## What is real, and what is not
 

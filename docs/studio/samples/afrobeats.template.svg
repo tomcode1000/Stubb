@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a0a0a"/>
+      <stop offset="0.55" stop-color="#161006"/>
+      <stop offset="1" stop-color="#2a1c07"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7d774"/>
+      <stop offset="0.5" stop-color="#d4a13a"/>
+      <stop offset="1" stop-color="#8a5f14"/>
+    </linearGradient>
+    <linearGradient id="stub" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#141008"/>
+      <stop offset="1" stop-color="#0a0a0a"/>
+    </linearGradient>
+    <clipPath id="card">
+      <rect x="16" y="16" width="768" height="288" rx="18"/>
+    </clipPath>
+  </defs>
+  <rect x="16" y="16" width="768" height="288" rx="18" fill="url(#sky)"/>
+  <g clip-path="url(#card)">
+    <circle cx="180" cy="66" r="34" fill="#f7d774" opacity="0.18"/>
+    <circle cx="180" cy="66" r="22" fill="#f7d774" opacity="0.35"/>
+    <circle cx="180" cy="66" r="13" fill="#fbe6a8"/>
+    <path d="M600 220 L600 130 L560 168 L560 220 Z" fill="#050505"/>
+    <path d="M560 168 L600 130 L640 168 L640 220 L560 220 Z" fill="none"/>
+    <path d="M598 132 L572 158 L586 156 L570 178 L588 172 L578 192 L600 168 Z" fill="#060606"/>
+    <path d="M602 132 L628 158 L614 156 L630 178 L612 172 L622 192 L600 168 Z" fill="#060606"/>
+    <path d="M40 240 L40 150 L92 196 L92 240 Z" fill="#050505"/>
+    <path d="M92 196 L144 240 L40 240 L40 196 L92 150 Z" fill="#070707"/>
+    <path d="M88 154 L64 178 L78 176 L62 198 L82 190 L70 212 L92 188 Z" fill="#000000"/>
+    <path d="M96 154 L120 178 L106 176 L122 198 L102 190 L114 212 L92 188 Z" fill="#000000"/>
+    <path d="M700 240 L700 170 L728 194 L728 240 Z" fill="#040404"/>
+    <path d="M728 194 L756 240 L700 240 Z" fill="#060606"/>
+    <rect x="16" y="248" width="588" height="56" fill="#0a0805" opacity="0.6"/>
+  </g>
+  <rect x="16" y="16" width="768" height="288" rx="18" fill="none" stroke="url(#gold)" stroke-width="3"/>
+  <line x1="604" y1="32" x2="604" y2="288" stroke="#d4a13a" stroke-width="2" stroke-dasharray="8 8"/>
+  <text x="48" y="96" font-family="Georgia, serif" font-size="15" letter-spacing="4" fill="#d4a13a">AFROBEATS · NIGHT</text>
+  <text x="48" y="152" font-family="Georgia, serif" font-size="40" font-weight="bold" fill="#f7d774">{{EVENT}}</text>
+  <text x="48" y="196" font-family="Helvetica, Arial, sans-serif" font-size="19" fill="#e8dcc0">{{DATE}}</text>
+  <text x="48" y="226" font-family="Helvetica, Arial, sans-serif" font-size="19" fill="#e8dcc0">{{VENUE}}</text>
+  <text x="620" y="120" font-family="Helvetica, Arial, sans-serif" font-size="13" letter-spacing="3" fill="#a8854a">ADMIT</text>
+  <text x="620" y="150" font-family="Helvetica, Arial, sans-serif" font-size="13" letter-spacing="3" fill="#a8854a">ONE</text>
+  <text x="620" y="206" font-family="Georgia, serif" font-size="26" font-weight="bold" fill="#f7d774">{{PRICE}}</text>
+  <g fill="#d4a13a" opacity="0.85">
+    <rect x="620" y="228" width="4" height="26"/>
+    <rect x="628" y="228" width="2" height="26"/>
+    <rect x="634" y="228" width="6" height="26"/>
+    <rect x="644" y="228" width="2" height="26"/>
+    <rect x="650" y="228" width="3" height="26"/>
+    <rect x="657" y="228" width="5" height="26"/>
+    <rect x="666" y="228" width="2" height="26"/>
+    <rect x="672" y="228" width="4" height="26"/>
+  </g>
+</svg>

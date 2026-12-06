@@ -37,3 +37,4 @@ Sources were read on 2026-12-05. Where a source is a secondary report, we say so
 | M4 | Holds from 2 h 40 min to 328 h through one hub; hub delta 4 h | [runs/2026-12-05-p4-hold-length.json](runs/2026-12-05-p4-hold-length.json) |
 | M5 | Ticket lock: six attacks refused on chain; one secret claims the ticket and settles Fiber | [runs/2026-12-05-p5-ticket-htlc.json](runs/2026-12-05-p5-ticket-htlc.json) |
 | M6 | Fairness evaluation: bots' tickets and profit under FCFS, draw and auction | [runs/2026-12-05-eval-fairness.json](runs/2026-12-05-eval-fairness.json) |
+| M7 | AI ticket design: 5 of 5 DeepSeek SVG templates valid on the first try, 2,955–4,441 bytes, 3.4–5.9 s | [runs/2026-12-06-studio-design.json](runs/2026-12-06-studio-design.json) |

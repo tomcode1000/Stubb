@@ -1,0 +1,66 @@
+{
+  "proof": "studio",
+  "question": "Can a chat model write ticket SVG that passes our checks, and how small is it?",
+  "date": "2026-12-06",
+  "network": {
+    "fiber": "n/a",
+    "topology": "n/a"
+  },
+  "result": "pass",
+  "how": "DeepSeek writes an SVG template; src/studio/svg.ts checks it; code fills in the event text",
+  "model": "deepseek-chat",
+  "system_prompt": "You design event tickets as SVG code.\nReply with one <svg> element and nothing else: no markdown, no comments, no XML declaration.\nRules (the SVG is rejected if any is broken):\n- Root: <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 800 320\">.\n- Use only shapes, paths, gradients, patterns, clip paths, simple filters, <text> and <tspan>.\n  No <image>, <use>, <style>, <script>, <a>, <foreignObject>, no style or href attributes, no CSS.\n- Attribute values in double quotes. url() only as url(#someId). No & anywhere.\n- Never write the event's details. Write these placeholders as the text of <text> or <tspan>\n  elements, each exactly once: {{EVENT}}, {{DATE}}, {{VENUE}}, {{PRICE}}.\n  Leave room: {{EVENT}} and {{VENUE}} can be 40 characters, {{DATE}} 32, {{PRICE}} 16.\n- Text must stay readable: strong contrast, {{EVENT}} at least 36px, others at least 16px.\n- Fonts: font-family=\"Georgia, serif\" or \"Helvetica, Arial, sans-serif\" only.\n- Keep it under 8000 bytes: few, simple shapes; round numbers to whole pixels.\n- Leave the right 180px as a tear-off stub separated by a dashed line.",
+  "summary": {
+    "cases": 5,
+    "valid": 5,
+    "first_try": 5,
+    "max_bytes": 4441
+  },
+  "results": [
+    {
+      "slug": "afrobeats",
+      "brief": "Afrobeats beach party at night, gold and deep black, palm silhouettes",
+      "ok": true,
+      "attempts": 1,
+      "bytes": 3466,
+      "ms": 5895,
+      "errors": []
+    },
+    {
+      "slug": "owambe",
+      "brief": "Owambe celebration, aso-ebi colours: royal purple and gold, geometric adire pattern",
+      "ok": true,
+      "attempts": 1,
+      "bytes": 2955,
+      "ms": 3354,
+      "errors": []
+    },
+    {
+      "slug": "rave",
+      "brief": "Underground techno rave, neon green on black, glitchy grid",
+      "ok": true,
+      "attempts": 1,
+      "bytes": 4441,
+      "ms": 4938,
+      "errors": []
+    },
+    {
+      "slug": "jazz",
+      "brief": "Quiet jazz evening, cream paper and navy, art deco lines",
+      "ok": true,
+      "attempts": 1,
+      "bytes": 2985,
+      "ms": 3625,
+      "errors": []
+    },
+    {
+      "slug": "conference",
+      "brief": "Clean tech conference badge-style ticket, white and electric blue",
+      "ok": true,
+      "attempts": 1,
+      "bytes": 3178,
+      "ms": 3637,
+      "errors": []
+    }
+  ]
+}

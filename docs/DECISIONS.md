@@ -35,6 +35,7 @@ money conditionally and releasing or returning it instantly), not from a categor
 | **Tranche bids** (one hold payment per ticket) | A partial win is exact: the organizer settles the k won and cancels the rest. No refund float. Proof 2. |
 | **Everything settles in RUSD** | One stable unit for organizers; buyers paying in USDT or CKB are converted by the hub inside the same atomic swap (PLAN.md §4). |
 | **Self-serve and permissionless** | Any promoter can create a drop without asking us; the trust lives in the locks, not in Fairlock. |
+| **AI writes ticket art as SVG code, not as an image** | Text stays exact (code fills it in), vector art is sharp at gate and flyer sizes, and 3–4 KB costs a few thousand CKB on chain instead of ~50,000 for an image. An allow-list makes AI output safe to publish. Live run: 5 of 5 valid ([STUDIO.md](STUDIO.md)). |
 | **Lagos parties first, token sales as the bigger market** | Detty December has fake tickets and fake bank alerts right now; oversubscribed token sales have the same "everyone pays, few win" shape at a much bigger size (PLAN.md §2). |
 
 ## 4. Decisions the proofs forced
