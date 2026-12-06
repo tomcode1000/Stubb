@@ -4,6 +4,9 @@ Who Fairlock is for, how big the opportunity is, and how we reach it. Every outs
 [R] source in [REFERENCES.md](REFERENCES.md); every number without one is marked **assumption**.
 These are working notes: the CKBoost quest answers (quests 6–12) are written by the founder from them.
 
+**In one line:** ticket-or-refund checkout for events. The core value is trust (real tickets, no fake
+alerts, refunds); the draw only matters when an event is oversubscribed.
+
 ## 1. Who it is for
 
 | User | Who exactly | What hurts today |

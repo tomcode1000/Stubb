@@ -4,9 +4,10 @@
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-5%20of%205-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 
-**Fair ticket drops on Fiber.** When tickets are scarce, everyone who enters locks their payment
-instead of sending it. Losers get it back in under a second. Winners swap their payment for an
-on-chain ticket using a secret only they hold, so tickets can't be faked or sold twice.
+**Ticket-or-refund checkout for events, on Fiber.** Buyers never send money to a promoter and hope:
+their payment is held until they hold a real ticket, or it comes back. The ticket is an on-chain item
+claimed with the same secret that pays, so it can't be faked, sold twice or oversold, and there is no
+bank alert to forge. When demand beats supply, a draw nobody can rig decides who gets in.
 
 > **Status, Dec 5 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
 > network and CKB devnet, and the verifiable draw is built. The drop app (create, enter, gate) is
