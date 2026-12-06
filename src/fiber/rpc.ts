@@ -24,7 +24,7 @@ export interface HoldInvoiceRequest {
   currency?: Currency;
   /** Seconds until an unpaid invoice expires. */
   expirySeconds?: number;
-  /** Final-hop TLC timeout in ms. Fiber 0.10.1 allows 16 h to 14 days. */
+  /** Final-hop TLC timeout in ms. Measured on Fiber 0.10.1: 2 h 40 min upward; 328 h payable through one hub (proof 4). */
   finalExpiryDeltaMs?: number;
 }
 

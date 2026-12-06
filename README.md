@@ -1,7 +1,7 @@
 # Stubb
 
-![tests](https://img.shields.io/badge/tests-151%20passing-brightgreen)
-![devnet proofs](https://img.shields.io/badge/devnet%20proofs-5%20of%205-brightgreen)
+![tests](https://img.shields.io/badge/tests-158%20passing-brightgreen)
+![devnet proofs](https://img.shields.io/badge/devnet%20proofs-6%20of%206-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 
@@ -13,7 +13,8 @@ bank alert to forge. When demand beats supply, a draw nobody can rig decides who
 > **Status, Dec 6 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
 > network and CKB devnet, a real Spore ticket works under our lock on the **public CKB testnet**
 > ([claim tx](https://testnet.explorer.nervos.org/transaction/0xa934e96ef55d1cfa37978230470e617e457650d731447cc07468d794272f87e5)),
-> and the verifiable draw and ticket designs are built. The drop app (create, enter, gate) is
+> the drop engine has run a whole drop end to end on devnet
+> ([proof 7](docs/PROOFS.md#proof-7-a-whole-drop-through-the-drop-engine)), and the ticket designs are built. The drop app (create, enter, gate) is
 > being built now. Demo video and hosted page: not yet.
 >
 > **Name:** Stubb was called Fairlock until Dec 6 2026. Run records from before then
@@ -41,13 +42,14 @@ Every proof saves its raw results in [docs/runs/](docs/runs/).
 | Who is it for, and how big is it? | [docs/MARKET.md](docs/MARKET.md) (TAM/SAM/SOM with every assumption marked) |
 | How can it be attacked? | [docs/SECURITY.md](docs/SECURITY.md) |
 | Why this design? | [docs/DECISIONS.md](docs/DECISIONS.md) |
-| Where does each number come from? | [docs/REFERENCES.md](docs/REFERENCES.md): 17 outside sources, 8 of our runs; CI fails on a broken citation |
+| Where does each number come from? | [docs/REFERENCES.md](docs/REFERENCES.md): 17 outside sources, 9 of our runs; CI fails on a broken citation |
 
 ## What is real, and what is not
 
 | Part | Status |
 |---|---|
 | Hold, cancel, settle, tranches, 500-entry refund | **Real**, local Fiber 0.10.1 network (buyer -> hub -> organizer) |
+| Drop engine: create, enter, close, draw, mint, settle, refund | **Real**, a whole drop run on the local Fiber network and CKB devnet (proof 7) |
 | Ticket lock (Rust, CKB-VM) | **Real**, deployed and attacked on a local devnet and on the **public CKB testnet** |
 | The ticket | **Real Spore on CKB testnet**, carrying the Stubb design (proof 6). On the devnet (proof 5) a token-typed cell stands in |
 | Drop app, hosted page, Fiber on testnet | Not built yet |
@@ -62,10 +64,11 @@ Every proof saves its raw results in [docs/runs/](docs/runs/).
 
 ```bash
 npm install
-npm test                 # 138 TypeScript tests
+npm test                 # 145 TypeScript tests
 npm run contract:test    # 13 Rust tests of the ticket lock's rules
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
-npm run proof:1          # then proof:2, proof:4, proof:5; each writes docs/runs/<date>-<proof>.json
+npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes docs/runs/<date>-<proof>.json
+npm run verify:draw -- docs/runs/2026-12-06-p7-drop-devnet.json   # recompute proof 7's draw
 npm run devnet:down
 npm run eval:fairness    # fairness evaluation, no devnet needed
 npm run docs:check       # every doc link and citation resolves

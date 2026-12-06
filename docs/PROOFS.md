@@ -12,7 +12,7 @@ Rerun any proof yourself:
 ```bash
 npm install
 npm run devnet:up      # needs Docker; about 2 minutes
-npm run proof:1        # or proof:2 ... proof:5
+npm run proof:1        # or proof:2 ... proof:5, proof:7
 ```
 
 Proof 6 runs on the public CKB testnet instead (no Docker): `npm run testnet:wallet`, fund the
@@ -26,6 +26,7 @@ printed address from https://faucet.nervos.org, then `npm run proof:6`.
 | 4 | How short and how long can a hold be? | **2 h 40 min to 13.7 days** through one hub (not the documented 16 h to 14 d) | [2026-12-05-p4-hold-length.json](runs/2026-12-05-p4-hold-length.json) |
 | 5 | Can one secret both claim the ticket on CKB L1 and settle the Fiber payment, with no way to steal either? | **Yes.** 6 attacks refused on chain; claim reveals the secret; organizer settles Fiber with it; unclaimed ticket returns after timeout | [2026-12-05-p5-ticket-htlc.json](runs/2026-12-05-p5-ticket-htlc.json) |
 | 6 | Does a real Spore ticket with the Stubb design work under the ticket lock on the public CKB testnet? | **Yes.** Attacks refused; buyer claims with the secret; unclaimed ticket returns after 10 blocks. Every step has an explorer link | [2026-12-06-p6-testnet-spore.json](runs/2026-12-06-p6-testnet-spore.json) |
+| 7 | Does the drop engine run a whole drop: entries held, verifiable draw, losers refunded, tickets minted, claims settled, a no-show refunded? | **Yes.** 6 entries, 3 tickets: 2 claimed and paid, 4 refunded; the organizer received exactly 2 x price. `npm run verify:draw` recomputes the draw | [2026-12-06-p7-drop-devnet.json](runs/2026-12-06-p7-drop-devnet.json) |
 
 ---
 
@@ -265,4 +266,42 @@ payment (our Fiber testnet node comes later; proof 5 showed the revealed secret 
   design plus Spore and lock overhead, plus 1 CKB for the move fee). That is recoverable, but for 500
   tickets it would be 2.6M CKB. The drop stores the design once, in a Spore cluster, and each ticket
   carries only its number and a reference ([MATH.md](MATH.md#7-what-a-ticket-costs-on-chain)).
+
+## Proof 7: a whole drop through the drop engine
+
+**Why it matters.** Proofs 1–6 test each mechanism alone. This runs them together the way the product
+will: the drop engine ([src/drop/engine.ts](../src/drop/engine.ts), 28 unit and rule tests) drives the
+organizer's Fiber node and the CKB chain from creation to the last refund.
+
+**What the script does** ([p7-drop-devnet.ts](../scripts/proofs/p7-drop-devnet.ts)): 6 buyers, each with
+their own secret and CKB address, enter a 3-ticket drop at 10 CKB and pay through the hub. After the
+entry window the engine freezes the list, fetches the newest Bitcoin block, and runs the draw with the
+seed committed at creation. Then it refunds the 3 losers, mints the 3 winners' tickets, settles the
+2 winners who claim (with the secret it reads off their claim transaction), and, after the timeout,
+takes back the third ticket and refunds that buyer.
+
+**Result (2026-12-06, Fiber 0.10.1 + devnet CKB): pass.**
+
+| Step | Outcome |
+|---|---|
+| Entries | 6 held; hold length 2 h 40 min (the node's minimum); cap 64 entries for 1 channel |
+| Close | entry list frozen, hash `0x170fef6b…` |
+| Draw | Bitcoin block [979,026](https://mempool.space/block/000000000000000000018a6c24e9e583a54bc29215a0190a3d8a3ac0754b6aa0), fetched after close; seed matched its commitment; 3 winners |
+| Losers | 3 holds cancelled; the buyer node sees all 3 payments `Failed` (refunded) |
+| Winners | 3 tickets minted under the ticket lock, each bound to its buyer |
+| Two claims | the engine read each secret off the claim transaction and settled: payments `Success` |
+| No-show | after 4 blocks the ticket was taken back and the hold cancelled: payment `Failed` (refunded) |
+| Money | the organizer's channel balance rose by exactly 2,000,000,000 shannons (2 x 10 CKB) |
+| Engine | phase `done`, no step left in error; full audit log in the run record |
+
+**Check the draw yourself:** `npm run verify:draw -- docs/runs/2026-12-06-p7-drop-devnet.json`
+recomputes it from the record ([scripts/verify-draw.ts](../scripts/verify-draw.ts)): the seed matches
+the commitment, the entry list matches the frozen hash, and the winners come out the same.
+
+**What we learned.**
+- **The CKB indexer lags a claim by a moment.** Right after both claims were committed, the engine's
+  next pass didn't see them yet; the pass after did. This is why `advance()` is a retryable pass rather
+  than a one-shot step: nothing is lost, it is picked up on the next call.
+- Proof 5 was rerun on the same devnet after its chain helpers moved to a shared module: still passes
+  ([run](runs/2026-12-06-p5-ticket-htlc.json)).
 

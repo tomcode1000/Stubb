@@ -5,11 +5,12 @@
 | Who | Attack | What stops it | Evidence |
 |---|---|---|---|
 | Organizer | Take the buyer's money without giving a ticket | Settling needs the buyer's secret, which the buyer only reveals by claiming the ticket | Proof 5 [M5] |
+| Organizer | Settle a payment without handing over the ticket | The engine settles only with a secret read off the buyer's claim transaction, and checks it against the payment hash | Engine tests; proof 7 [M9] |
 | Organizer | Never mint the ticket | The buyer never reveals the secret; the hold expires and the money returns | Proof 4 (hold limits) [M4] |
 | Anyone who learns the secret (organizer, route nodes) | Use it to claim the ticket themselves | The lock only lets the ticket go to the buyer's address | Lock exit 9, refused on chain [M5] |
 | Anyone | Claim with a wrong secret, change the ticket's type, refund early | Lock exits 7, 10, 11; consensus refuses an early refund | Proof 5 [M5] |
 | Organizer | Sell more tickets than exist, or the same ticket twice | Each ticket is one CKB cell with one owner | Proof 5 [M5] |
-| Organizer | Rig the draw | Seed committed before entries, entry list frozen at close, Bitcoin block added after; anyone can recompute | [MATH.md](MATH.md) §4, 14 tests |
+| Organizer | Rig the draw | Seed committed before entries, entry list frozen at close, Bitcoin block added after; anyone can recompute with `npm run verify:draw` | [MATH.md](MATH.md) §4, 14 tests; proof 7 [M9] |
 | Bots | Win tickets by speed | Draw: bots win only their share of entries | [EVAL.md](EVAL.md) [M6] |
 | Bots / scalpers | Resell won tickets at a profit | **Not stopped by the draw.** Auction mode (after the core) removes most of the margin | [EVAL.md](EVAL.md), [R7] |
 | Fake-alert fraudsters | Show a forged bank alert | Payment is confirmed by the organizer's own Fiber node, not by a message | Proof 1 [M1] |
