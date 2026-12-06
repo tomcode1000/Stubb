@@ -14,6 +14,8 @@ const about = {
   "test/draw.test.ts": "The verifiable draw: reproducible, order-independent, unbiased, and refuses a wrong seed.",
   "test/fairness.test.ts": "The fairness model behind docs/EVAL.md.",
   "test/tranche.test.ts": "Tranche bids: one hold payment per ticket, settle k and cancel the rest.",
+  "test/engine.test.ts": "The drop engine: create, enter, close, draw, mint, settle only with a claimed secret, refunds, retries after failures, seed-deadline cancel.",
+  "test/rules.test.ts": "Drop limits from our measurements: hold length 2 h 40 min to 328 h, 64 entries per channel.",
   "test/studio.test.ts": "AI background art: the allow-list refuses text, scripts, links, images and CSS; errors go back to the model.",
   "test/ticket.test.ts": "Ticket layout: exact escaped text, shrink-to-fit, barcode on the stub with the number below, stamp, theme or AI art.",
   "test/barcode.test.ts": "Code 128 barcodes for the ticket stub: pattern table, checksum, decode round-trip, widths.",

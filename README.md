@@ -1,6 +1,6 @@
 # Stubb
 
-![tests](https://img.shields.io/badge/tests-123%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-151%20passing-brightgreen)
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-5%20of%205-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
@@ -62,7 +62,7 @@ Every proof saves its raw results in [docs/runs/](docs/runs/).
 
 ```bash
 npm install
-npm test                 # 110 TypeScript tests
+npm test                 # 138 TypeScript tests
 npm run contract:test    # 13 Rust tests of the ticket lock's rules
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5; each writes docs/runs/<date>-<proof>.json

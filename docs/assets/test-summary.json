@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-06T14:57:33.010Z",
-  "tests": 123,
-  "passing": 123,
+  "generatedAt": "2026-12-06T15:05:27.799Z",
+  "tests": 151,
+  "passing": 151,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 110,
+      "passing": 138,
       "failing": 0
     },
     "rust": {
@@ -17,10 +17,12 @@
     "test/barcode.test.ts": 7,
     "test/check-lock-binary.test.ts": 2,
     "test/draw.test.ts": 14,
+    "test/engine.test.ts": 22,
     "test/fairness.test.ts": 6,
     "test/hex.test.ts": 3,
     "test/htlc-args.test.ts": 6,
     "test/rpc.test.ts": 14,
+    "test/rules.test.ts": 6,
     "test/secret.test.ts": 7,
     "test/studio.test.ts": 27,
     "test/ticket.test.ts": 14,
