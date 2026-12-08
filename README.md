@@ -5,6 +5,7 @@
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 ![USDT on BSC testnet](https://img.shields.io/badge/USDT%20on%20BSC%20testnet-pass-brightgreen)
+![Fiber testnet drop](https://img.shields.io/badge/Fiber%20public%20testnet%20drop-pass-brightgreen)
 
 **Ticket-or-refund checkout for events, on Fiber.** Buyers never send money to a promoter and hope:
 their payment is held until they hold a real ticket, or it comes back. The ticket is an on-chain item
@@ -14,7 +15,8 @@ bank alert to forge. When demand beats supply, a draw nobody can rig decides who
 > **Status, Dec 8 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
 > network and CKB devnet, buyers can pay with **USDT on the public BSC testnet** without trusting anyone
 > ([proof 9](docs/PROOFS.md#proof-9-a-buyer-pays-with-usdt-and-nobody-has-to-trust-the-hub)), a **whole drop paid in USDT** has run end to end
-> ([proof 10](docs/PROOFS.md#proof-10-the-whole-flow-with-buyers-paying-in-usdt)), a real Spore ticket works under our lock on the **public CKB testnet**
+> ([proof 10](docs/PROOFS.md#proof-10-the-whole-flow-with-buyers-paying-in-usdt)), **the same drop has run on public testnets only** (USDT on BSC,
+> Fiber testnet, Spore tickets on CKB testnet: [proof 11](docs/PROOFS.md#proof-11-the-whole-usdt-flow-on-public-testnets-only)), a real Spore ticket works under our lock on the **public CKB testnet**
 > ([claim tx](https://testnet.explorer.nervos.org/transaction/0xa934e96ef55d1cfa37978230470e617e457650d731447cc07468d794272f87e5)),
 > the drop engine has run a whole drop end to end on devnet
 > ([proof 7](docs/PROOFS.md#proof-7-a-whole-drop-through-the-drop-engine)), and the ticket designs are built. The drop app (create, enter, gate) is
@@ -22,6 +24,21 @@ bank alert to forge. When demand beats supply, a draw nobody can rig decides who
 >
 > **Name:** Stubb was called Fairlock until Dec 6 2026. Run records from before then
 > ([docs/runs/](docs/runs/)) keep the old name, because records are never edited.
+
+## For judges
+
+Every claim below links to evidence you can check yourself. Live = public testnet; devnet = local Fiber and CKB in Docker.
+
+| Claim | Evidence |
+|---|---|
+| A whole drop paid in USDT works on public testnets only (BSC, Fiber, CKB) | [Proof 11](docs/PROOFS.md#proof-11-the-whole-usdt-flow-on-public-testnets-only), [run record](docs/runs/2026-12-08-p11-usdt-drop-testnet.json), explorer links for every step |
+| The draw can't be rigged, and anyone can recompute it | `npm run verify:draw -- docs/runs/2026-12-08-p11-usdt-drop-testnet.json`, [draw code](src/drop/draw.ts) |
+| Buyers paying in USDT don't have to trust Stubb's hub | [Proof 9](docs/PROOFS.md#proof-9-a-buyer-pays-with-usdt-and-nobody-has-to-trust-the-hub): 4 attacks refused on BSC testnet |
+| A crash can't trap a buyer's money | [Proof 10, what we learned](docs/PROOFS.md#proof-10-the-whole-flow-with-buyers-paying-in-usdt): 4 stuck locks found and refunded |
+| The ticket is a real on-chain item, claimed with the same secret that pays | [Proof 6](docs/PROOFS.md#proof-6-a-real-spore-ticket-on-the-public-ckb-testnet) (CKB testnet), [proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket) (6 attacks refused) |
+| Payments are held, not taken, and 500 can be refunded at once | [Proof 1](docs/PROOFS.md#proof-1-lock-then-cancel-or-settle), [proof 3](docs/PROOFS.md#proof-3-500-entries-held-at-once-then-a-mass-refund) (devnet) |
+| Every rule and money path is tested | [docs/TESTS.md](docs/TESTS.md), [test summary](docs/assets/test-summary.json), CI on every push |
+| What is real and what is not | [The table below](#what-is-real-and-what-is-not) |
 
 ## How it uses Fiber
 
@@ -80,9 +97,9 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | The ticket | **Real Spore on CKB testnet**, carrying the Stubb design (proof 6). On the devnet (proof 5) a token-typed cell stands in |
 | USDT payment leg | **Real**, public BSC testnet: Boltz `ERC20Swap` and a "Test USDT" token we deployed (there is no official testnet USDT) |
 | RUSD payout to organizers | **Design only on testnet.** The testnet RUSD faucet and vault both fail on Stable++'s side ([evidence](docs/runs/2026-12-08-rusd-testnet-blocked.json), [Fiber issue #1826](https://github.com/nervosnetwork/fiber/issues/1826)), so testnet runs pay organizers in **CKB**. The payout asset is one hub setting |
-| Fiber leg of the USDT payment | Local devnet. A whole drop paid in USDT, with the ticket claim releasing the money, ran end to end (proof 10). The same run on Fiber's public testnet is next |
+| Fiber leg of the USDT payment | **Real, public Fiber testnet.** A whole drop paid in USDT ran end to end with Fiber on testnet and Spore tickets on CKB testnet (proof 11); the same drop on the local devnet is proof 10 |
 | The organizer's Fiber node in the demo | Run by Stubb. In production, organizers connect their own node, or use a hosted account, which would be custodial and labelled as such |
-| Drop app, hosted page, Fiber on testnet | Not built yet |
+| Drop app, hosted page | Not built yet |
 
 ## Requirements
 
@@ -121,6 +138,9 @@ npm run bsc:wallet       # creates the hub and test-buyer keys (gitignored), pri
 npm run proof:9          # deploys Test USDT + ERC20Swap once, runs a winner and a loser, tries 4 attacks
 npm run proof:10         # a whole 2-ticket drop, 4 entries paid in USDT (about 3 minutes)
 npm run verify:draw -- docs/runs/2026-12-08-p10-usdt-drop.json
+npm run testnet:nodes    # hub + demo organizer Fiber nodes on the public Fiber testnet (Docker)
+npm run testnet:channel  # opens the hub -> organizer channel (fund both printed addresses first)
+npm run proof:11         # the same drop on public testnets only (about 10 minutes)
 npm run bsc:refund-stuck # refunds open USDT locks whose Fiber payment failed (e.g. after a crash)
 ```
 

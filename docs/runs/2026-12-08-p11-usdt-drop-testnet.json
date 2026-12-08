@@ -1,0 +1,159 @@
+{
+  "proof": "11",
+  "question": "Does the whole flow work on public testnets only: USDT on BSC testnet, Fiber testnet nodes and channel, Spore tickets on CKB testnet?",
+  "date": "2026-12-08",
+  "network": {
+    "fiber": "0.10.1, public Fiber testnet (Stubb hub node -> Stubb organizer node, channel funded on CKB testnet)",
+    "topology": "USDT: BSC testnet. Fiber: public testnet. Tickets: CKB testnet (Spore). No devnet."
+  },
+  "result": "pass",
+  "contracts": {
+    "testUsdt": "0x81beaa457636c9dadcfc646030e778fcd874a69b",
+    "erc20Swap": "0x79a08e2cc79163fadbee7f1ec8a2195214b685f1"
+  },
+  "drop": {
+    "id": "usdt-drop-testnet-1",
+    "tickets": 2,
+    "entries": 4,
+    "price": {
+      "usdt": "25",
+      "fiberCkb": 10
+    },
+    "hold_ms": 9600000,
+    "ticket_timeout_blocks": 10
+  },
+  "setupTxs": {
+    "fundGas": "https://testnet.bscscan.com/tx/0x962f68e050f1c3b39a0b428af76584f06e824285baaa9b0b8b29758306f12d6f"
+  },
+  "entries": [
+    {
+      "paymentHash": "0x429ab05b6be3ef6867032fbd6433f7c56bdd917ff047c21840a258722b857ecb",
+      "usdtLockTx": "https://testnet.bscscan.com/tx/0xee6f76984f07a9aa3966a9656fdbd35652462471f85020d9c65bfe6fe6dc4393"
+    },
+    {
+      "paymentHash": "0xbf5854ab885238918bfd72c1a50d5be47b41515a89d94f4c5043bf41c9b309c3",
+      "usdtLockTx": "https://testnet.bscscan.com/tx/0x8e280c81a42202ea1de300798929d8af228be89fb8e839a1ba9b3a8f4eed0a05"
+    },
+    {
+      "paymentHash": "0x12eaabc36a88f89d0347368705145b8b376875c1d02ca4ab4e55603f7f3763d9",
+      "usdtLockTx": "https://testnet.bscscan.com/tx/0x1a8281038dc5f4fa3adb81a9d1e20fcc9cdb5e0b0ee86959f2893f0235c75ba6"
+    },
+    {
+      "paymentHash": "0x9ecb552cc2ac9eb417c9f446f1f114e659ece2ebcba32529657a8a1154823bde",
+      "usdtLockTx": "https://testnet.bscscan.com/tx/0x5fdc433f0b03fc3b1133d2f7e15f248f104c1729845e3a08c8cb14983fc06a64"
+    }
+  ],
+  "draw": {
+    "seed_commitment": "0x32f325cf863d19ac7c40c564f0695c85ca0852b5e46f130f62020418a813dc57",
+    "revealed_seed": "0x5c22bd3216b3a413ca71a74c47f5c4114bcd489fe74109b11e22d796111d4782",
+    "entry_list_hash": "0xc8257e798edb27200241c09dc7d10f02192d10208b3e75ff6121c10d6a643b4a",
+    "entries": [
+      "0x12eaabc36a88f89d0347368705145b8b376875c1d02ca4ab4e55603f7f3763d9",
+      "0x429ab05b6be3ef6867032fbd6433f7c56bdd917ff047c21840a258722b857ecb",
+      "0x9ecb552cc2ac9eb417c9f446f1f114e659ece2ebcba32529657a8a1154823bde",
+      "0xbf5854ab885238918bfd72c1a50d5be47b41515a89d94f4c5043bf41c9b309c3"
+    ],
+    "tickets": 2,
+    "bitcoin_block": {
+      "height": 979300,
+      "hash": "0x00000000000000000001b06f4f2e6aaaa6b70f6e434efcd68090515d333cbc9e",
+      "source": "mempool.space, fetched after close"
+    },
+    "draw_seed": "0xeb38b5c6f8a706dcfd85ea11d7e8e4a8593a1bc674f1ee9ebff89fb05debc56f",
+    "winners": [
+      "0x12eaabc36a88f89d0347368705145b8b376875c1d02ca4ab4e55603f7f3763d9",
+      "0xbf5854ab885238918bfd72c1a50d5be47b41515a89d94f4c5043bf41c9b309c3"
+    ]
+  },
+  "losers": [
+    {
+      "paymentHash": "0x429ab05b6be3ef6867032fbd6433f7c56bdd917ff047c21840a258722b857ecb",
+      "fiber": "Failed",
+      "usdtRefundTx": "https://testnet.bscscan.com/tx/0xb18a862df6c29ec3bda730a3f4c6bc1ede71a2a81348adca2fe76e4b41ff1da8"
+    },
+    {
+      "paymentHash": "0x9ecb552cc2ac9eb417c9f446f1f114e659ece2ebcba32529657a8a1154823bde",
+      "fiber": "Failed",
+      "usdtRefundTx": "https://testnet.bscscan.com/tx/0x7f43efed5bd7283f4b2f838d4a78a03d86d74fbc4b2cd2867abaeb02c5cac6e8"
+    }
+  ],
+  "winner_claimed": {
+    "ticketNo": 1,
+    "paymentHash": "0x12eaabc36a88f89d0347368705145b8b376875c1d02ca4ab4e55603f7f3763d9",
+    "sporeId": "0xee1406fb850602b1d33e8abd6e727a9e495b4916572b02a34148c48e9c6b6f65",
+    "ticketMintTx": "https://testnet.explorer.nervos.org/transaction/0xee7d2ba6f749381293e5005b0bd6ea1b38371c60be04260f434eca235fd19457",
+    "ticketClaimTx": "https://testnet.explorer.nervos.org/transaction/0x1b7ec0eaa34cf0661a287cf200100965181d12031a8152c7dde733baa76d5c49",
+    "hubFiberPayment": "Success",
+    "usdtClaimTx": "https://testnet.bscscan.com/tx/0x7ac16f6116e506f9f9021060491116517b54b9dfe3e3e120a1ca4672917b81ea"
+  },
+  "no_show": {
+    "ticketNo": 2,
+    "paymentHash": "0xbf5854ab885238918bfd72c1a50d5be47b41515a89d94f4c5043bf41c9b309c3",
+    "sporeId": "0xc76697c83017f3d59f000ac0fb359d72aad7e5631487c9a2cea874a8a5781841",
+    "ticketMintTx": "https://testnet.explorer.nervos.org/transaction/0x9ea3cb2302c374b2ab7c6778953d3550f090c2564e5c4f39dc575fe443f9135f",
+    "ticketTakenBack": true,
+    "hubFiberPayment": "Failed",
+    "usdtRefundTx": "https://testnet.bscscan.com/tx/0x6cbb29ced0f726087a703e73491a955507c2715a88d885c667a509aec4d92fec"
+  },
+  "usdt": {
+    "buyerStart": "950",
+    "buyerEnd": "925",
+    "hubGained": "25"
+  },
+  "organizer_channel_change_shannons": "1000000000",
+  "hubGasLeftTbnb": "0.0005369909",
+  "checks": {
+    "dropDone": true,
+    "twoWinners": true,
+    "organizerPaidOnePrice": true,
+    "buyerSpentOnePriceOfUsdt": true,
+    "hubGainedOnePriceOfUsdt": true,
+    "noUsdtLeftLocked": true,
+    "hubLearnedSecretFromFiber": true,
+    "buyerOwnsSporeTicket": true
+  },
+  "entry_states": [
+    {
+      "ticket_no": null,
+      "state": "lost"
+    },
+    {
+      "ticket_no": 2,
+      "state": "expired"
+    },
+    {
+      "ticket_no": 1,
+      "state": "paid"
+    },
+    {
+      "ticket_no": null,
+      "state": "lost"
+    }
+  ],
+  "audit_log": [
+    {
+      "at": 1796748014718,
+      "event": "created: 2 tickets, commitment 0x32f325cf863d19ac7c40c564f0695c85ca0852b5e46f130f62020418a813dc57"
+    },
+    {
+      "at": 1796748164819,
+      "event": "closed: 4 entries, entry list hash 0xc8257e798edb27200241c09dc7d10f02192d10208b3e75ff6121c10d6a643b4a"
+    },
+    {
+      "at": 1796748166291,
+      "event": "drawn: 2 winners, 2 refunded; draw seed 0xeb38b5c6f8a706dcfd85ea11d7e8e4a8593a1bc674f1ee9ebff89fb05debc56f"
+    },
+    {
+      "at": 1796748257065,
+      "event": "ticket 1 claimed and paid"
+    },
+    {
+      "at": 1796748305425,
+      "event": "ticket 2 not claimed: taken back, buyer refunded"
+    },
+    {
+      "at": 1796748305425,
+      "event": "done"
+    }
+  ]
+}

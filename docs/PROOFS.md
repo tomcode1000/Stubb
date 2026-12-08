@@ -27,6 +27,9 @@ printed address from https://faucet.nervos.org, then `npm run proof:6`.
 | 5 | Can one secret both claim the ticket on CKB L1 and settle the Fiber payment, with no way to steal either? | **Yes.** 6 attacks refused on chain; claim reveals the secret; organizer settles Fiber with it; unclaimed ticket returns after timeout | [2026-12-05-p5-ticket-htlc.json](runs/2026-12-05-p5-ticket-htlc.json) |
 | 6 | Does a real Spore ticket with the Stubb design work under the ticket lock on the public CKB testnet? | **Yes.** Attacks refused; buyer claims with the secret; unclaimed ticket returns after 10 blocks. Every step has an explorer link | [2026-12-06-p6-testnet-spore.json](runs/2026-12-06-p6-testnet-spore.json) |
 | 7 | Does the drop engine run a whole drop: entries held, verifiable draw, losers refunded, tickets minted, claims settled, a no-show refunded? | **Yes.** 6 entries, 3 tickets: 2 claimed and paid, 4 refunded; the organizer received exactly 2 x price. `npm run verify:draw` recomputes the draw | [2026-12-06-p7-drop-devnet.json](runs/2026-12-06-p7-drop-devnet.json) |
+| 9 | Can a buyer pay with USDT without trusting Stubb's hub? | **Yes.** USDT locked on BSC testnet on the buyer's hash; the hub can only claim it with the secret Fiber hands back; 4 attacks refused | [2026-12-08-p9-usdt-swap.json](runs/2026-12-08-p9-usdt-swap.json) |
+| 10 | Does a whole drop work with buyers paying in USDT (Fiber on devnet)? | **Yes.** 4 entries, 2 tickets: losers refunded in USDT, winner's claim releases the USDT to the hub, no-show refunded | [2026-12-08-p10-usdt-drop.json](runs/2026-12-08-p10-usdt-drop.json) |
+| 11 | Does the same drop work on public testnets only (USDT on BSC, Fiber testnet, Spore tickets on CKB)? | **Yes.** All 8 checks pass; every step has an explorer link | [2026-12-08-p11-usdt-drop-testnet.json](runs/2026-12-08-p11-usdt-drop-testnet.json) |
 
 ---
 
@@ -378,4 +381,36 @@ Script: [scripts/proofs/p10-usdt-drop.ts](../scripts/proofs/p10-usdt-drop.ts).
 - The Bitcoin lookup now retries and falls back to blockstream.info.
 - BNB Chain's own public node refuses log queries, so the BSC scripts now use publicnode.com first and fall back to it.
 
-**Still to do.** Run the same flow with Fiber on the public testnet, through our own hosted node.
+**Next.** The same flow with Fiber on the public testnet: proof 11.
+
+## Proof 11: the whole USDT flow on public testnets only
+
+**Question.** Does proof 10's drop still work when nothing runs on a local devnet? That means:
+- USDT on the public BSC testnet;
+- Fiber on the public Fiber testnet;
+- tickets as real Spores on the public CKB testnet.
+
+**Setup.**
+- **Fiber:** two Fiber 0.10.1 nodes on the public Fiber testnet, in Docker (`npm run testnet:nodes`):
+  - Stubb's hub;
+  - the demo organizer node, which Stubb runs for the demo.
+- **Channel:** one channel from the hub to the organizer, funded with 1,500 CKB on CKB testnet (`npm run testnet:channel`).
+- **Invoices:** testnet invoices (`Fibt`). Organizers are paid in CKB, because testnet RUSD is blocked ([evidence](runs/2026-12-08-rusd-testnet-blocked.json)).
+- **Tickets:** each one is a Spore carrying the Stubb ticket SVG, under the ticket lock, with a 10-block timeout.
+- **The drop:** 2 tickets, 4 entries, 25 Test USDT each.
+
+Script: [scripts/proofs/p11-usdt-drop-testnet.ts](../scripts/proofs/p11-usdt-drop-testnet.ts), with [scripts/proofs/testnet-tickets.ts](../scripts/proofs/testnet-tickets.ts).
+
+**Result (2026-12-08): pass, 8 of 8 checks.** [Run record](runs/2026-12-08-p11-usdt-drop-testnet.json). Check the draw yourself: `npm run verify:draw -- docs/runs/2026-12-08-p11-usdt-drop-testnet.json` (3 of 3 OK).
+
+| Step | Outcome |
+|---|---|
+| 4 entries | Each buyer locked 25 Test USDT ([1](https://testnet.bscscan.com/tx/0xee6f76984f07a9aa3966a9656fdbd35652462471f85020d9c65bfe6fe6dc4393), [2](https://testnet.bscscan.com/tx/0x8e280c81a42202ea1de300798929d8af228be89fb8e839a1ba9b3a8f4eed0a05), [3](https://testnet.bscscan.com/tx/0x1a8281038dc5f4fa3adb81a9d1e20fcc9cdb5e0b0ee86959f2893f0235c75ba6), [4](https://testnet.bscscan.com/tx/0x5fdc433f0b03fc3b1133d2f7e15f248f104c1729845e3a08c8cb14983fc06a64)). The hub checked each lock, then paid the organizer's hold invoice over the testnet channel. |
+| Draw | Committed seed + Bitcoin block 979300, fetched after close: 2 winners. |
+| 2 losers | Holds cancelled, so the hub's Fiber payments failed. USDT refunded: [1](https://testnet.bscscan.com/tx/0xb18a862df6c29ec3bda730a3f4c6bc1ede71a2a81348adca2fe76e4b41ff1da8), [2](https://testnet.bscscan.com/tx/0x7f43efed5bd7283f4b2f838d4a78a03d86d74fbc4b2cd2867abaeb02c5cac6e8). |
+| Tickets | Two Spore tickets minted on CKB testnet: [#1](https://testnet.explorer.nervos.org/transaction/0xee7d2ba6f749381293e5005b0bd6ea1b38371c60be04260f434eca235fd19457), [#2](https://testnet.explorer.nervos.org/transaction/0x9ea3cb2302c374b2ab7c6778953d3550f090c2564e5c4f39dc575fe443f9135f). |
+| Winner claims | The buyer claimed ticket #1 with their secret ([claim](https://testnet.explorer.nervos.org/transaction/0x1b7ec0eaa34cf0661a287cf200100965181d12031a8152c7dde733baa76d5c49)). The engine read the secret off that transaction and settled the Fiber hold. The hub got the same secret back from its Fiber payment and claimed the USDT ([claim](https://testnet.bscscan.com/tx/0x7ac16f6116e506f9f9021060491116517b54b9dfe3e3e120a1ca4672917b81ea)). The buyer's key now owns Spore `0xee1406fb…`. |
+| No-show | Ticket #2 came back to the organizer after 10 blocks, the hold was cancelled, and the USDT was refunded ([refund](https://testnet.bscscan.com/tx/0x6cbb29ced0f726087a703e73491a955507c2715a88d885c667a509aec4d92fec)). |
+| Money | Organizer channel +10 CKB (one price). Buyer wallet 950 → 925 USDT (exactly 1 of 4 prices). Hub +25 USDT. No USDT left locked. |
+
+**Cost note.** A Spore ticket that carries the full SVG design holds about 5,300 CKB of on-chain storage. The organizer funds this up front, and it comes back when the cell is destroyed. A production ticket would store a hash of the design and keep the image off chain.
