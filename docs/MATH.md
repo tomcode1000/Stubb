@@ -73,7 +73,7 @@ from $135.85 to $19.49 rather than to zero [R7]. Full results: [EVAL.md](EVAL.md
 
 ## 6. Order of the three timeouts (pay with USDT, after the core)
 
-One secret, three ledgers ([PLAN.md](../PLAN.md) §4a): the ticket claim deadline `T1` on CKB, the Fiber
+One secret, three ledgers (proofs 9–11): the ticket claim deadline `T1` on CKB, the Fiber
 hold expiry `T2`, and the USDT refund time `T3` on BSC.
 
 **Rule.** `T1 + margin1 ≤ T2` and `T2 + margin2 ≤ T3`.

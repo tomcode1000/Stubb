@@ -191,4 +191,3 @@ STUBB_CKB_RPC=http://127.0.0.1:8114
 | [scripts/proofs/](scripts/proofs/) | The proofs (1–7, 9–12) |
 | [src/sim/](src/sim/) | Fairness model used by the evaluation |
 | [docs/](docs/) | [PROOFS](docs/PROOFS.md), [EVAL](docs/EVAL.md), [MATH](docs/MATH.md), [MARKET](docs/MARKET.md), [SECURITY](docs/SECURITY.md), [DECISIONS](docs/DECISIONS.md), [REFERENCES](docs/REFERENCES.md), [TESTS](docs/TESTS.md), [runs](docs/runs/) |
-| [PLAN.md](PLAN.md) | Build plan and scope |

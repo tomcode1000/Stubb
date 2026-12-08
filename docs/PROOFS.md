@@ -131,7 +131,7 @@ twice: on the normal devnet, then on [stubb-wide.yml](../devnet/stubb-wide.yml),
   125 as the default in-flight limit a node *accepts*; we measured 64 end to end and have not yet pinned
   down which side sets it.) So an organizer needs about **one channel per 64 open entries**, or an LSP
   that opens channels with a higher limit. Stubb's hosted organizer accounts get this from the LSP;
-  the drop page will refuse to open more entries than the organizer's channels can hold (planned; see PLAN.md).
+  the drop page will refuse to open more entries than the organizer's channels can hold (planned).
 - **Refunds are fast, but not free at scale.** One refund takes ~0.2 s (proof 1). 500 at once took
   40 s here, where **one** laptop node plays all 500 buyers through one hub. In a real drop each buyer
   has their own channel, so the load spreads, but we only claim what we measured: *a 500-entry drop's
@@ -176,7 +176,7 @@ flash drop never locks a buyer's money for a day.
 - **Product rule:** the hold Stubb asks for is `entry window + draw buffer + hops`, clamped to
   `[2 h 40 min, 14 d - 4 h x hops]`. A presale longer than ~13 days must close and reopen; the drop
   designer refuses windows that don't fit. This also fixes the order of the three timeouts in the
-  USDT swap (PLAN.md §4a): the ticket claim (T1) must expire before the Fiber hold (T2), and the hold
+  USDT swap (proof 9): the ticket claim (T1) must expire before the Fiber hold (T2), and the hold
   before the USDT refund (T3).
 
 ---

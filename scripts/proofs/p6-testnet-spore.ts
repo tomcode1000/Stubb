@@ -8,7 +8,7 @@
  * 4. Buyer claims ticket #1, revealing S in the witness; we read S back from the chain and check sha256(S) = H.
  * 5. Ticket #2 is never claimed: after the timeout the organizer takes it back.
  *
- * Not in this run: the Fiber payment. Our Fiber testnet node comes later (PLAN.md); proof 5 showed on
+ * Not in this run: the Fiber payment. Our Fiber testnet node came later (proof 11); proof 5 showed on
  * devnet that the same revealed S settles the Fiber hold invoice.
  *
  * Keys (gitignored, never printed): keys/testnet-organizer.key (funded from the faucet) and

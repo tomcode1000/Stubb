@@ -47,7 +47,7 @@ code ([src/drop/draw.ts](../src/drop/draw.ts)) 200 times per row with different 
 **Product decision** (also in [DECISIONS.md](DECISIONS.md)): for Lagos parties, the core market, the
 problem we solve is **trust** (fake tickets, fake bank alerts, overselling), and the draw plus the ticket
 lock solve that. For drops where scalping is the problem (hot concerts, token sales), the answer is the
-**auction mode**, which comes after the core (PLAN.md §0).
+**auction mode**, which comes after the core.
 
 ## Limits of this model
 

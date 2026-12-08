@@ -8,3 +8,8 @@ target/
 out/
 cache/
 coverage/
+
+# Founder notes kept locally, not in the repo
+PLAN.md
+docs/SUBMISSION.md
+HANDOFF.md
