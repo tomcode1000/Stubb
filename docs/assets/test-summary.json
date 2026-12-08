@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-08T13:40:16.144Z",
-  "tests": 169,
-  "passing": 169,
+  "generatedAt": "2026-12-08T14:32:32.757Z",
+  "tests": 183,
+  "passing": 183,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 156,
+      "passing": 170,
       "failing": 0
     },
     "rust": {
@@ -22,6 +22,7 @@
     "test/fiber-port.test.ts": 3,
     "test/hex.test.ts": 3,
     "test/htlc-args.test.ts": 6,
+    "test/rates.test.ts": 14,
     "test/rpc.test.ts": 14,
     "test/rules.test.ts": 6,
     "test/secret.test.ts": 7,
