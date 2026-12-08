@@ -13,7 +13,8 @@ bank alert to forge. When demand beats supply, a draw nobody can rig decides who
 
 > **Status, Dec 8 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
 > network and CKB devnet, buyers can pay with **USDT on the public BSC testnet** without trusting anyone
-> ([proof 9](docs/PROOFS.md#proof-9-a-buyer-pays-with-usdt-and-nobody-has-to-trust-the-hub)), a real Spore ticket works under our lock on the **public CKB testnet**
+> ([proof 9](docs/PROOFS.md#proof-9-a-buyer-pays-with-usdt-and-nobody-has-to-trust-the-hub)), a **whole drop paid in USDT** has run end to end
+> ([proof 10](docs/PROOFS.md#proof-10-the-whole-flow-with-buyers-paying-in-usdt)), a real Spore ticket works under our lock on the **public CKB testnet**
 > ([claim tx](https://testnet.explorer.nervos.org/transaction/0xa934e96ef55d1cfa37978230470e617e457650d731447cc07468d794272f87e5)),
 > the drop engine has run a whole drop end to end on devnet
 > ([proof 7](docs/PROOFS.md#proof-7-a-whole-drop-through-the-drop-engine)), and the ticket designs are built. The drop app (create, enter, gate) is
@@ -79,7 +80,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | The ticket | **Real Spore on CKB testnet**, carrying the Stubb design (proof 6). On the devnet (proof 5) a token-typed cell stands in |
 | USDT payment leg | **Real**, public BSC testnet: Boltz `ERC20Swap` and a "Test USDT" token we deployed (there is no official testnet USDT) |
 | RUSD payout to organizers | **Design only on testnet.** The testnet RUSD faucet and vault both fail on Stable++'s side ([evidence](docs/runs/2026-12-08-rusd-testnet-blocked.json), [Fiber issue #1826](https://github.com/nervosnetwork/fiber/issues/1826)), so testnet runs pay organizers in **CKB**. The payout asset is one hub setting |
-| Fiber leg of the USDT payment | Local devnet (proof 9). One run joining USDT, Fiber testnet and the ticket claim is next |
+| Fiber leg of the USDT payment | Local devnet. A whole drop paid in USDT, with the ticket claim releasing the money, ran end to end (proof 10). The same run on Fiber's public testnet is next |
 | The organizer's Fiber node in the demo | Run by Stubb. In production, organizers connect their own node, or use a hosted account, which would be custodial and labelled as such |
 | Drop app, hosted page, Fiber on testnet | Not built yet |
 
@@ -118,6 +119,9 @@ Proof 9 (pay with USDT: BSC testnet + the local devnet):
 npm run bsc:wallet       # creates the hub and test-buyer keys (gitignored), prints addresses and tBNB
 # give the hub ~0.001 tBNB from a BSC testnet faucet, start the devnet, then:
 npm run proof:9          # deploys Test USDT + ERC20Swap once, runs a winner and a loser, tries 4 attacks
+npm run proof:10         # a whole 2-ticket drop, 4 entries paid in USDT (about 3 minutes)
+npm run verify:draw -- docs/runs/2026-12-08-p10-usdt-drop.json
+npm run bsc:refund-stuck # refunds open USDT locks whose Fiber payment failed (e.g. after a crash)
 ```
 
 Proof 3 (500 entries) needs 8 channels per hop:

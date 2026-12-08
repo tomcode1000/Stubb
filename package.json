@@ -29,12 +29,14 @@
     "testnet:wallet": "tsx scripts/testnet-wallet.mts",
     "testnet:send": "tsx scripts/testnet-send.mts",
     "bsc:wallet": "tsx scripts/bsc-wallet.mts",
+    "bsc:refund-stuck": "tsx scripts/bsc-refund-stuck.mts",
     "studio:try": "tsx scripts/studio-try.ts",
     "studio:render": "tsx scripts/studio-render.ts",
     "proof:6": "tsx scripts/proofs/p6-testnet-spore.ts",
     "testnet:reclaim": "tsx scripts/testnet-reclaim.ts",
     "proof:7": "tsx scripts/proofs/p7-drop-devnet.ts",
     "proof:9": "tsx scripts/proofs/p9-usdt-swap.ts",
+    "proof:10": "tsx scripts/proofs/p10-usdt-drop.ts",
     "verify:draw": "tsx scripts/verify-draw.ts"
   },
   "devDependencies": {

@@ -22,19 +22,13 @@ import { waitFor } from "../../src/fiber/rpc.js";
 import { newBuyerSecret } from "../../src/fiber/secret.js";
 import { committed, DEVNET_TREASURY_KEY, devClient, mine } from "./ckb-devnet.js";
 import { DevnetTickets } from "./devnet-tickets.js";
-import { balances, balancesWhen, nodes, paymentStatus, runProof, saveRun, today } from "./lib.js";
+import { balances, balancesWhen, bitcoinTip, nodes, paymentStatus, runProof, saveRun, today } from "./lib.js";
 
 const ENTRIES = 6;
 const TICKETS = 3;
 const PRICE = ckb(10);
 const MIN = 60_000;
 
-async function bitcoinTip(): Promise<{ height: number; hash: Hex }> {
-  const hash = (await (await fetch("https://mempool.space/api/blocks/tip/hash")).text()).trim();
-  const height = Number(await (await fetch("https://mempool.space/api/blocks/tip/height")).text());
-  if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error(`unexpected Bitcoin block hash: ${hash.slice(0, 80)}`);
-  return { height, hash: `0x${hash}` };
-}
 
 async function main() {
   // CKB: deploy the ticket lock; the organizer is the devnet's public treasury key.
@@ -131,7 +125,7 @@ async function main() {
       entry_list_hash: listHash,
       entries: final.entries.filter((e) => e.state !== "unpaid").map((e) => e.paymentHash).sort(),
       tickets: TICKETS,
-      bitcoin_block: { height: btc.height, hash: btc.hash, source: "mempool.space, fetched after close" },
+      bitcoin_block: { height: btc.height, hash: btc.hash, source: `${btc.source}, fetched after close` },
       draw_seed: final.draw?.drawSeed,
       winners: final.draw?.winners,
     },

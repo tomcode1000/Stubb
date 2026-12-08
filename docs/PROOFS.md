@@ -342,3 +342,40 @@ Script: [scripts/proofs/p9-usdt-swap.ts](../scripts/proofs/p9-usdt-swap.ts). The
 - **BSC testnet makes a block every 0.45 s** (measured, not the 3 s the docs often quote). The USDT timelock is in blocks, so the hub converts the Fiber hold time using the measured rate: 26,687 blocks here, which covers a 2 h 40 min hold, the invoice expiry and a 30 min margin.
 - **The hub never needs the buyer's secret up front.** Fiber hands it R in the payment result at the same moment the organizer is paid. So the USDT claim can't come before the payment, and it can't be missed.
 - **What isn't covered yet:** in this run the organizer was given R directly. In Stubb, R comes from the buyer's CKB ticket claim, which proofs 6 and 7 cover. Joining the three ledgers in one run is next, on the hosted testnet node (Dec 12).
+
+## Proof 10: the whole flow, with buyers paying in USDT
+
+**Question.** Does a whole drop work when every buyer pays in USDT? That covers:
+- payments held, then a verifiable draw;
+- losers refunded in USDT;
+- the winner's ticket claim paying the organizer and releasing their USDT to the hub;
+- a no-show refunded.
+
+**Setup.**
+- **USDT:** the public BSC testnet, on the same contracts as proof 9.
+- **Fiber and the ticket chain:** the local devnet. Fiber pays in CKB, as the stand-in for RUSD.
+- **The drop:** 2 tickets, 4 entries, run by the drop engine.
+- **Buyers:** each entry has its own secret and CKB key, but one BSC test wallet makes all four USDT payments.
+
+Script: [scripts/proofs/p10-usdt-drop.ts](../scripts/proofs/p10-usdt-drop.ts).
+
+**Result (2026-12-08): pass.** [Run record](runs/2026-12-08-p10-usdt-drop.json). Check the draw yourself: `npm run verify:draw -- docs/runs/2026-12-08-p10-usdt-drop.json`.
+
+| Step | Outcome |
+|---|---|
+| 4 entries | Each buyer locked 25 Test USDT. The hub checked each lock on chain, then paid the organizer's Fiber hold. All 4 were held. |
+| Draw | Committed seed + a Bitcoin block fetched after close: 2 winners. Recomputed by `verify:draw`: 3 of 3 checks OK. |
+| 2 losers | Holds cancelled, so the hub's Fiber payments failed. The hub signed an instant refund for each: [refund 1](https://testnet.bscscan.com/tx/0x32d35726d3c473fdb8e423ce783d42bc6e4fe0bbeddeb5850cd84e97bb037e15), [refund 2](https://testnet.bscscan.com/tx/0x9c5ca78043b8ab515c8116537733b10efe74139622e01df9c13416ea1dc835a2). |
+| Winner claims | Claiming the ticket on CKB revealed the secret. The engine settled the Fiber payment. The hub's payment returned the same secret, and the hub claimed the USDT: [claim](https://testnet.bscscan.com/tx/0x78a53c0ab08730a7f130e0cec50cc0d7bfc6752cce96dbba4a108aa07ba5ca47). |
+| No-show | The ticket came back after its timeout, the hold was cancelled, and the USDT was refunded: [refund](https://testnet.bscscan.com/tx/0xda34d9b1a4d1b95572e2f99934cea38cf5eface982ab16fdf86cb65a3d34db81). |
+| Money | Organizer +1 price (10 CKB). Buyer wallet 975 → 950 USDT (exactly 1 of 4 prices). Hub +25 USDT. No USDT left locked. Drop phase `done`. |
+
+**What we learned: a crash can't trap a buyer's money.**
+- The first run crashed after all four USDT payments, because the Bitcoin block lookup dropped its connection.
+- The crash handler cancelled the Fiber holds. The four USDT locks stayed in the contract.
+- `npm run bsc:refund-stuck` found them from the contract's own `Lockup` events. It checked that each of the hub's Fiber payments had failed, then refunded all four: [1](https://testnet.bscscan.com/tx/0x63a726ed8ba6ad02603728b728c6cc48ea00c1c72d85a1264eb8eea1ec48ae5e), [2](https://testnet.bscscan.com/tx/0xd547fd23ca85f4c17a684ff6a8a3da21adaef3da0e6f886f7e679727a152c7b9), [3](https://testnet.bscscan.com/tx/0xa8fff764aef534cf6ef83774a0611353ffb8665eb7ffebff47933f1b12db8a0e), [4](https://testnet.bscscan.com/tx/0xe0fbf77c131bfad7fc88e368e3502d8eb542f2bf10016efb23d5bf596c82e0b5).
+- Even without the hub, the buyer could take each lock back after its timelock.
+- The Bitcoin lookup now retries and falls back to blockstream.info.
+- BNB Chain's own public node refuses log queries, so the BSC scripts now use publicnode.com first and fall back to it.
+
+**Still to do.** Run the same flow with Fiber on the public testnet, through our own hosted node.

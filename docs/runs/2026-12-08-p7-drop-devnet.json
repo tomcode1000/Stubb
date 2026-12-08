@@ -1,0 +1,136 @@
+{
+  "proof": "p7-drop-devnet",
+  "question": "Does the drop engine run a whole drop on real Fiber nodes and a CKB chain: entries held, a verifiable draw, losers refunded, winners' tickets minted, claims settled with the secret read off chain, and a no-show refunded?",
+  "date": "2026-12-08",
+  "network": {
+    "fiber": "0.10.1",
+    "topology": "buyer -> hub -> organizer (devnet/stubb.yml), plus the devnet CKB chain"
+  },
+  "result": "pass",
+  "drop": {
+    "id": "devnet-drop-1",
+    "tickets": 3,
+    "entries": 6,
+    "price_ckb": 10,
+    "hold_ms": 9600000,
+    "max_entries": 64
+  },
+  "draw": {
+    "seed_commitment": "0x2c5d0e1c47b058d56b50edb1035624551b2c107375e985c4d6b891e69d176f79",
+    "revealed_seed": "0x0f64850fb50bf3baf735ef7ad4f6e53e9c8b54859b55f21799b9f270a450d168",
+    "entry_list_hash": "0xf930e8a25e10f20d412f27935ef98b208e92ce13329d89ce30ce4cece90ab123",
+    "entries": [
+      "0x0eae3a1a65890ac73cdf03fc44c4680cd54fbd82daf15a7739de94734da4a872",
+      "0x41678bbb9682142e8be81d5d6fe4c3512e0f04017ff82cede244c3921997803a",
+      "0x7b0d5d971e1aaa3687375538bd99733b225bc40553600c8faf9640eecb52c2da",
+      "0xc7722c8d7c87a46010b599cc6b17f6de007829ef54a60e12a52fdd51bbc53d85",
+      "0xc8a6400d781f7c1a595db607ec47df87d4353e47a9c47d349c8477c2686fef98",
+      "0xfc59cea907ced80b0654a891f10e75da83c7775408ff5c58851a0835ea3c13cb"
+    ],
+    "tickets": 3,
+    "bitcoin_block": {
+      "height": 979295,
+      "hash": "0x00000000000000000001c31d7a6ea8883277523328996f4f558021671f8ba176",
+      "source": "mempool.space, fetched after close"
+    },
+    "draw_seed": "0x4af3c3076f3405170e2c572bb469ee8bab3189ea61a4eb73c3d68e5b63af4e34",
+    "winners": [
+      "0xc7722c8d7c87a46010b599cc6b17f6de007829ef54a60e12a52fdd51bbc53d85",
+      "0x41678bbb9682142e8be81d5d6fe4c3512e0f04017ff82cede244c3921997803a",
+      "0x0eae3a1a65890ac73cdf03fc44c4680cd54fbd82daf15a7739de94734da4a872"
+    ]
+  },
+  "losers_refunded_on_fiber": [
+    {
+      "payment_hash": "0x7b0d5d971e1aaa3687375538bd99733b225bc40553600c8faf9640eecb52c2da",
+      "status": "Failed"
+    },
+    {
+      "payment_hash": "0xfc59cea907ced80b0654a891f10e75da83c7775408ff5c58851a0835ea3c13cb",
+      "status": "Failed"
+    },
+    {
+      "payment_hash": "0xc8a6400d781f7c1a595db607ec47df87d4353e47a9c47d349c8477c2686fef98",
+      "status": "Failed"
+    }
+  ],
+  "claims": [
+    {
+      "ticket_no": 1,
+      "payment_hash": "0xc7722c8d7c87a46010b599cc6b17f6de007829ef54a60e12a52fdd51bbc53d85",
+      "claim_tx": "0x84e52e2561a842edb29be15d5aba91949fa3c41fe8a9352a576bc23161e49b0f",
+      "fiber_payment": "Success"
+    },
+    {
+      "ticket_no": 2,
+      "payment_hash": "0x41678bbb9682142e8be81d5d6fe4c3512e0f04017ff82cede244c3921997803a",
+      "claim_tx": "0x0fcbe5780bc868441131d7fb3914b807b2a472868c968d03b7defdeecc580d4f",
+      "fiber_payment": "Success"
+    }
+  ],
+  "no_show": {
+    "ticket_no": 3,
+    "payment_hash": "0x0eae3a1a65890ac73cdf03fc44c4680cd54fbd82daf15a7739de94734da4a872",
+    "ticket_taken_back": true,
+    "fiber_payment": "Failed"
+  },
+  "organizer_channel_balance_change_shannons": "2000000000",
+  "expected_change_shannons": "2000000000",
+  "final_phase": "done",
+  "entry_states": [
+    {
+      "ticket_no": null,
+      "state": "lost"
+    },
+    {
+      "ticket_no": null,
+      "state": "lost"
+    },
+    {
+      "ticket_no": 2,
+      "state": "paid"
+    },
+    {
+      "ticket_no": 3,
+      "state": "expired"
+    },
+    {
+      "ticket_no": null,
+      "state": "lost"
+    },
+    {
+      "ticket_no": 1,
+      "state": "paid"
+    }
+  ],
+  "audit_log": [
+    {
+      "at": 1796743070760,
+      "event": "created: 3 tickets, commitment 0x2c5d0e1c47b058d56b50edb1035624551b2c107375e985c4d6b891e69d176f79"
+    },
+    {
+      "at": 1796743090867,
+      "event": "closed: 6 entries, entry list hash 0xf930e8a25e10f20d412f27935ef98b208e92ce13329d89ce30ce4cece90ab123"
+    },
+    {
+      "at": 1796743092752,
+      "event": "drawn: 3 winners, 3 refunded; draw seed 0x4af3c3076f3405170e2c572bb469ee8bab3189ea61a4eb73c3d68e5b63af4e34"
+    },
+    {
+      "at": 1796743097640,
+      "event": "ticket 2 claimed and paid"
+    },
+    {
+      "at": 1796743098548,
+      "event": "ticket 3 not claimed: taken back, buyer refunded"
+    },
+    {
+      "at": 1796743098573,
+      "event": "ticket 1 claimed and paid"
+    },
+    {
+      "at": 1796743098573,
+      "event": "done"
+    }
+  ]
+}

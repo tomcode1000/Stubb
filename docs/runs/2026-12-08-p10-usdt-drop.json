@@ -1,0 +1,158 @@
+{
+  "proof": "10",
+  "question": "Does a whole drop work when every buyer pays in USDT: held, drawn, losers refunded in USDT, the winner's ticket claim paying the organizer and releasing their USDT to the hub, and a no-show refunded?",
+  "date": "2026-12-08",
+  "network": {
+    "fiber": "0.10.1 devnet (hub -> organizer, CKB as the RUSD stand-in)",
+    "topology": "USDT on the public BSC testnet; Fiber and the ticket chain on the local devnet"
+  },
+  "result": "pass",
+  "contracts": {
+    "testUsdt": "0x81beaa457636c9dadcfc646030e778fcd874a69b",
+    "erc20Swap": "0x79a08e2cc79163fadbee7f1ec8a2195214b685f1"
+  },
+  "drop": {
+    "id": "usdt-drop-1",
+    "tickets": 2,
+    "entries": 4,
+    "price": {
+      "usdt": "25",
+      "fiberCkb": 10
+    },
+    "hold_ms": 9600000
+  },
+  "measuredBlockTimeSec": 0.45,
+  "setupTxs": {
+    "fundGas": "https://testnet.bscscan.com/tx/0x9ef548c26eebaaf1c39687081b72036d43bef99dd8f72dd7d3bb08aa29daeb64"
+  },
+  "entries": [
+    {
+      "paymentHash": "0x74fbe2ef53958d9188ee2c01f10b3b81910321a8489c59653ff617c43c709bc2",
+      "usdtLockTx": "https://testnet.bscscan.com/tx/0xa8b660d3ef2bce10813ef2a3406ba545bbad3be93247b628cbb21776b1268a98",
+      "blocksLocked": 147333300
+    },
+    {
+      "paymentHash": "0x94241e3e5b48d3bef19b6f71afe99aecae9a1a6fde77edbf5e5a2bd3511f30fd",
+      "usdtLockTx": "https://testnet.bscscan.com/tx/0x085f4eff5380ddcfc5b4a5a5a4b16c64d3fa5e63dc3bed00055a98dc890f8df2",
+      "blocksLocked": 147333306
+    },
+    {
+      "paymentHash": "0x4633733df07605220e407d9ca3f10bc28c868542b5bf462131ccfa429a52ba4d",
+      "usdtLockTx": "https://testnet.bscscan.com/tx/0x73759e7f7289417d92bd14145c7a754a854d135c1601b15b048fb82c377caaea",
+      "blocksLocked": 147333306
+    },
+    {
+      "paymentHash": "0xbac3cf56cdf58fdd5ed14d329d8914cbc1e390f3adeaf09bec7e0bf9bd11f214",
+      "usdtLockTx": "https://testnet.bscscan.com/tx/0x13860a4587acfa0394eb8be0edd353a0fd61b12b84bad4186715fb2d05f821d5",
+      "blocksLocked": 147333318
+    }
+  ],
+  "draw": {
+    "seed_commitment": "0xef888fe175344c91a88913c37a074959fc50bee418fe5ac56200632b8e069bb9",
+    "revealed_seed": "0xf921468944dc39670680a2ffa0c9ab3ffa821c0a820a8c56ef648971f94ac604",
+    "entry_list_hash": "0xe69e82103f3b2921dd2a18abd9fa96f6664868e05967ec9b58ece515840e6dff",
+    "entries": [
+      "0x4633733df07605220e407d9ca3f10bc28c868542b5bf462131ccfa429a52ba4d",
+      "0x74fbe2ef53958d9188ee2c01f10b3b81910321a8489c59653ff617c43c709bc2",
+      "0x94241e3e5b48d3bef19b6f71afe99aecae9a1a6fde77edbf5e5a2bd3511f30fd",
+      "0xbac3cf56cdf58fdd5ed14d329d8914cbc1e390f3adeaf09bec7e0bf9bd11f214"
+    ],
+    "tickets": 2,
+    "bitcoin_block": {
+      "height": 979295,
+      "hash": "0x00000000000000000001c31d7a6ea8883277523328996f4f558021671f8ba176",
+      "source": "mempool.space, fetched after close"
+    },
+    "draw_seed": "0xdcba13f6595bbce307c11cb299cdb8777a72bbb2e0474f91d59f1a523b6bf408",
+    "winners": [
+      "0x94241e3e5b48d3bef19b6f71afe99aecae9a1a6fde77edbf5e5a2bd3511f30fd",
+      "0x74fbe2ef53958d9188ee2c01f10b3b81910321a8489c59653ff617c43c709bc2"
+    ]
+  },
+  "losers": [
+    {
+      "paymentHash": "0x4633733df07605220e407d9ca3f10bc28c868542b5bf462131ccfa429a52ba4d",
+      "fiber": "Failed",
+      "usdtRefundTx": "https://testnet.bscscan.com/tx/0x32d35726d3c473fdb8e423ce783d42bc6e4fe0bbeddeb5850cd84e97bb037e15"
+    },
+    {
+      "paymentHash": "0xbac3cf56cdf58fdd5ed14d329d8914cbc1e390f3adeaf09bec7e0bf9bd11f214",
+      "fiber": "Failed",
+      "usdtRefundTx": "https://testnet.bscscan.com/tx/0x9c5ca78043b8ab515c8116537733b10efe74139622e01df9c13416ea1dc835a2"
+    }
+  ],
+  "winner_claimed": {
+    "ticketNo": 1,
+    "paymentHash": "0x94241e3e5b48d3bef19b6f71afe99aecae9a1a6fde77edbf5e5a2bd3511f30fd",
+    "ticketClaimTxCkbDevnet": "0x07ae5f7e76726326fc34dbe958daa3922f67ec6cf5ea96a6541c18d5aea46fc0",
+    "hubFiberPayment": "Success",
+    "usdtClaimTx": "https://testnet.bscscan.com/tx/0x78a53c0ab08730a7f130e0cec50cc0d7bfc6752cce96dbba4a108aa07ba5ca47"
+  },
+  "no_show": {
+    "ticketNo": 2,
+    "paymentHash": "0x74fbe2ef53958d9188ee2c01f10b3b81910321a8489c59653ff617c43c709bc2",
+    "ticketTakenBack": true,
+    "hubFiberPayment": "Failed",
+    "usdtRefundTx": "https://testnet.bscscan.com/tx/0xda34d9b1a4d1b95572e2f99934cea38cf5eface982ab16fdf86cb65a3d34db81"
+  },
+  "usdt": {
+    "buyerStart": "975",
+    "buyerEnd": "950",
+    "hubGained": "25"
+  },
+  "organizer_channel_change_shannons": "1000000000",
+  "hubGasLeftTbnb": "0.0005865131",
+  "checks": {
+    "dropDone": true,
+    "twoWinners": true,
+    "organizerPaidOnePrice": true,
+    "buyerSpentOnePriceOfUsdt": true,
+    "hubGainedOnePriceOfUsdt": true,
+    "noUsdtLeftLocked": true,
+    "hubLearnedSecretFromFiber": true
+  },
+  "entry_states": [
+    {
+      "ticket_no": 2,
+      "state": "expired"
+    },
+    {
+      "ticket_no": 1,
+      "state": "paid"
+    },
+    {
+      "ticket_no": null,
+      "state": "lost"
+    },
+    {
+      "ticket_no": null,
+      "state": "lost"
+    }
+  ],
+  "audit_log": [
+    {
+      "at": 1796742905831,
+      "event": "created: 2 tickets, commitment 0xef888fe175344c91a88913c37a074959fc50bee418fe5ac56200632b8e069bb9"
+    },
+    {
+      "at": 1796743025938,
+      "event": "closed: 4 entries, entry list hash 0xe69e82103f3b2921dd2a18abd9fa96f6664868e05967ec9b58ece515840e6dff"
+    },
+    {
+      "at": 1796743029098,
+      "event": "drawn: 2 winners, 2 refunded; draw seed 0xdcba13f6595bbce307c11cb299cdb8777a72bbb2e0474f91d59f1a523b6bf408"
+    },
+    {
+      "at": 1796743039933,
+      "event": "ticket 2 not claimed: taken back, buyer refunded"
+    },
+    {
+      "at": 1796743039958,
+      "event": "ticket 1 claimed and paid"
+    },
+    {
+      "at": 1796743039958,
+      "event": "done"
+    }
+  ]
+}
