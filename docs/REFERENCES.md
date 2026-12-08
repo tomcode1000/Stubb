@@ -24,6 +24,9 @@ Sources were read on 2026-12-05. Where a source is a secondary report, we say so
 | R13 | Online event ticketing was estimated at $53.4B (Business Research Company) to $85.4B (Mordor Intelligence) in 2025; estimates vary by method | https://www.marketresearch.com/Business-Research-Company-v4006/Online-Event-Ticketing-Global-39784759 ; https://www.mordorintelligence.com/industry-reports/global-online-event-ticketing-market-industry |
 | R14 | 533 public token sales in 2025, about 12% trading above issue price; the top five raised about $2.92B | Phemex News (citing Fundraising Digest), https://phemex.com/news/article/2025-sees-533-token-sales-only-12-trading-above-issue-price-50352 ; The Crypto Basic, 25 Dec 2025, https://thecryptobasic.com/2025/12/25/top-five-token-sales-capture-2-92-billion-in-2025/ |
 | R15 | Runes generated over $135M in Bitcoin fees in their first week | The Block, Apr 2024, https://www.theblock.co/post/291132/runes-generate-over-135-million-in-fees-in-first-week-on-bitcoin-network |
+| R16 | Booking protection sold at checkout by ticketing platforms costs buyers 7–10% of the booking total, depending on region | Easol help centre, "Understand Booking Protection" (Cover Genius), https://support.easol.com/hc/en-gb/articles/23443715512209 |
+| R17 | Allianz event ticket protection is reported to cost about 10% of the ticket price (a third-party estimate; Allianz does not publish the rate) | CNBC Select, https://www.cnbc.com/select/event-ticket-insurance-worth-it/ |
+| R18 | Paystack charges 1.5% + ₦100 on local Nigerian card payments, capped at ₦2,000 | Paystack pricing, https://paystack.com/pricing |
 | R16 | Opening a Stable++ vault requires minting more than 100 RUSD | Stable++ docs, https://stablepp.gitbook.io/stable++/borrowing |
 | R17 | Fiber 0.10.1 docs: `final_expiry_delta` "minimal 16 hours, maximal 14 days" (line 694); `cancel_invoice` "only when invoice is in status Open" (line 748) | https://github.com/nervosnetwork/fiber/blob/v0.10.1/crates/fiber-lib/src/rpc/README.md |
 
@@ -38,5 +41,8 @@ Sources were read on 2026-12-05. Where a source is a secondary report, we say so
 | M5 | Ticket lock: six attacks refused on chain; one secret claims the ticket and settles Fiber | [runs/2026-12-05-p5-ticket-htlc.json](runs/2026-12-05-p5-ticket-htlc.json) |
 | M6 | Fairness evaluation: bots' tickets and profit under FCFS, draw and auction | [runs/2026-12-05-eval-fairness.json](runs/2026-12-05-eval-fairness.json) |
 | M9 | Whole drop through the engine on devnet: 6 entries, 3 tickets, 2 claimed and paid, 4 refunded, organizer +2 x price exactly; draw recomputable | [runs/2026-12-06-p7-drop-devnet.json](runs/2026-12-06-p7-drop-devnet.json) |
+| M10 | Whole USDT drop on public testnets only (BSC, Fiber testnet, Spore tickets on CKB testnet): 8 of 8 checks | [runs/2026-12-08-p11-usdt-drop-testnet.json](runs/2026-12-08-p11-usdt-drop-testnet.json) |
+| M11 | CKB held by one ticket on testnet: 5,299 with the full design, 363 as the small record | [runs/2026-12-08-ticket-cost.json](runs/2026-12-08-ticket-cost.json) |
+| M12 | Check-in destroys the ticket and returns its CKB: 368 locked at mint, net cost 0.001 CKB | [runs/2026-12-08-p12-checkin-testnet.json](runs/2026-12-08-p12-checkin-testnet.json) |
 | M8 | Real Spore ticket under the ticket lock on CKB testnet: attacks refused, buyer claims with the secret, unclaimed ticket returns after 10 blocks; 5,292 CKB per full-design ticket | [runs/2026-12-06-p6-testnet-spore.json](runs/2026-12-06-p6-testnet-spore.json) |
 | M7 | AI ticket art: 6 of 6 DeepSeek backgrounds valid on the first try, 1,590–3,080 bytes, 2.4–4.0 s | [runs/2026-12-06-studio-design.json](runs/2026-12-06-studio-design.json) |

@@ -40,6 +40,7 @@ Every claim below links to evidence you can check yourself. Live = public testne
 | Every rule and money path is tested | [docs/TESTS.md](docs/TESTS.md), [test summary](docs/assets/test-summary.json), CI on every push |
 | An attended ticket costs the organizer 0.001 CKB: check-in gives the ticket's CKB back | [Proof 12](docs/PROOFS.md#proof-12-check-in-gives-the-tickets-ckb-back-to-the-organizer), [check-in rules](src/gate/checkin.ts) |
 | No-shows' seats go to a waitlist ranked by the same draw; promoters get paid per ticket | [Engine tests](test/engine.test.ts), [verify:draw checks the waitlist](scripts/verify-draw.ts) |
+| How it makes money: about 5% of each used ticket, 80%+ contribution, break-even at about 21 sold 300-person events a month | [docs/BUSINESS.md](docs/BUSINESS.md) (pricing, cost per ticket, three-year scenario, every assumption marked) |
 | What is real and what is not | [The table below](#what-is-real-and-what-is-not) |
 
 ## How it uses Fiber

@@ -37,12 +37,11 @@ and no wish to get one (we have no card on-ramp planned); events that need ID ch
 |---|---|---|
 | **TAM** | $53–85B a year: online event ticketing worldwide [R13] (plus public token sales, where the top five alone raised $2.92B in 2025 [R14]) | Published estimates; they differ by method, so we quote the range |
 | **SAM** | about **$18M** of ticket sales per Lagos December, plus oversubscribed token sales | Lagos December: 1.2M visitors [R9] × 30% attend a paid party (**assumption**) × 2 events each (**assumption**) × $25 average ticket (**assumption**). Residents are not counted, so this is conservative on volume and uncertain on price |
-| **SOM, year 1** | $600k of tickets → **$12k revenue** | 20 promoters (**assumption**) × 4 drops × 300 tickets × $25 × 2% fee (**assumption**, see §6) |
+| **SOM, year 1** | $1.8M of tickets → **about $105k revenue** | 60 organizers in Lagos and Accra × 6 drops × 250 tickets × $20 (**assumptions**), at about 5% plus Pro and launch drops: [BUSINESS.md](BUSINESS.md) §4 |
 
-The year-1 number is small on purpose: it is what a two-person team can reach through promoters in
-one city. The size comes from repeating it city by city (Accra, Nairobi and the diaspora party circuit
-have the same December pattern; **assumption**, not yet researched) and from token sales, where one
-$5M sale at a 0.5% fee is $25k.
+The year-1 number is what a two-person team can reach through promoters in two cities. The size comes
+from repeating it city by city (Nairobi and the diaspora party circuit have the same December pattern;
+**assumption**, not yet researched) and from launch drops, where one $5M sale at a 0.5% fee is $25k.
 
 ## 4. Competition and why now
 
@@ -69,6 +68,9 @@ the other moat, and those we still have to build.
 - Organizers paying the fee with no rebates or token rewards.
 
 ## 6. Revenue and costs
+
+The full model (pricing, cost per ticket, break-even, three-year scenario, what has to be true) is in
+[BUSINESS.md](BUSINESS.md). The notes below are the earlier summary.
 
 | Line | Rate | Note |
 |---|---|---|
