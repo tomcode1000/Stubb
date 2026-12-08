@@ -55,7 +55,7 @@ async function main() {
   const buyerCkb = new ccc.SignerCkbPrivateKey(client, readFileSync("keys/testnet-buyer.key", "utf8").trim());
   const buyerLock = (await buyerCkb.getRecommendedAddressObj()).script;
   const { codeHash, dep } = await testnetLockDep(client, organizer);
-  const tickets = new TestnetTickets(client, organizer, organizerLock, codeHash, dep, TICKET_TIMEOUT_BLOCKS, { kind: "party", text: SAMPLE_TEXT.party });
+  const tickets = new TestnetTickets(client, organizer, organizerLock, codeHash, dep, TICKET_TIMEOUT_BLOCKS, { kind: "party", text: SAMPLE_TEXT.party }, process.argv[2] === "svg" ? "svg" : "record");
 
   const fiberVersion = (await organizerNode.nodeInfo()).version;
   const engine = new DropEngine(fiberPort(organizerNode, "Fibt"), tickets);
@@ -152,7 +152,7 @@ async function main() {
     network: { fiber: `${fiberVersion}, public Fiber testnet (Stubb hub node -> Stubb organizer node, channel funded on CKB testnet)`, topology: "USDT: BSC testnet. Fiber: public testnet. Tickets: CKB testnet (Spore). No devnet." },
     result: (pass ? "pass" : "fail") as "pass" | "fail",
     contracts: { testUsdt: token, erc20Swap: swap },
-    drop: { id: final.id, tickets: TICKETS, entries: ENTRIES, price: { usdt: formatUnits(PRICE_USDT, 18), fiberCkb: 10 }, hold_ms: final.holdMs, ticket_timeout_blocks: TICKET_TIMEOUT_BLOCKS },
+    drop: { id: final.id, tickets: TICKETS, entries: ENTRIES, price: { usdt: formatUnits(PRICE_USDT, 18), fiberCkb: 10 }, hold_ms: final.holdMs, ticket_timeout_blocks: TICKET_TIMEOUT_BLOCKS, ticket_on_chain: tickets.onChain },
     setupTxs,
     entries: entries.map((e) => ({ paymentHash: e.secret.paymentHash, usdtLockTx: tx(e.lockTx) })),
     draw: {

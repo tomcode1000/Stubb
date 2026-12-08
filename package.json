@@ -40,7 +40,8 @@
     "proof:9": "tsx scripts/proofs/p9-usdt-swap.ts",
     "proof:10": "tsx scripts/proofs/p10-usdt-drop.ts",
     "proof:11": "tsx scripts/proofs/p11-usdt-drop-testnet.ts",
-    "verify:draw": "tsx scripts/verify-draw.ts"
+    "verify:draw": "tsx scripts/verify-draw.ts",
+    "ticket:cost": "tsx scripts/ticket-cost.mts"
   },
   "devDependencies": {
     "@ckb-ccc/core": "^1.24.0",

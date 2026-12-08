@@ -413,4 +413,9 @@ Script: [scripts/proofs/p11-usdt-drop-testnet.ts](../scripts/proofs/p11-usdt-dro
 | No-show | Ticket #2 came back to the organizer after 10 blocks, the hold was cancelled, and the USDT was refunded ([refund](https://testnet.bscscan.com/tx/0x6cbb29ced0f726087a703e73491a955507c2715a88d885c667a509aec4d92fec)). |
 | Money | Organizer channel +10 CKB (one price). Buyer wallet 950 → 925 USDT (exactly 1 of 4 prices). Hub +25 USDT. No USDT left locked. |
 
-**Cost note.** A Spore ticket that carries the full SVG design holds about 5,300 CKB of on-chain storage. The organizer funds this up front, and it comes back when the cell is destroyed. A production ticket would store a hash of the design and keep the image off chain.
+**Cost note, and the fix.**
+- A Spore ticket that carries the full SVG design holds 5,299 CKB of cell capacity. That is about $7.70 at $0.00145 per CKB.
+- The capacity moves to the buyer with the ticket, so the organizer pays it for every ticket sold. On a 14.77 USDT ticket, that is half the price.
+- Tickets now store a small record by default: the drop, the ticket number and the sha256 of the design. That costs 363 CKB (about $0.53, 93% less). The design is served off chain, and anyone can check it against the hash.
+- Measured with `npm run ticket:cost`: [record](runs/2026-12-08-ticket-cost.json). Code: [src/studio/ticket-record.ts](../src/studio/ticket-record.ts).
+- `npm run proof:11 -- svg` reruns the proof with the full design on chain, as in the run above.

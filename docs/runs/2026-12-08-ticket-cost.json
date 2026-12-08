@@ -1,0 +1,13 @@
+{
+  "question": "How much CKB does one ticket cell hold on CKB testnet: with the whole SVG on chain, and as the small ticket record?",
+  "date": "2026-12-08",
+  "how": "npm run ticket:cost (builds both Spore transactions under the ticket lock, sends nothing)",
+  "svgBytes": 5052,
+  "fullSvgTicketCkb": 5299,
+  "recordTicketCkb": 363,
+  "saving": "93%",
+  "ckbUsd": 0.00145222,
+  "ckbUsdSource": "CoinGecko simple/price, 2026-12-08",
+  "perTicketUsd": { "fullSvg": 7.70, "record": 0.53 },
+  "note": "The capacity moves to the buyer with the ticket, so it is a cost to the organizer per ticket sold. Default is now the record; the design is served off chain and checked against its sha256."
+}

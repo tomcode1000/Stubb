@@ -1,6 +1,8 @@
 /**
  * The drop engine's ticket port on the PUBLIC CKB testnet: each ticket is a real Spore carrying the
- * Stubb ticket design (SVG), under the ticket lock (contracts/ckb/build/htlc-lock), as in proof 6.
+ * Stubb ticket, under the ticket lock (contracts/ckb/build/htlc-lock), as in proof 6. By default the
+ * Spore holds the small ticket record (drop, number, design sha256: 363 CKB of capacity); `onChain:
+ * "svg"` stores the whole design instead, as proofs 6 and 11 did (about 5,300 CKB a ticket).
  * The engine learns a buyer's secret by reading it off the transaction that spent the ticket.
  */
 import { readFileSync } from "node:fs";
@@ -12,6 +14,7 @@ import type { TicketPort } from "../../src/drop/engine.js";
 import { ckb, type Hex } from "../../src/fiber/hex.js";
 import type { EventKind } from "../../src/studio/themes.js";
 import { renderTicket, type TicketText } from "../../src/studio/ticket.js";
+import { encodeRecord, RECORD_CONTENT_TYPE, ticketRecord } from "../../src/studio/ticket-record.js";
 
 const FEE = 100_000n; // shannons taken from the ticket cell when it moves
 export const explorerTx = (hash: string) => `https://testnet.explorer.nervos.org/transaction/${hash}`;
@@ -22,6 +25,7 @@ interface Minted {
   block: number;
   mintTx: Hex;
   sporeId: Hex;
+  svg: string; // the design, served off chain when only the record is on chain
 }
 
 /** Finds our earlier deployment of the ticket lock on testnet, or deploys it. */
@@ -53,6 +57,7 @@ export class TestnetTickets implements TicketPort {
     private readonly htlcDep: ccc.CellDep,
     readonly timeoutBlocks: number,
     private readonly design: { kind: EventKind; text: TicketText },
+    readonly onChain: "record" | "svg" = "record",
   ) {
     this.timeout = relativeBlocks(timeoutBlocks);
     this.sporeInfo = getSporeScriptInfo(client);
@@ -65,7 +70,10 @@ export class TestnetTickets implements TicketPort {
       args: encodeHtlcArgs({ paymentHash: t.paymentHash, claimLockHash: t.buyerLockHash, refundLockHash: this.organizerLock.hash(), timeoutSince: this.timeout }),
     });
     const svg = renderTicket({ kind: this.design.kind, text: this.design.text, ticketNo: t.ticketNo, dropId: t.paymentHash.slice(2, 18) });
-    const { tx, id } = await createSpore({ signer: this.organizer, data: { contentType: "image/svg+xml", content: ccc.bytesFrom(svg, "utf8") }, to: lock });
+    const data = this.onChain === "svg"
+      ? { contentType: "image/svg+xml", content: ccc.bytesFrom(svg, "utf8") }
+      : { contentType: RECORD_CONTENT_TYPE, content: ccc.bytesFrom(encodeRecord(ticketRecord({ dropId: t.dropId, ticketNo: t.ticketNo, svg })), "utf8") };
+    const { tx, id } = await createSpore({ signer: this.organizer, data, to: lock });
     // One extra CKB in the ticket cell pays the fee when it moves; the buyer needs no CKB of their own.
     const out = tx.outputs.findIndex((o) => o.type?.codeHash === this.sporeInfo.codeHash);
     tx.outputs[out]!.capacity += ckb(1);
@@ -76,7 +84,7 @@ export class TestnetTickets implements TicketPort {
     const cell = await this.client.getCell({ txHash: hash, index: out });
     if (!cell) throw new Error("minted ticket cell not found");
     const ref = `${hash}:${out}`;
-    this.minted.set(ref, { cell, lock, block: Number(res?.blockNumber ?? 0n), mintTx: hash, sporeId: id as Hex });
+    this.minted.set(ref, { cell, lock, block: Number(res?.blockNumber ?? 0n), mintTx: hash, sporeId: id as Hex, svg });
     return ref;
   }
 
