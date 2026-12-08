@@ -98,23 +98,10 @@ destroyed. Our devnet ticket [M5]:
 | Data (16-byte amount + 48-byte label) | 64 |
 | **Total** | **274 → at least 274 CKB locked per ticket** |
 
-That CKB is locked, not spent: it is recoverable after the event.
+That CKB is locked, not spent: check-in destroys the ticket and returns it to the organizer [M12].
 
 **Measured on testnet with a real Spore [M8]:** a ticket carrying the full 5,044-byte design locked
 **5,292 CKB** (data 5,081 bytes: the design plus 37 bytes of Spore fields; lock 137; type 65; capacity 8;
 plus 1 CKB we add so the ticket can pay its own move fee). For a 500-ticket drop that is about 2.6M CKB,
-so the design is stored **once per drop** in a Spore cluster, and each ticket holds only its number and a
-reference: a few hundred CKB per ticket, to be measured when the cluster version is built.
-
-## 8. Unit economics per ticket (assumptions marked)
-
-| Item | Value | Basis |
-|---|---|---|
-| Stubb fee | 2% of settled tickets only; losing entries pay nothing | **Assumption**, set below Tix Africa's 8% + ₦100 [R11] |
-| On a $25 ticket | $0.50 to Stubb | Arithmetic |
-| Routing fee | 0.1%, $0.025, paid by the buyer, goes to route nodes | Measured [M1] |
-| Refunds | Free to everyone; a cancelled hold moves no money | Measured [M1, M3] |
-| CKB locked per ticket | at least 274 CKB, recoverable | Section 7 |
-| Organizer liquidity | inbound ≥ open entries × price | Section 3 |
-
-Revenue and market size are in [MARKET.md](MARKET.md).
+so each ticket now holds only a small record: the drop, its number and the sha256 of the design, which is
+served off chain. Measured: **363 CKB** per ticket [M11]. Cost per ticket, in money: [MARKET.md](MARKET.md) §6.2.

@@ -9,11 +9,11 @@ LSP note). Status: **done**, **ongoing** (a habit kept on every change), or **to
 |---|---|---|
 | Understand every change you accept | Small modules (largest source file 193 lines, largest proof script 249); every proof script states what it checks at the top. Before submitting, the founder walks through each file and can explain it (see the checklist below). | ongoing |
 | Keep the scope focused: one problem, core flow first | PLAN.md §0: core = create (fixed ticket designs per event kind, optional AI background), enter, draw, claim, gate. USDT, auction and social exports wait until the core runs end to end; exchange mode is cut. | done |
-| Keep the code simple; remove unused code and dependencies | Unused helpers removed (commit "Cleanup"). Six dev dependencies, no runtime ones: TypeScript, tsx, Vitest, Node types, fiber-forge (devnet) and CCC (CKB transactions); each is used. Empty scaffold folders removed. | ongoing |
-| Simple, elegant UI; core flow easy to find | The web app will have four screens only: create drop, drop page, my ticket, gate. | to do (Dec 9–11) |
+| Keep the code simple; remove unused code and dependencies | Unused helpers removed (commit "Cleanup"). Nine dev dependencies, no runtime ones: TypeScript, tsx, Vitest, Node types, fiber-forge (devnet), CCC and CCC Spore (CKB transactions and tickets), viem and boltz-core (the USDT leg); each is used. One doc per subject: a new topic goes into the doc it belongs to, not a new file. | ongoing |
+| Simple, elegant UI; core flow easy to find | The web app follows the founder's screen designs, built from the design brief; the core flow is drop page → pay → result → ticket → gate. | to do (Dec 9–11) |
 | Demo runnable locally; full flow verified; mark anything mocked | `npm run devnet:up` + proofs run locally; README "What is real, and what is not" names the ticket stand-in. | done for proofs; repeat for the app |
 | Useful README: what, how it uses Fiber, requirements, exact steps, config, limitations | README has exactly those sections, nothing else. | done; **the founder rewrites it in their own words** before submitting |
-| Test what matters: main flow and failure cases | Proofs cover held/cancel/settle, partial wins, 500 refunds, hold limits and six theft attempts; 75 unit/rule tests, including the draw's fairness. | ongoing |
+| Test what matters: main flow and failure cases | Proofs cover held/cancel/settle, partial wins, 500 refunds, hold limits, theft attempts, USDT payments and check-in; unit and rule tests (count on the README badge, list in [TESTS.md](TESTS.md)), including the draw's fairness. | ongoing |
 | Run the README commands from a fresh checkout | Done 2026-12-05 for install, tests and lock tests (see below). Repeat on Dec 13 for the whole app. | done once; to do again |
 | Don't submit what you can't explain | Same as the first row. | ongoing |
 | Don't turn every suggestion into a feature | Scope rule in PLAN.md §0; "Considered and deferred" in DECISIONS.md (e.g. post-quantum). | ongoing |
@@ -32,7 +32,7 @@ LSP note). Status: **done**, **ongoing** (a habit kept on every change), or **to
 | Market size, UX, security, regulation, funding | [MARKET.md](MARKET.md) (TAM/SAM/SOM, every assumption marked), [SECURITY.md](SECURITY.md) (attacks, gaps, questions for a lawyer). | done |
 | Build, measure, learn | Proofs changed the design five times (DECISIONS.md §4). | ongoing |
 | Investors want **complementary teams, not solo founders** | Add a non-developer co-founder (a Lagos promoter or event marketer) before the submission quest. | **to do (founder)** |
-| Revenue model: recurring revenue, margins, CAC | [MARKET.md](MARKET.md) §6–7 and [MATH.md](MATH.md) §8: 2% per settled ticket, costs, promoter-led acquisition. | done |
+| Revenue model: recurring revenue, margins, CAC | [MARKET.md](MARKET.md) §6–7: revenue lines, cost per ticket, break-even, a three-year scenario, promoter-led acquisition. | done |
 | Use CCC for transactions; Spore for assets | CCC builds every CKB transaction in proof 5; real Spore on testnet next. | in progress |
 
 ## Fiber LSP

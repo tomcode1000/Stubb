@@ -40,7 +40,7 @@ Every claim below links to evidence you can check yourself. Live = public testne
 | Every rule and money path is tested | [docs/TESTS.md](docs/TESTS.md), [test summary](docs/assets/test-summary.json), CI on every push |
 | An attended ticket costs the organizer 0.001 CKB: check-in gives the ticket's CKB back | [Proof 12](docs/PROOFS.md#proof-12-check-in-gives-the-tickets-ckb-back-to-the-organizer), [check-in rules](src/gate/checkin.ts) |
 | No-shows' seats go to a waitlist ranked by the same draw; promoters get paid per ticket | [Engine tests](test/engine.test.ts), [verify:draw checks the waitlist](scripts/verify-draw.ts) |
-| How it makes money: about 5% of each used ticket, 80%+ contribution, break-even at about 21 sold 300-person events a month | [docs/BUSINESS.md](docs/BUSINESS.md) (pricing, cost per ticket, three-year scenario, every assumption marked) |
+| How it makes money: about 5% of each used ticket, 80%+ contribution, break-even at about 21 sold 300-person events a month | [docs/MARKET.md §6](docs/MARKET.md#6-revenue-and-costs) (pricing, cost per ticket, break-even, three-year scenario, every assumption marked) |
 | What is real and what is not | [The table below](#what-is-real-and-what-is-not) |
 
 ## How it uses Fiber
@@ -188,7 +188,7 @@ STUBB_CKB_RPC=http://127.0.0.1:8114
 | [src/](src/) | Fiber client, buyer secrets, tranche bids, verifiable draw, ticket lock args |
 | [src/hub/](src/hub/) | The hub's USDT rules: which locks it accepts, refund signatures |
 | [contracts/ckb/](contracts/ckb/) | Ticket lock: rules (`htlc-logic`) and the on-chain binary (`htlc-lock`) |
-| [scripts/proofs/](scripts/proofs/) | The five proofs |
+| [scripts/proofs/](scripts/proofs/) | The proofs (1–7, 9–12) |
 | [src/sim/](src/sim/) | Fairness model used by the evaluation |
 | [docs/](docs/) | [PROOFS](docs/PROOFS.md), [EVAL](docs/EVAL.md), [MATH](docs/MATH.md), [MARKET](docs/MARKET.md), [SECURITY](docs/SECURITY.md), [DECISIONS](docs/DECISIONS.md), [REFERENCES](docs/REFERENCES.md), [TESTS](docs/TESTS.md), [runs](docs/runs/) |
 | [PLAN.md](PLAN.md) | Build plan and scope |
