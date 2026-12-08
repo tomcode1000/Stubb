@@ -75,10 +75,18 @@ the other moat, and those we still have to build.
 | Ticket fee | 2% of settled tickets; losing entries pay nothing | **Assumption**, chosen to undercut 8% + ₦100 [R11] |
 | Auction mode (later) | share of revenue above face value | **Assumption**; only after the core |
 | USDT conversion (later) | 0.5% hub spread | **Assumption**; PLAN.md §4a |
+| Promoter commission | set by the organizer per link (0–30%), paid out of the organizer's share | Not Stubb revenue: it is how organizers reach buyers, and how we reach organizers (§7). Built: `DropEngine.report` |
+| Waitlist refill | no extra fee | A no-show's seat goes to the next person in the draw, so more seats are paid and the 2% applies to more tickets. Built |
 
 Costs: one server running our Fiber node and a CKB node; channel liquidity (capital that comes back, not
-spend); at least 274 CKB locked per ticket, recoverable after the event ([MATH.md](MATH.md) §7). We do not
-rely on token incentives.
+spend); and the CKB each ticket holds on chain. Measured on testnet:
+- **At mint:** the organizer locks 368 CKB in each ticket, the small ticket record.
+- **At the gate:** check-in destroys the ticket and returns those 368 CKB. An attended ticket costs the
+  organizer **0.001 CKB** in fees, a tiny fraction of a cent ([proof 12](PROOFS.md#proof-12-check-in-gives-the-tickets-ckb-back-to-the-organizer)).
+- **No-shows:** the ticket stays with the buyer, so the organizer loses its 368 CKB (about $0.53 at
+  $0.00145 per CKB). At a 15% no-show rate, that averages about 8 cents per ticket sold.
+
+We do not rely on token incentives.
 
 ## 7. Reaching users
 

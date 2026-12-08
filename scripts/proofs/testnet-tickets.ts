@@ -7,10 +7,11 @@
  */
 import { readFileSync } from "node:fs";
 import { ccc } from "@ckb-ccc/core";
-import { createSpore, getSporeScriptInfo } from "@ckb-ccc/spore";
+import { createSpore, getSporeScriptInfo, meltSpore } from "@ckb-ccc/spore";
 import { assembleTransferSporeAction, injectCobuild } from "@ckb-ccc/spore/advanced";
 import { encodeHtlcArgs, relativeBlocks } from "../../src/ckb/htlc.js";
 import type { TicketPort } from "../../src/drop/engine.js";
+import type { TxView } from "../../src/gate/checkin.js";
 import { ckb, type Hex } from "../../src/fiber/hex.js";
 import type { EventKind } from "../../src/studio/themes.js";
 import { renderTicket, type TicketText } from "../../src/studio/ticket.js";
@@ -105,6 +106,17 @@ export class TestnetTickets implements TicketPort {
     return tx;
   }
 
+  /**
+   * Check-in: a transaction that destroys (melts) a claimed ticket and sends its CKB back to the
+   * organizer. The ticket's holder signs it (their app does, at the gate); the fee comes out of the
+   * ticket's own CKB, so the holder needs none. Returns the signed transaction for the gate to check.
+   */
+  async checkinTx(sporeId: Hex, holder: ccc.Signer): Promise<ccc.Transaction> {
+    const { tx } = await meltSpore({ signer: holder, id: sporeId, tx: { outputs: [{ lock: this.organizerLock, capacity: ckb(62) }], outputsData: ["0x"] } });
+    await tx.completeFeeChangeToOutput(holder, 0, 1000); // everything but the fee goes to the organizer
+    return holder.signTransaction(tx);
+  }
+
   async claimedSecret(ref: string): Promise<Hex | undefined> {
     const m = this.get(ref);
     if (await this.client.getCellLive(m.cell.outPoint, false)) return undefined;
@@ -132,4 +144,12 @@ export class TestnetTickets implements TicketPort {
     if (!m) throw new Error(`unknown ticket ${ref}`);
     return m;
   }
+}
+
+/** The plain view of a transaction that the gate's rules read (src/gate/checkin.ts). */
+export function txView(tx: ccc.Transaction): TxView {
+  return {
+    inputs: tx.inputs.map((i) => ({ txHash: i.previousOutput.txHash as Hex, index: Number(i.previousOutput.index) })),
+    outputs: tx.outputs.map((o) => ({ lockHash: o.lock.hash() as Hex, ...(o.type ? { typeHash: o.type.hash() as Hex } : {}), capacity: o.capacity })),
+  };
 }

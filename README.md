@@ -1,6 +1,6 @@
 # Stubb
 
-![tests](https://img.shields.io/badge/tests-203%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-210%20passing-brightgreen)
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-6%20of%206-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
@@ -38,6 +38,8 @@ Every claim below links to evidence you can check yourself. Live = public testne
 | The ticket is a real on-chain item, claimed with the same secret that pays | [Proof 6](docs/PROOFS.md#proof-6-a-real-spore-ticket-on-the-public-ckb-testnet) (CKB testnet), [proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket) (6 attacks refused) |
 | Payments are held, not taken, and 500 can be refunded at once | [Proof 1](docs/PROOFS.md#proof-1-lock-then-cancel-or-settle), [proof 3](docs/PROOFS.md#proof-3-500-entries-held-at-once-then-a-mass-refund) (devnet) |
 | Every rule and money path is tested | [docs/TESTS.md](docs/TESTS.md), [test summary](docs/assets/test-summary.json), CI on every push |
+| An attended ticket costs the organizer 0.001 CKB: check-in gives the ticket's CKB back | [Proof 12](docs/PROOFS.md#proof-12-check-in-gives-the-tickets-ckb-back-to-the-organizer), [check-in rules](src/gate/checkin.ts) |
+| No-shows' seats go to a waitlist ranked by the same draw; promoters get paid per ticket | [Engine tests](test/engine.test.ts), [verify:draw checks the waitlist](scripts/verify-draw.ts) |
 | What is real and what is not | [The table below](#what-is-real-and-what-is-not) |
 
 ## How it uses Fiber
@@ -94,7 +96,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | Hold, cancel, settle, tranches, 500-entry refund | **Real**, local Fiber 0.10.1 network (buyer -> hub -> organizer) |
 | Drop engine: create, enter, close, draw, mint, settle, refund | **Real**, a whole drop run on the local Fiber network and CKB devnet (proof 7) |
 | Ticket lock (Rust, CKB-VM) | **Real**, deployed and attacked on a local devnet and on the **public CKB testnet** |
-| The ticket | **Real Spore on CKB testnet**, carrying the Stubb design (proof 6). On the devnet (proof 5) a token-typed cell stands in |
+| The ticket | **Real Spore on CKB testnet.** It holds a small record (drop, number, design fingerprint: 368 CKB, returned at check-in, proof 12); proofs 6 and 11 stored the whole design. On the devnet (proof 5) a token-typed cell stands in |
 | USDT payment leg | **Real**, public BSC testnet: Boltz `ERC20Swap` and a "Test USDT" token we deployed (there is no official testnet USDT) |
 | RUSD payout to organizers | **Design only on testnet.** The testnet RUSD faucet and vault both fail on Stable++'s side ([evidence](docs/runs/2026-12-08-rusd-testnet-blocked.json), [Fiber issue #1826](https://github.com/nervosnetwork/fiber/issues/1826)), so testnet runs pay organizers in **CKB**. The payout asset is one hub setting |
 | Fiber leg of the USDT payment | **Real, public Fiber testnet.** A whole drop paid in USDT ran end to end with Fiber on testnet and Spore tickets on CKB testnet (proof 11); the same drop on the local devnet is proof 10 |
@@ -111,7 +113,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 
 ```bash
 npm install
-npm test                 # 190 TypeScript tests
+npm test                 # 197 TypeScript tests
 npm run contract:test    # 13 Rust tests of the ticket lock's rules
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes docs/runs/<date>-<proof>.json
@@ -141,6 +143,8 @@ npm run verify:draw -- docs/runs/2026-12-08-p10-usdt-drop.json
 npm run testnet:nodes    # hub + demo organizer Fiber nodes on the public Fiber testnet (Docker)
 npm run testnet:channel  # opens the hub -> organizer channel (fund both printed addresses first)
 npm run proof:11         # the same drop on public testnets only (about 10 minutes)
+npm run proof:12         # check-in destroys the ticket and returns its CKB to the organizer (about 3 minutes)
+npm run ticket:cost      # CKB held by one ticket: full design on chain vs the small record
 npm run bsc:refund-stuck # refunds open USDT locks whose Fiber payment failed (e.g. after a crash)
 ```
 

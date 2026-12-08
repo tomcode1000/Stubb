@@ -1,0 +1,42 @@
+{
+  "proof": "12",
+  "question": "Does check-in destroy the ticket and give its CKB back to the organizer, so an attended ticket costs only fees?",
+  "date": "2026-12-08",
+  "network": {
+    "fiber": "not used in this proof",
+    "topology": "Public CKB testnet: Spore ticket record under the ticket lock"
+  },
+  "result": "pass",
+  "ticket": {
+    "sporeId": "0x67e751fae2274d957e81f87124033eabb0fd9ed9736cfa061ddeae21deb3e1d3",
+    "capacityCkb": 368,
+    "onChain": "record"
+  },
+  "txs": {
+    "mint": "https://testnet.explorer.nervos.org/transaction/0xd914736a79702c37aab7a911ffb8f0ee822fdb68970e54f66bfd16350e29d4d3",
+    "claim": "https://testnet.explorer.nervos.org/transaction/0x160a8b0b0d2bb8185856fdd95df4ce0d1f1ce70122d6fef8aac806a269228062",
+    "checkin": "https://testnet.explorer.nervos.org/transaction/0x6d968f835acd365b24fee8a5ccbf62afa5e7ff5fbde1002fc025ad851fda2e15"
+  },
+  "organizerMeltAttempt": {
+    "refused": true,
+    "error": "Client request error TransactionFailedToVerify: Verification failed Script(TransactionScriptError { source: Inputs[0].Lock, cause: ValidationFailure: see error code -2 on page https://nervosnetwork.gi"
+  },
+  "organizerCkb": {
+    "start": 99867.99728469,
+    "afterMint": 99499.99727217,
+    "end": 99867.99626572,
+    "paidAtMint": 368.00001252,
+    "returnedAtCheckin": 367.99899355,
+    "netCost": 0.00101897
+  },
+  "checks": {
+    "ticketWasSmallRecord": true,
+    "buyerHeldTicket": true,
+    "organizerCannotDestroyBuyersTicket": true,
+    "gateAcceptedCheckin": true,
+    "ticketDestroyed": true,
+    "secondEntryTurnedAway": true,
+    "organizerGotTicketCkbBack": true,
+    "netCostUnderOneCkb": true
+  }
+}

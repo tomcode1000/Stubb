@@ -30,6 +30,7 @@ printed address from https://faucet.nervos.org, then `npm run proof:6`.
 | 9 | Can a buyer pay with USDT without trusting Stubb's hub? | **Yes.** USDT locked on BSC testnet on the buyer's hash; the hub can only claim it with the secret Fiber hands back; 4 attacks refused | [2026-12-08-p9-usdt-swap.json](runs/2026-12-08-p9-usdt-swap.json) |
 | 10 | Does a whole drop work with buyers paying in USDT (Fiber on devnet)? | **Yes.** 4 entries, 2 tickets: losers refunded in USDT, winner's claim releases the USDT to the hub, no-show refunded | [2026-12-08-p10-usdt-drop.json](runs/2026-12-08-p10-usdt-drop.json) |
 | 11 | Does the same drop work on public testnets only (USDT on BSC, Fiber testnet, Spore tickets on CKB)? | **Yes.** All 8 checks pass; every step has an explorer link | [2026-12-08-p11-usdt-drop-testnet.json](runs/2026-12-08-p11-usdt-drop-testnet.json) |
+| 12 | Does check-in destroy the ticket and give its CKB back to the organizer? | **Yes.** 368 CKB locked at mint, all but 0.001 CKB returned at check-in; the organizer can't destroy a buyer's ticket; a used ticket can't enter twice | [2026-12-08-p12-checkin-testnet.json](runs/2026-12-08-p12-checkin-testnet.json) |
 
 ---
 
@@ -419,3 +420,31 @@ Script: [scripts/proofs/p11-usdt-drop-testnet.ts](../scripts/proofs/p11-usdt-dro
 - Tickets now store a small record by default: the drop, the ticket number and the sha256 of the design. That costs 363 CKB (about $0.53, 93% less). The design is served off chain, and anyone can check it against the hash.
 - Measured with `npm run ticket:cost`: [record](runs/2026-12-08-ticket-cost.json). Code: [src/studio/ticket-record.ts](../src/studio/ticket-record.ts).
 - `npm run proof:11 -- svg` reruns the proof with the full design on chain, as in the run above.
+
+## Proof 12: check-in gives the ticket's CKB back to the organizer
+
+**Question.** Every ticket locks CKB on chain, paid by the organizer. Can the gate give that CKB back, so an attended ticket costs only fees?
+
+**How.**
+- The organizer mints one ticket as the small record, on the public CKB testnet.
+- The buyer claims it with their secret.
+- At the gate, the buyer's app signs a check-in. It destroys (melts) the ticket and sends its CKB to the organizer.
+- The gate checks it against the rules in [src/gate/checkin.ts](../src/gate/checkin.ts), then submits it:
+  - it uses this ticket;
+  - the ticket does not survive;
+  - at least the ticket's CKB, less 0.001 CKB, goes to the organizer.
+
+Script: [scripts/proofs/p12-checkin-testnet.ts](../scripts/proofs/p12-checkin-testnet.ts).
+
+**Result (2026-12-08): pass, 8 of 8 checks.** [Run record](runs/2026-12-08-p12-checkin-testnet.json).
+
+| Step | Outcome |
+|---|---|
+| Mint | The organizer locked 368 CKB in the ticket ([mint](https://testnet.explorer.nervos.org/transaction/0xd914736a79702c37aab7a911ffb8f0ee822fdb68970e54f66bfd16350e29d4d3)) |
+| Claim | The buyer claimed it with their secret ([claim](https://testnet.explorer.nervos.org/transaction/0x160a8b0b0d2bb8185856fdd95df4ce0d1f1ce70122d6fef8aac806a269228062)) |
+| Attack | The organizer tried to destroy the buyer's ticket. Refused by the chain: the buyer's lock failed validation (`Inputs[0].Lock`, error -2). Only the holder can check in |
+| Check-in | The gate's rules passed. The ticket was destroyed and 367.999 CKB went to the organizer ([check-in](https://testnet.explorer.nervos.org/transaction/0x6d968f835acd365b24fee8a5ccbf62afa5e7ff5fbde1002fc025ad851fda2e15)) |
+| Twice? | The ticket no longer exists on chain, and the gate turns away a ticket it has already admitted |
+| Net cost | Organizer wallet: 99867.99728469 → 99499.99727217 after mint → 99867.99626572 after check-in. **Net cost 0.001 CKB** |
+
+**What we learned.** The first run's attack was refused, but for the wrong reason: the forged transaction was missing the code for the buyer's lock, so the lock never ran. The script now adds that code, so the refusal comes from the lock itself.
