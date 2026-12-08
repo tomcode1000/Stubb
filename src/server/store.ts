@@ -16,6 +16,11 @@ export interface DropMeta {
   organizerKeyHash: string;
   priceUsdt: bigint;
   ticketKind: string;
+  /** Printed on the ticket. */
+  date?: string;
+  venue?: string;
+  /** How long a winner has to claim; the ticket lock's timeout is set from it. */
+  claimWindowMs: number;
   createdAt: number;
 }
 
@@ -28,6 +33,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS drops (id TEXT PRIMARY KEY, drop_json TEXT NOT NULL, meta_json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS hub_entries (payment_hash TEXT PRIMARY KEY, drop_id TEXT NOT NULL, json TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS hub_entries_drop ON hub_entries (drop_id);
+      CREATE TABLE IF NOT EXISTS checkins (ticket_ref TEXT PRIMARY KEY, drop_id TEXT NOT NULL, tx_hash TEXT NOT NULL, at INTEGER NOT NULL);
     `);
   }
 
@@ -57,6 +63,15 @@ export class Store {
   /** Entries the hub still has work on. */
   openEntries(): HubEntry[] {
     return (this.db.prepare("SELECT json FROM hub_entries").all() as { json: string }[]).map((r) => decode<HubEntry>(r.json)).filter((e) => e.stage === "awaiting" || e.stage === "fiber-paid");
+  }
+
+  /** Records a ticket used at the gate. Returns false if it was already used. */
+  checkIn(dropId: string, ticketRef: string, txHash: string, at: number): boolean {
+    return this.db.prepare("INSERT OR IGNORE INTO checkins (ticket_ref, drop_id, tx_hash, at) VALUES (?, ?, ?, ?)").run(ticketRef, dropId, txHash, at).changes === 1;
+  }
+
+  checkedIn(dropId: string): Set<string> {
+    return new Set((this.db.prepare("SELECT ticket_ref FROM checkins WHERE drop_id = ?").all(dropId) as { ticket_ref: string }[]).map((r) => r.ticket_ref));
   }
 
   close(): void {

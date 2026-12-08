@@ -19,7 +19,7 @@ import { newBuyerSecret } from "../../src/fiber/secret.js";
 import { admit, CHECKIN_MAX_FEE, checkinProblems, type CheckinRule } from "../../src/gate/checkin.js";
 import { SAMPLE_TEXT } from "../../src/studio/samples.js";
 import { saveRun, today } from "./lib.js";
-import { explorerTx, testnetLockDep, TestnetTickets, txView } from "./testnet-tickets.js";
+import { explorerTx, testnetLockDep, TestnetTickets, txView } from "../../src/tickets/ckb-testnet.js";
 
 const shannons = (n: bigint) => Number(n) / 1e8;
 
@@ -30,7 +30,7 @@ async function main() {
   const buyer = new ccc.SignerCkbPrivateKey(client, readFileSync("keys/testnet-buyer.key", "utf8").trim());
   const buyerLock = (await buyer.getRecommendedAddressObj()).script;
   const { codeHash, dep } = await testnetLockDep(client, organizer);
-  const tickets = new TestnetTickets(client, organizer, organizerLock, codeHash, dep, 10, { kind: "party", text: SAMPLE_TEXT.party });
+  const tickets = new TestnetTickets(client, organizer, organizerLock, codeHash, dep, { kind: "party", text: SAMPLE_TEXT.party, timeoutBlocks: 10 });
 
   // The indexer can trail a committed transaction by a moment: read the balance until it moves.
   const balance = () => client.getBalance([organizerLock]);

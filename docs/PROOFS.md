@@ -401,7 +401,7 @@ Script: [scripts/proofs/p10-usdt-drop.ts](../scripts/proofs/p10-usdt-drop.ts).
 - **Tickets:** each one is a Spore carrying the Stubb ticket SVG, under the ticket lock, with a 10-block timeout.
 - **The drop:** 2 tickets, 4 entries, 25 Test USDT each.
 
-Script: [scripts/proofs/p11-usdt-drop-testnet.ts](../scripts/proofs/p11-usdt-drop-testnet.ts), with [scripts/proofs/testnet-tickets.ts](../scripts/proofs/testnet-tickets.ts).
+Script: [scripts/proofs/p11-usdt-drop-testnet.ts](../scripts/proofs/p11-usdt-drop-testnet.ts), with [src/tickets/ckb-testnet.ts](../src/tickets/ckb-testnet.ts).
 
 **Result (2026-12-08): pass, 8 of 8 checks.** [Run record](runs/2026-12-08-p11-usdt-drop-testnet.json). Check the draw yourself: `npm run verify:draw -- docs/runs/2026-12-08-p11-usdt-drop-testnet.json` (3 of 3 OK).
 

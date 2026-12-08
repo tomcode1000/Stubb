@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Address, Hex } from "viem";
 import { hexToBytes, sha256Hex } from "../src/fiber/secret.js";
 import { depositTerms, type DepositTerms } from "../src/hub/deposit.js";
-import { Hub, type HubEntry, type HubFiberPort, type UsdtPort } from "../src/hub/hub.js";
+import { fiberHub, Hub, type HubEntry, type HubFiberPort, type UsdtPort } from "../src/hub/hub.js";
 import { swapKey } from "../src/hub/usdt-leg.js";
-import type { PaymentStatus } from "../src/fiber/rpc.js";
+import { FiberRpcError, type PaymentStatus } from "../src/fiber/rpc.js";
 
 const a = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
 const hub = a(1), token = a(2), buyer = a(5), deposit = a(9);
@@ -44,7 +44,7 @@ class FakeUsdt implements UsdtPort {
 class FakeFiber implements HubFiberPort {
   paid: string[] = [];
   result?: { status: PaymentStatus; preimage?: Hex };
-  async pay(invoice: string) { this.paid.push(invoice); }
+  async pay(invoice: string) { this.paid.push(invoice); this.result ??= { status: "Inflight" }; }
   async payment() { return this.result; }
 }
 
@@ -159,5 +159,32 @@ describe("hub: tick reporting", () => {
     const h = one.h;
     const changed = await h.tick([one.entry, two.entry]);
     expect(changed).toEqual([one.entry]);
+  });
+});
+
+describe("hub: restarts and its Fiber node", () => {
+  it("never pays twice: after a crash between paying and saving, the existing payment is kept", async () => {
+    const { usdt, fiber, entry, h } = setup("wallet");
+    usdt.locked.add(swapKey(entry.terms));
+    fiber.result = { status: "Inflight" }; // paid before the crash, but the stage was not saved
+    await h.tick([entry]);
+    expect(fiber.paid).toEqual([]);
+    expect(entry.stage).toBe("fiber-paid");
+  });
+  it("reads the hub node: a payment it never saw is undefined; the secret comes back on success", async () => {
+    const node = {
+      sendPayment: async () => ({}) as never,
+      getPayment: async (h: Hex) => {
+        if (h === preimage) throw new FiberRpcError("get_payment", -32000, "Payment session not found");
+        return { payment_hash: h, status: "Success" as const, payment_preimage: preimage, fee: "0x0" as Hex, created_at: "0x0" as Hex, last_updated_at: "0x0" as Hex };
+      },
+    };
+    const f = fiberHub(node);
+    expect(await f.payment(preimage)).toBeUndefined();
+    expect(await f.payment(`0x${"22".repeat(32)}`)).toEqual({ status: "Success", preimage });
+  });
+  it("passes other node errors on, so the entry keeps the error and retries", async () => {
+    const f = fiberHub({ sendPayment: async () => ({}) as never, getPayment: async () => { throw new FiberRpcError("get_payment", -1, "node is syncing"); } });
+    await expect(f.payment(preimage)).rejects.toThrow(/syncing/);
   });
 });

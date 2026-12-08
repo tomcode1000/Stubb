@@ -44,7 +44,8 @@
     "ticket:cost": "tsx scripts/ticket-cost.mts",
     "proof:12": "tsx scripts/proofs/p12-checkin-testnet.ts",
     "evm:build": "node scripts/build-evm.mjs",
-    "proof:13": "tsx scripts/proofs/p13-pay-by-address.ts"
+    "proof:13": "tsx scripts/proofs/p13-pay-by-address.ts",
+    "serve": "tsx src/server/main.ts"
   },
   "devDependencies": {
     "@ckb-ccc/core": "^1.24.0",

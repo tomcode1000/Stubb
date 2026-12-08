@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { FiberClient, waitFor, type InvoiceStatus, type PaymentStatus } from "../../src/fiber/rpc.js";
 import type { Hex } from "../../src/fiber/hex.js";
+export { bitcoinTip } from "../../src/drop/bitcoin.js";
 
 export const nodes = {
   buyer: new FiberClient(process.env.STUBB_BUYER_RPC ?? "http://127.0.0.1:8300"),
@@ -110,21 +111,3 @@ export function runProof(main: () => Promise<void>): void {
  * The newest Bitcoin block (height + hash), for the draw. Tries mempool.space, then blockstream.info,
  * a few times each: one dropped connection must not abort a drop that already holds payments.
  */
-export async function bitcoinTip(attempts = 3): Promise<{ height: number; hash: Hex; source: string }> {
-  const sources = ["https://mempool.space/api", "https://blockstream.info/api"];
-  let last: unknown;
-  for (let i = 0; i < attempts; i++) {
-    for (const base of sources) {
-      try {
-        const hash = (await (await fetch(`${base}/blocks/tip/hash`)).text()).trim();
-        const height = Number(await (await fetch(`${base}/blocks/tip/height`)).text());
-        if (!/^[0-9a-f]{64}$/.test(hash) || !Number.isInteger(height)) throw new Error(`unexpected tip from ${base}: ${hash.slice(0, 80)}`);
-        return { height, hash: `0x${hash}`, source: new URL(base).host };
-      } catch (e) {
-        last = e;
-      }
-    }
-    await new Promise((r) => setTimeout(r, 1_000 * (i + 1)));
-  }
-  throw last;
-}

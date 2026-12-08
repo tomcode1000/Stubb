@@ -11,7 +11,7 @@
  * Chains are behind ports so every rule is testable without a network.
  */
 import type { Address, Hex } from "viem";
-import type { PaymentStatus } from "../fiber/rpc.js";
+import { FiberRpcError, type FiberClient, type PaymentStatus } from "../fiber/rpc.js";
 import type { DepositTerms } from "./deposit.js";
 import { lockProblems, type LockPolicy } from "./usdt-leg.js";
 
@@ -29,6 +29,24 @@ export interface UsdtPort {
 export interface HubFiberPort {
   pay(invoice: string): Promise<void>;
   payment(paymentHash: Hex): Promise<{ status: PaymentStatus; preimage?: Hex } | undefined>;
+}
+
+/** The hub's own Fiber node. A payment the node has never seen reads as undefined. */
+export function fiberHub(node: Pick<FiberClient, "sendPayment" | "getPayment">): HubFiberPort {
+  return {
+    async pay(invoice) {
+      await node.sendPayment(invoice);
+    },
+    async payment(paymentHash) {
+      try {
+        const p = await node.getPayment(paymentHash);
+        return { status: p.status, ...(p.payment_preimage ? { preimage: p.payment_preimage } : {}) };
+      } catch (e) {
+        if (e instanceof FiberRpcError && /not ?found/i.test(e.message)) return undefined;
+        throw e;
+      }
+    },
+  };
 }
 
 export type Stage = "awaiting" | "fiber-paid" | "claimed" | "refunded" | "lapsed";
@@ -88,7 +106,8 @@ export class Hub {
       if (await this.usdt.isLocked(e.terms)) {
         const problems = lockProblems(e.terms, this.policy(e, block));
         if (problems.length) throw new Error(`lock refused: ${problems.join("; ")}`);
-        await this.fiber.pay(e.invoice);
+        // After a crash between paying and saving, the payment already exists: never pay twice.
+        if (!(await this.fiber.payment(e.paymentHash))) await this.fiber.pay(e.invoice);
         e.stage = "fiber-paid";
         return;
       }

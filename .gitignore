@@ -14,3 +14,7 @@ PLAN.md
 docs/SUBMISSION.md
 HANDOFF.md
 !contracts/evm/out/
+
+# Server database (npm run serve)
+data/
+.smoke/

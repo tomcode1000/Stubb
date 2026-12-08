@@ -25,7 +25,7 @@ import { minTimelock, type LockPolicy, type UsdtLock } from "../../src/hub/usdt-
 import { SAMPLE_TEXT } from "../../src/studio/samples.js";
 import { balanceOf, blockTimeSec, buyerAccount, buyerLocks, chain, contracts, fundBuyer, hubAccount, hubClaims, isLocked, refundNow, tx, USDT } from "./bsc.js";
 import { balances, balancesWhen, bitcoinTip, paymentStatus, saveRun, today } from "./lib.js";
-import { explorerTx, testnetLockDep, TestnetTickets } from "./testnet-tickets.js";
+import { explorerTx, testnetLockDep, TestnetTickets } from "../../src/tickets/ckb-testnet.js";
 
 const ENTRIES = 4;
 const TICKETS = 2;
@@ -55,7 +55,7 @@ async function main() {
   const buyerCkb = new ccc.SignerCkbPrivateKey(client, readFileSync("keys/testnet-buyer.key", "utf8").trim());
   const buyerLock = (await buyerCkb.getRecommendedAddressObj()).script;
   const { codeHash, dep } = await testnetLockDep(client, organizer);
-  const tickets = new TestnetTickets(client, organizer, organizerLock, codeHash, dep, TICKET_TIMEOUT_BLOCKS, { kind: "party", text: SAMPLE_TEXT.party }, process.argv[2] === "svg" ? "svg" : "record");
+  const tickets = new TestnetTickets(client, organizer, organizerLock, codeHash, dep, { kind: "party", text: SAMPLE_TEXT.party, timeoutBlocks: TICKET_TIMEOUT_BLOCKS }, process.argv[2] === "svg" ? "svg" : "record");
 
   const fiberVersion = (await organizerNode.nodeInfo()).version;
   const engine = new DropEngine(fiberPort(organizerNode, "Fibt"), tickets);

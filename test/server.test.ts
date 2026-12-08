@@ -8,6 +8,7 @@ import { newBuyerSecret, type BuyerSecret } from "../src/fiber/secret.js";
 import type { DepositTerms } from "../src/hub/deposit.js";
 import { Hub, type HubFiberPort, type UsdtPort } from "../src/hub/hub.js";
 import { swapKey } from "../src/hub/usdt-leg.js";
+import type { CheckinRule, TxView } from "../src/gate/checkin.js";
 import { createApp } from "../src/server/app.js";
 import { Store } from "../src/server/store.js";
 
@@ -33,6 +34,7 @@ class FakeFiber implements FiberPort, HubFiberPort {
   async pay(invoice: string) { this.status.set(this.invoices.get(invoice)!, "Received"); }
   async payment(h: Hex): Promise<{ status: PaymentStatus; preimage?: Hex } | undefined> {
     const s = this.status.get(h);
+    if (s === undefined || s === "Open") return undefined; // the hub has not paid yet
     if (s === "Paid") return { status: "Success", preimage: this.preimages.get(h)! };
     if (s === "Cancelled") return { status: "Failed" };
     return { status: "Inflight" };
@@ -47,6 +49,21 @@ class FakeTickets implements TicketPort {
   async takeBack() {}
 }
 
+/** The gate's chain side: the ticket's current cell, and what was sent. Check-ins arrive as plain JSON. */
+class FakeGate {
+  sent: unknown[] = [];
+  gone = false;
+  async rule(_ref: string): Promise<CheckinRule | undefined> {
+    return this.gone ? undefined : { ticket: { txHash: lockHash(0xaa), index: 0 }, ticketTypeHash: lockHash(0xbb), ticketCapacity: 36_300_000_000n, organizerLockHash: lockHash(0xcc), maxFee: 100_000n };
+  }
+  view(tx: unknown): TxView {
+    const v = tx as { inputs: TxView["inputs"]; outputs: Array<{ lockHash: Hex; typeHash?: Hex; capacity: string }> };
+    return { inputs: v.inputs, outputs: v.outputs.map((o) => ({ ...o, capacity: BigInt(o.capacity) })) };
+  }
+  async submit(tx: unknown) { this.sent.push(tx); return lockHash(0xdd); }
+}
+const melt = (capacity: string) => ({ inputs: [{ txHash: lockHash(0xaa), index: 0 }], outputs: [{ lockHash: lockHash(0xcc), capacity }] });
+
 class FakeUsdt implements UsdtPort {
   locked = new Set<string>();
   balances = new Map<string, bigint>();
@@ -60,14 +77,14 @@ class FakeUsdt implements UsdtPort {
   async refund(t: DepositTerms) { this.refunded.push(t.preimageHash); this.locked.delete(swapKey(t)); return "0xf1" as Hex; }
 }
 
+let gate: FakeGate;
 let t: number, fiber: FakeFiber, tickets: FakeTickets, usdt: FakeUsdt, store: Store, server: Server, base: string, app: ReturnType<typeof createApp>;
 
 function build(existing?: Store) {
   store = existing ?? new Store(":memory:");
-  const engine = new DropEngine(fiber, tickets, () => t);
-  for (const d of store.drops()) engine.load(d);
+  const engine = new DropEngine(fiber, tickets, () => t); // createApp loads saved drops into it
   const hub = new Hub(usdt, fiber, { token: chainCfg.token, hub: chainCfg.hub, blockTimeSec: 0.45, marginSec: 1_800 });
-  app = createApp({ engine, hub, store, chain: chainCfg, fiberPriceFor: async (p) => p / 10n ** 10n, bitcoinBlockHash: async () => BLOCK, channels: 1, payWindowSec: 900, marginSec: 1_800, now: () => t });
+  app = createApp({ engine, hub, store, chain: chainCfg, fiberPriceFor: async (p) => p / 10n ** 10n, bitcoinBlockHash: async () => BLOCK, channels: 1, payWindowSec: 900, marginSec: 1_800, now: () => t, gate });
 }
 
 async function listen() {
@@ -89,6 +106,7 @@ beforeEach(async () => {
   fiber = new FakeFiber();
   tickets = new FakeTickets();
   usdt = new FakeUsdt();
+  gate = new FakeGate();
   build();
   await listen();
 });
@@ -184,6 +202,32 @@ describe("API: a whole drop through the background work", () => {
     const report = await call("GET", `/api/drops/${drop.id}/report`, undefined, organizerKey);
     expect(report.body).toMatchObject({ ticketsPaid: 1 });
     expect((await call("GET", `/api/drops/${drop.id}`)).body.phase).toBe("done");
+
+    // At the door: the gate admits the ticket once, and only with a check-in that returns its CKB.
+    const ticketNo = st.ticketNo as number;
+    const checkin = (tx: unknown, key = organizerKey) => call("POST", `/api/drops/${drop.id}/checkin`, { ticketNo, tx }, key);
+    expect((await checkin(melt("36300000000"), "wrong")).status).toBe(401);
+    expect((await checkin(melt("1000"))).body).toMatchObject({ admitted: false, reason: expect.stringMatching(/to the organizer/) });
+    expect(gate.sent).toHaveLength(0);
+    expect((await checkin(melt("36299950000"))).body).toMatchObject({ admitted: true, ticketNo });
+    expect((await checkin(melt("36299950000"))).body).toMatchObject({ admitted: false, reason: expect.stringMatching(/already used/) });
+    expect(gate.sent).toHaveLength(1);
+    expect((await call("POST", `/api/drops/${drop.id}/checkin`, { ticketNo: 99, tx: melt("1") }, organizerKey)).status).toBe(404);
+  });
+
+  it("the gate refuses a ticket its winner has not claimed, and says when the gate is not connected", async () => {
+    const { drop, organizerKey } = (await newDrop({ tickets: 1 })).body;
+    const s = newBuyerSecret();
+    await enter(drop.id, s, "wallet", 1);
+    usdt.locked.add(swapKey(store.entry(s.paymentHash)!.terms));
+    await app.tick();
+    await app.tick();
+    t += 61 * 60_000;
+    await call("POST", `/api/drops/${drop.id}/close`, {}, organizerKey);
+    await call("POST", `/api/drops/${drop.id}/draw`, {}, organizerKey);
+    await app.tick(); // ticket minted, not claimed
+    const r = await call("POST", `/api/drops/${drop.id}/checkin`, { ticketNo: 1, tx: melt("36300000000") }, organizerKey);
+    expect(r).toMatchObject({ status: 409, body: { error: expect.stringMatching(/not been claimed/) } });
   });
 
   it("keeps drops and entries across a restart", async () => {
