@@ -17,4 +17,13 @@ jobs:
       - uses: github/codeql-action/init@v3
         with:
           languages: javascript-typescript
+      # The repo is private without GitHub Advanced Security, so code scanning can't receive results.
+      # Run the full scan anyway and keep the findings as a downloadable SARIF file.
       - uses: github/codeql-action/analyze@v3
+        with:
+          upload: never
+          output: sarif-results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codeql-sarif
+          path: sarif-results
