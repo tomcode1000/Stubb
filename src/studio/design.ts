@@ -29,11 +29,13 @@ export function extractSvg(reply: string): string {
   const start = reply.indexOf("<svg");
   const end = reply.lastIndexOf("</svg>");
   if (start === -1 || end === -1) return "";
-  return reply
-    .slice(start, end + "</svg>".length)
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/\n\s*\n/g, "\n")
-    .trim();
+  let svg = reply.slice(start, end + "</svg>".length);
+  // Repeat until stable: one pass can leave a comment behind when comments are nested ("<!<!-- -->--").
+  for (let prev = ""; prev !== svg; ) {
+    prev = svg;
+    svg = svg.replace(/<!--[\s\S]*?-->/g, "");
+  }
+  return svg.replace(/\n\s*\n/g, "\n").trim();
 }
 
 export interface ArtResult {

@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-08T14:32:32.757Z",
-  "tests": 183,
-  "passing": 183,
+  "generatedAt": "2026-12-08T14:40:06.277Z",
+  "tests": 184,
+  "passing": 184,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 170,
+      "passing": 171,
       "failing": 0
     },
     "rust": {
@@ -26,7 +26,7 @@
     "test/rpc.test.ts": 14,
     "test/rules.test.ts": 6,
     "test/secret.test.ts": 7,
-    "test/studio.test.ts": 27,
+    "test/studio.test.ts": 28,
     "test/ticket.test.ts": 14,
     "test/tranche.test.ts": 10,
     "test/usdt-leg.test.ts": 11,

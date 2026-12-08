@@ -83,6 +83,9 @@ describe("extractSvg", () => {
     const reply = "Here you go:\n```svg\n<?xml version=\"1.0\"?>\n" + ART.replace("<defs>", "<!-- bg --><defs>") + "\n```";
     expect(extractSvg(reply)).toBe(ART);
   });
+  it("leaves no comment behind when comments are nested", () => {
+    expect(extractSvg(ART.replace("<defs>", "<!<!-- a -->-- b --><defs>"))).toBe(ART);
+  });
   it("returns empty when there is no SVG", () => expect(extractSvg("sorry")).toBe(""));
 });
 
