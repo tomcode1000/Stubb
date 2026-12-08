@@ -11,12 +11,20 @@ alerts, refunds); the draw only matters when an event is oversubscribed.
 
 | User | Who exactly | What hurts today |
 |---|---|---|
-| **Organizer** (pays us) | Lagos party promoters and small venues running 200–2,000-capacity paid events, selling by bank transfer plus Instagram and WhatsApp | Fake bank alerts hit clubs, lounges and restaurants hardest [R6]; fake tickets for their events damage their name [R4]; overselling turns paying fans away at the gate [R5] |
-| **Buyer** | Young Lagos partygoers and diaspora visitors in December, many already holding crypto (Nigeria ranks 6th in crypto adoption [R12]) | Paying a stranger's account for a ticket that may be fake [R3, R4]; no way to get money back |
+| **Organizer** (pays us) | Independent promoters, venues and event teams anywhere that sell paid tickets through social media and direct payments (bank transfer, mobile money, crypto) for 200–2,000-capacity events | Fake payment alerts hit clubs, lounges and restaurants hardest [R6]; fake tickets for their events damage their name [R3, R4]; overselling turns paying fans away at the gate [R5] |
+| **Buyer** | Fans who pay strangers online for tickets and want a guaranteed ticket or their money back. Many already hold USDT, especially in emerging markets (Nigeria ranks 6th in crypto adoption [R12]) | Paying a stranger's account for a ticket that may be fake [R3, R4]; no way to get money back |
 | **Later: token projects** | Teams running oversubscribed public sales | Everyone's money is locked to give most of it back (MegaETH: $1.39B bid for ~$50M [R2]) |
 
-**Not for:** free events; promoters tied to an exclusive ticketing contract; buyers with no crypto wallet
-and no wish to get one (we have no card on-ramp planned); events that need ID checks at the door.
+**Where the problem shows up:** fake tickets for Coldplay in Jakarta [R3]; fake event tickets and an
+overcrowded concert in Lagos [R4, R5]; bots entering sneaker draws worldwide [R1]; oversubscribed token
+sales [R2]. Stubb works in any city and currency: prices show in USDT with the buyer's local currency beside it.
+
+**Why Lagos first:** every December brings fake tickets, fake bank alerts and diaspora visitors, many of them
+already holding crypto [R4, R6, R9, R12], and we can reach its promoters directly. The same playbook then
+repeats city by city (§3).
+
+**Not for:** free events; promoters tied to an exclusive ticketing contract; buyers who hold no crypto at all, not even
+on an exchange (no card on-ramp yet; buyers can pay from an exchange by address); events that need ID checks at the door.
 
 ## 2. Evidence the problem is real
 

@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-08T17:24:08.131Z",
-  "tests": 210,
-  "passing": 210,
+  "generatedAt": "2026-12-08T19:32:44.115Z",
+  "tests": 218,
+  "passing": 218,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 197,
+      "passing": 205,
       "failing": 0
     },
     "rust": {
@@ -17,6 +17,7 @@
     "test/barcode.test.ts": 7,
     "test/check-lock-binary.test.ts": 2,
     "test/checkin.test.ts": 7,
+    "test/deposit.test.ts": 8,
     "test/draw.test.ts": 14,
     "test/engine.test.ts": 33,
     "test/fairness.test.ts": 6,

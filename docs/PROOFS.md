@@ -31,6 +31,7 @@ printed address from https://faucet.nervos.org, then `npm run proof:6`.
 | 10 | Does a whole drop work with buyers paying in USDT (Fiber on devnet)? | **Yes.** 4 entries, 2 tickets: losers refunded in USDT, winner's claim releases the USDT to the hub, no-show refunded | [2026-12-08-p10-usdt-drop.json](runs/2026-12-08-p10-usdt-drop.json) |
 | 11 | Does the same drop work on public testnets only (USDT on BSC, Fiber testnet, Spore tickets on CKB)? | **Yes.** All 8 checks pass; every step has an explorer link | [2026-12-08-p11-usdt-drop-testnet.json](runs/2026-12-08-p11-usdt-drop-testnet.json) |
 | 12 | Does check-in destroy the ticket and give its CKB back to the organizer? | **Yes.** 368 CKB locked at mint, all but 0.001 CKB returned at check-in; the organizer can't destroy a buyer's ticket; a used ticket can't enter twice | [2026-12-08-p12-checkin-testnet.json](runs/2026-12-08-p12-checkin-testnet.json) |
+| 13 | Can a buyer pay by sending USDT to an address, with no wallet connected, and keep every guarantee? | **Yes.** 8 of 8: the deposit locks only for that entry, refunds reach an address that never signs, overpayment, underpayment and double payment all come back | [2026-12-08-p13-pay-by-address.json](runs/2026-12-08-p13-pay-by-address.json) |
 
 ---
 
@@ -448,3 +449,32 @@ Script: [scripts/proofs/p12-checkin-testnet.ts](../scripts/proofs/p12-checkin-te
 | Net cost | Organizer wallet: 99867.99728469 → 99499.99727217 after mint → 99867.99626572 after check-in. **Net cost 0.001 CKB** |
 
 **What we learned.** The first run's attack was refused, but for the wrong reason: the forged transaction was missing the code for the buyer's lock, so the lock never ran. The script now adds that code, so the refusal comes from the lock itself.
+
+## Proof 13: paying by address, with no wallet connected
+
+**Question.** Many buyers keep USDT on an exchange and can't connect a wallet. Can they pay by sending USDT to an
+address, and keep every guarantee?
+
+**How.**
+- Each entry gets its own deposit address, computed before anything exists there (CREATE2, [src/hub/deposit.ts](../src/hub/deposit.ts)).
+- The buyer sends the price there with a plain transfer, as an exchange withdrawal would.
+- Once it is paid in full, the hub creates the deposit ([contracts/evm/Deposit.sol](../contracts/evm/Deposit.sol)). It can only do two things:
+  - lock exactly the price in ERC20Swap, for this entry, with refunds to the buyer's address;
+  - after the pay window, send everything back.
+- In this run, refunds go to a fresh address whose key was thrown away. It stands in for an exchange deposit
+  address: it never signs anything.
+
+Script: [scripts/proofs/p13-pay-by-address.ts](../scripts/proofs/p13-pay-by-address.ts).
+
+**Result (2026-12-08): pass, 8 of 8 checks.** [Run record](runs/2026-12-08-p13-pay-by-address.json).
+
+| Case | Outcome |
+|---|---|
+| Paid exactly | The deposit locked the 25 USDT ([create](https://testnet.bscscan.com/tx/0x305b644b6ca27a3bcb7bb4583cb22105553e8a0b271d7c2f5e60e7c437729ebd)). The hub's checks passed, the same checks as for a connected wallet. The hub then claimed with the secret ([claim](https://testnet.bscscan.com/tx/0x615ddd3fabbf68d52435215ddc9afa21149cd4309540e039aeafc1ea795a8a69)) |
+| Paid too much, then lost | The lock took 25 USDT and the extra 1 USDT went straight back. After the draw, the hub refunded the 25 USDT to the buyer's address ([refund](https://testnet.bscscan.com/tx/0xa1f8a675b490103891848cfc24211160bf98a2462a1c9389eb53c5e8bd7cdf53)). The buyer signed nothing |
+| Paid too little | The deposit refused to lock ("deposit: not paid in full"). After the pay window, all 24 USDT went back ([return](https://testnet.bscscan.com/tx/0x5b4210227c2b3af9e7356dce8c6e0c061d994653496c0ea249f33a7e5bd203d0)) |
+| Paid twice | A second 1 USDT sent to a used deposit address was swept back ([sweep](https://testnet.bscscan.com/tx/0x482a21641ae6f7781ddf166e8e54ce61e67ac4fa0eafb1291edbc239b24b1705)) |
+| Left behind | 0 USDT at any deposit address |
+
+**What we learned.** The first run reported the underpayment refusal as just "Error". Solidity's `require` message
+comes back as `Error(string)`, so the BSC helper now returns the message itself.

@@ -7,5 +7,8 @@
   "deployTxs": [
     "0xaa4fe0c42045ff0be6aa18f050f2be1172596b31f029f251b63790ca5d5c0d88",
     "0xd0c754bc8cb63c7ace61ece74db67e9a54277bab1e0fe2bd27e852ebc7556baf"
-  ]
+  ],
+  "depositFactory": "0xd78a47191562d8821f0477c30521ee970bd819cd",
+  "depositFactorySource": "contracts/evm/Deposit.sol (solc 0.8.33)",
+  "depositFactoryTx": "0x4f88e8606f36974319ba926d05df641c5cac469a4296e553a24c9a569d450dbc"
 }

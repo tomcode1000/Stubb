@@ -55,7 +55,8 @@ export async function refused(call: () => Promise<unknown>): Promise<string> {
     await call();
   } catch (e) {
     const revert = e instanceof BaseError ? e.walk((x) => x instanceof ContractFunctionRevertedError) : undefined;
-    if (revert instanceof ContractFunctionRevertedError) return revert.data?.errorName ?? revert.shortMessage;
+    // A require(..., "message") revert comes back as Error(string): return the message itself.
+    if (revert instanceof ContractFunctionRevertedError) return revert.reason ?? revert.data?.errorName ?? revert.shortMessage;
     return e instanceof BaseError ? e.shortMessage : String(e);
   }
   throw new Error("expected the contract to refuse, but it accepted");

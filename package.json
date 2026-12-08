@@ -42,7 +42,9 @@
     "proof:11": "tsx scripts/proofs/p11-usdt-drop-testnet.ts",
     "verify:draw": "tsx scripts/verify-draw.ts",
     "ticket:cost": "tsx scripts/ticket-cost.mts",
-    "proof:12": "tsx scripts/proofs/p12-checkin-testnet.ts"
+    "proof:12": "tsx scripts/proofs/p12-checkin-testnet.ts",
+    "evm:build": "node scripts/build-evm.mjs",
+    "proof:13": "tsx scripts/proofs/p13-pay-by-address.ts"
   },
   "devDependencies": {
     "@ckb-ccc/core": "^1.24.0",
@@ -50,6 +52,7 @@
     "@truthixify/fiber-forge": "^0.4.1",
     "@types/node": "^26.6.11",
     "boltz-core": "^5.0.0",
+    "solc": "0.8.33",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "viem": "^2.58.10",
