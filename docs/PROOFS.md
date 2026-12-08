@@ -32,6 +32,7 @@ printed address from https://faucet.nervos.org, then `npm run proof:6`.
 | 11 | Does the same drop work on public testnets only (USDT on BSC, Fiber testnet, Spore tickets on CKB)? | **Yes.** All 8 checks pass; every step has an explorer link | [2026-12-08-p11-usdt-drop-testnet.json](runs/2026-12-08-p11-usdt-drop-testnet.json) |
 | 12 | Does check-in destroy the ticket and give its CKB back to the organizer? | **Yes.** 368 CKB locked at mint, all but 0.001 CKB returned at check-in; the organizer can't destroy a buyer's ticket; a used ticket can't enter twice | [2026-12-08-p12-checkin-testnet.json](runs/2026-12-08-p12-checkin-testnet.json) |
 | 13 | Can a buyer pay by sending USDT to an address, with no wallet connected, and keep every guarantee? | **Yes.** 8 of 8: the deposit locks only for that entry, refunds reach an address that never signs, overpayment, underpayment and double payment all come back | [2026-12-08-p13-pay-by-address.json](runs/2026-12-08-p13-pay-by-address.json) |
+| API | Does the back end run a drop on the public testnets through its API alone? | **Yes.** 9 of 9: USDT lock -> Fiber hold -> Bitcoin-block draw -> ticket claimed -> USDT paid out -> admitted at the gate once; a short-changed check-in refused | [2026-12-08-backend-testnet.json](runs/2026-12-08-backend-testnet.json) |
 
 ---
 
@@ -478,3 +479,28 @@ Script: [scripts/proofs/p13-pay-by-address.ts](../scripts/proofs/p13-pay-by-addr
 
 **What we learned.** The first run reported the underpayment refusal as just "Error". Solidity's `require` message
 comes back as `Error(string)`, so the BSC helper now returns the message itself.
+
+## The back end on the public testnets
+
+**Question.** Proofs 1–13 drive each part from a script. Does the back end itself (`npm run serve`,
+[src/server/](../src/server/)) run a drop with nothing but its HTTP API and background work?
+
+**How.** One 1-ticket drop at 2 USDT, one entry paid from a wallet. Every Stubb step went through the API:
+create, enter, close, draw, entry status, organizer report, check-in. The buyer's side (locking USDT, claiming the
+ticket, signing the check-in) used the test wallets, as the app will. The drop had a 30-minute entry window; to
+save time its close was moved to one minute ahead in the test database and the server restarted on it, which also
+showed a restart picking up a held entry. Not a script in the repo: a hand run, recorded below.
+
+**Result (2026-12-08): pass, 9 of 9 checks.** [Run record](runs/2026-12-08-backend-testnet.json).
+
+| Step | Outcome |
+|---|---|
+| Entry | Buyer locked 2 USDT ([lock](https://testnet.bscscan.com/tx/0x13aace927f1fc524feae064e7792726933f2ef2a052aa0d235b3eb70f629e130)); the hub checked it, then paid the organizer's Fiber hold; the entry showed as held within ~10 s |
+| Draw | Organizer closed and drew through the API, with a Bitcoin block fetched after the close |
+| Ticket | Minted by the background work ([mint](https://testnet.explorer.nervos.org/transaction/0x32463dce53a07e017b7adfc7b8626505c9ba2e9db9605ccd81008634a8e82329)), claimed by the buyer with their secret ([claim](https://testnet.explorer.nervos.org/transaction/0xe7320a67e83bc99a497ca1f2bf62da41011c7a6354c5d16dab3f458c21130135)) |
+| Payout | The organizer's hold settled; the hub learned the secret from Fiber and claimed the USDT ([claim](https://testnet.bscscan.com/tx/0x9ea97f85bc629f6f8f5fcc94677077a672ddf975fbf6eb8a0a4ac01fa4f970b7)). Report: gross 0.8 CKB, Stubb's 2% fee 0.016, organizer net 0.784 |
+| Gate | A check-in returning 100 CKB too little was refused; the real one was admitted and melted the ticket ([check-in](https://testnet.explorer.nervos.org/transaction/0x9f90208d8c09b9998d49745ceac8879347a6175b6b361e5e43bda645c4a3ea4a)); a second scan was refused |
+
+**What we learned.** The first check-in was refused: the gate built its rule from the ticket's mint cell, because
+the CKB client's cache still listed it after the buyer's claim spent it. The gate now asks the node whether each
+cell is live and drops spent ones from the cache ([src/tickets/ckb-testnet.ts](../src/tickets/ckb-testnet.ts)).

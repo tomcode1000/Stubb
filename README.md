@@ -42,6 +42,7 @@ Every claim below links to evidence you can check yourself. Live = public testne
 | No-shows' seats go to a waitlist ranked by the same draw; promoters get paid per ticket | [Engine tests](test/engine.test.ts), [verify:draw checks the waitlist](scripts/verify-draw.ts) |
 | Buyers can pay by sending USDT to an address from any exchange or wallet, with no wallet connected, and keep every guarantee | [Proof 13](docs/PROOFS.md#proof-13-paying-by-address-with-no-wallet-connected), [the deposit contract](contracts/evm/Deposit.sol) |
 | How it makes money: about 5% of each used ticket, 80%+ contribution, break-even at about 21 sold 300-person events a month | [docs/MARKET.md §6](docs/MARKET.md#6-revenue-and-costs) (pricing, cost per ticket, break-even, three-year scenario, every assumption marked) |
+| The back end runs a whole drop through its API on the testnets: entry, payment, draw, ticket, payout, gate | [Run record](docs/runs/2026-12-08-backend-testnet.json), [write-up](docs/PROOFS.md#the-back-end-on-the-public-testnets), [server code](src/server/) |
 | What is real and what is not | [The table below](#what-is-real-and-what-is-not) |
 
 ## How it uses Fiber

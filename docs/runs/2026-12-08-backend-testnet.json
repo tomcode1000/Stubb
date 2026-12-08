@@ -1,0 +1,80 @@
+{
+  "proof": "back end",
+  "question": "Does the back end (npm run serve) run a drop on the public testnets through its API alone: entry, USDT lock, Fiber hold, draw, ticket, claim, USDT payout, and check-in at the gate?",
+  "date": "2026-12-08",
+  "network": {
+    "fiber": "0.10.1, public Fiber testnet (Stubb hub node -> Stubb organizer node)",
+    "topology": "API on localhost; USDT: BSC testnet; tickets: CKB testnet (Spore, small record)"
+  },
+  "result": "pass",
+  "how": "npm run serve, then HTTP calls only (create, enter, close, draw, entry status, report, checkin). The buyer side (USDT lock, ticket claim, signing the check-in) used the test wallets. The drop had a 30-minute entry window; its close was moved to one minute ahead in the test database, and the server restarted on it (it picked the held entry back up). The first check-in attempt was refused because the CKB client cache still listed the spent mint cell; fixed in src/tickets/ckb-testnet.ts and retried.",
+  "drop": {
+    "id": "api-smoke-drop-785cdf",
+    "tickets": 1,
+    "entries": 1,
+    "priceUsdt": "2",
+    "organizerReceivesShannons": "80000000"
+  },
+  "entry": {
+    "paymentHash": "0x5cf68d82270d463572fff626ef9858c89dfb419463c893c49d6e23d89dd090d1",
+    "method": "wallet",
+    "usdtLockTx": "https://testnet.bscscan.com/tx/0x13aace927f1fc524feae064e7792726933f2ef2a052aa0d235b3eb70f629e130"
+  },
+  "close": {
+    "entryListHash": "0x019330f1867aa223be0271bbe7b3c93b4c9a98e5de59b8d4e0889b198b47fb45"
+  },
+  "draw": {
+    "seed": "0xd09aff2070b513fe2cccc07012cec18366afc4702d7752ba74e8209807a60deb",
+    "blockHash": "0x00000000000000000001381d15df5a11b98c24ee16ea803b2d634e8700c2770c",
+    "entryListHash": "0x019330f1867aa223be0271bbe7b3c93b4c9a98e5de59b8d4e0889b198b47fb45",
+    "drawSeed": "0xae134ea5744bf0f6d9e63f4b9c1934cdec1be4d02591516d7b930107059a21cc",
+    "winners": [
+      "0x5cf68d82270d463572fff626ef9858c89dfb419463c893c49d6e23d89dd090d1"
+    ],
+    "waitlist": [],
+    "bitcoinBlockSource": "mempool.space or blockstream.info tip, fetched at draw"
+  },
+  "ticket": {
+    "ref": "0x32463dce53a07e017b7adfc7b8626505c9ba2e9db9605ccd81008634a8e82329:0",
+    "mintTx": "https://testnet.explorer.nervos.org/transaction/0x32463dce53a07e017b7adfc7b8626505c9ba2e9db9605ccd81008634a8e82329",
+    "claimTx": "https://testnet.explorer.nervos.org/transaction/0xe7320a67e83bc99a497ca1f2bf62da41011c7a6354c5d16dab3f458c21130135"
+  },
+  "usdtClaimByHub": "https://testnet.bscscan.com/tx/0x9ea97f85bc629f6f8f5fcc94677077a672ddf975fbf6eb8a0a4ac01fa4f970b7",
+  "report": {
+    "ticketsPaid": 1,
+    "gross": "80000000",
+    "stubbFee": "1600000",
+    "promoters": [],
+    "organizerNet": "78400000"
+  },
+  "gate": {
+    "shortChangedCheckin": {
+      "admitted": false,
+      "ticketNo": 1,
+      "reason": "returns 27399899355 shannons to the organizer, but at least 37399800000 is required"
+    },
+    "checkin": {
+      "admitted": true,
+      "ticketNo": 1,
+      "txHash": "0x9f90208d8c09b9998d49745ceac8879347a6175b6b361e5e43bda645c4a3ea4a",
+      "tx": "https://testnet.explorer.nervos.org/transaction/0x9f90208d8c09b9998d49745ceac8879347a6175b6b361e5e43bda645c4a3ea4a"
+    },
+    "sameTicketAgain": {
+      "admitted": false,
+      "ticketNo": 1,
+      "reason": "this ticket was already used to enter"
+    },
+    "ticketGoneAfterCheckin": true
+  },
+  "checks": {
+    "entryHeldAfterUsdtLock": true,
+    "hubPaidFiberHoldOnlyAfterLock": true,
+    "drawnWithBitcoinBlock": true,
+    "ticketMintedAndClaimed": true,
+    "organizerHoldSettled": true,
+    "hubClaimedUsdtWithSecret": true,
+    "shortChangedCheckinRefused": true,
+    "checkinAdmittedAndTicketMelted": true,
+    "secondScanRefused": true
+  }
+}

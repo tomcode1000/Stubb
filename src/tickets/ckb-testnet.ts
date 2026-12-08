@@ -183,7 +183,15 @@ export class TestnetTickets implements TicketPort {
    */
   async checkinRule(ref: string, maxFee = CHECKIN_MAX_FEE): Promise<CheckinRule | undefined> {
     const type = (await this.load(ref)).cell.cellOutput.type!;
-    const now = await this.client.findSingletonCellByType(type, false);
+    let now: ccc.Cell | undefined;
+    // The client's cache still lists cells it saw before they were spent by someone else (the buyer's
+    // claim): ask the node whether each is live, and drop spent ones from the cache.
+    for (let i = 0; i < 5; i++) {
+      now = await this.client.findSingletonCellByType(type, false);
+      if (!now || (await this.client.getCellLive(now.outPoint, false))) break;
+      await this.client.cache.markUnusable(now.outPoint);
+      now = undefined;
+    }
     if (!now) return undefined;
     return { ticket: { txHash: now.outPoint.txHash as Hex, index: Number(now.outPoint.index) }, ticketTypeHash: type.hash() as Hex, ticketCapacity: now.cellOutput.capacity, organizerLockHash: this.organizerLock.hash() as Hex, maxFee };
   }
