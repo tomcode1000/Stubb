@@ -13,3 +13,4 @@ coverage/
 PLAN.md
 docs/SUBMISSION.md
 HANDOFF.md
+!contracts/evm/out/
