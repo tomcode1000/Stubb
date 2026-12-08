@@ -47,7 +47,7 @@ class FakeTickets implements TicketPort {
       this.failMint--;
       throw new Error("ckb rpc down");
     }
-    const ref = `ticket-${t.ticketNo}`;
+    const ref = `ticket-${t.ticketNo}-${t.paymentHash.slice(2, 10)}`;
     this.minted.set(ref, { paymentHash: t.paymentHash, ticketNo: t.ticketNo });
     return ref;
   }
@@ -320,5 +320,131 @@ describe("cancelling", () => {
     await drawn();
     await engine.advance("lagos-1");
     await expect(engine.cancel("lagos-1", "changed my mind")).rejects.toThrow(/already issued/);
+  });
+});
+
+describe("waitlist: a no-show's seat goes to the next person", () => {
+  const claim = (h: Hex, s: BuyerSecret[]) => (tickets.minted.get(tickets.refFor(h)!)!.claim = s.find((x) => x.paymentHash === h)!.preimage);
+  async function drawnWithWaitlist(entries: number, waitlist: number) {
+    const secrets = await enterAndPay(entries, { waitlist });
+    t += 48 * HOUR;
+    await engine.close("lagos-1");
+    const winners = await engine.draw("lagos-1", SEED, BLOCK);
+    return { secrets, winners, d: engine.get("lagos-1") };
+  }
+
+  it("holds a second claim round in the payment hold when there is a waitlist", () => {
+    expect(engine.create(drop({ waitlist: 2 })).holdMs).toBe(102 * HOUR); // 48 + 2 + 2 x (24 + 2)
+  });
+  it("keeps the next entries in draw order held, refunds the rest, and leaves the winners unchanged", async () => {
+    const { secrets, winners, d } = await drawnWithWaitlist(6, 2);
+    const plain = draw({ seed: SEED, commitment: commitSeed(SEED), blockHash: BLOCK, entries: secrets.map((s) => s.paymentHash), winners: 2 });
+    expect(winners).toEqual(plain.winners);
+    expect(d.draw!.waitlist).toEqual(draw({ seed: SEED, commitment: commitSeed(SEED), blockHash: BLOCK, entries: secrets.map((s) => s.paymentHash), winners: 4 }).winners.slice(2));
+    expect(d.entries.filter((e) => e.state === "waitlist").map((e) => e.paymentHash).sort()).toEqual([...d.draw!.waitlist].sort());
+    expect(fiber.cancelled).toHaveLength(2);
+    expect(d.log.at(-1)!.event).toMatch(/2 winners, 2 on the waitlist, 2 refunded/);
+  });
+  it("gives an unclaimed ticket's seat to waitlist #1, who can claim and pay", async () => {
+    const { secrets, winners, d } = await drawnWithWaitlist(5, 2);
+    await engine.advance("lagos-1");
+    claim(winners[0]!, secrets);
+    tickets.minted.get(tickets.refFor(winners[1]!)!)!.expired = true;
+    await engine.advance("lagos-1");
+    const first = d.entries.find((e) => e.paymentHash === d.draw!.waitlist[0])!;
+    expect(first).toMatchObject({ ticketNo: 2, round: 2 });
+    expect(["won", "ticket"]).toContain(first.state); // minted in the same pass if it comes later in the list
+    // No first-round seat can open now, so waitlist #2 is refunded.
+    expect(d.entries.find((e) => e.paymentHash === d.draw!.waitlist[1])!.state).toBe("lost");
+    expect(fiber.cancelled).toContain(d.draw!.waitlist[1]);
+    await engine.advance("lagos-1"); // mints for waitlist #1, if the last pass did not
+    claim(first.paymentHash, secrets);
+    await engine.advance("lagos-1");
+    expect(first.state).toBe("paid");
+    expect(d.phase).toBe("done");
+    expect(fiber.settled.size).toBe(2);
+  });
+  it("refunds the whole waitlist once every winner has claimed", async () => {
+    const { secrets, winners, d } = await drawnWithWaitlist(5, 2);
+    await engine.advance("lagos-1");
+    winners.forEach((h) => claim(h, secrets));
+    await engine.advance("lagos-1");
+    expect(d.entries.filter((e) => e.state === "waitlist")).toHaveLength(0);
+    for (const h of d.draw!.waitlist) expect(fiber.cancelled).toContain(h);
+    expect(d.phase).toBe("done");
+  });
+  it("does not refill a second-round no-show: there is no hold time left for a third round", async () => {
+    const { winners, d } = await drawnWithWaitlist(5, 2);
+    await engine.advance("lagos-1");
+    for (const h of winners) tickets.minted.get(tickets.refFor(h)!)!.expired = true;
+    await engine.advance("lagos-1");
+    await engine.advance("lagos-1");
+    const promoted = d.entries.filter((e) => e.round === 2);
+    expect(promoted).toHaveLength(2);
+    for (const e of promoted) tickets.minted.get(tickets.refFor(e.paymentHash)!)!.expired = true;
+    await engine.advance("lagos-1");
+    expect(promoted.every((e) => e.state === "expired")).toBe(true);
+    expect(d.phase).toBe("done");
+  });
+  it("cancelling a drop before tickets are issued also refunds the waitlist", async () => {
+    const { d } = await drawnWithWaitlist(5, 2);
+    await engine.cancel("lagos-1", "venue cancelled");
+    for (const h of d.draw!.waitlist) expect(fiber.cancelled).toContain(h);
+  });
+  it("refuses a bad waitlist size", () => {
+    expect(() => engine.create(drop({ waitlist: -1 }))).toThrow(/waitlist/);
+    expect(() => engine.create(drop({ waitlist: 1.5 }))).toThrow(/waitlist/);
+  });
+});
+
+describe("promoter links and the drop report", () => {
+  const promoters = { "dj-tobi": 1_000, "campus-amaka": 500 };
+  async function paidDrop(entries: { promoter?: string }[]) {
+    engine.create(drop({ tickets: entries.length, promoters }));
+    const secrets = [] as BuyerSecret[];
+    for (const [i, e] of entries.entries()) {
+      const s = newBuyerSecret();
+      secrets.push(s);
+      await engine.enter("lagos-1", { paymentHash: s.paymentHash, buyerLockHash: lockHash(i + 1), ...e });
+      fiber.pay(s.paymentHash);
+    }
+    t += 48 * HOUR;
+    await engine.close("lagos-1");
+    await engine.draw("lagos-1", SEED, BLOCK);
+    await engine.advance("lagos-1");
+    return secrets;
+  }
+
+  it("records the promoter link on the entry and refuses unknown links", async () => {
+    engine.create(drop({ promoters }));
+    const s = newBuyerSecret();
+    await engine.enter("lagos-1", { paymentHash: s.paymentHash, buyerLockHash: lockHash(1), promoter: "dj-tobi" });
+    expect(engine.get("lagos-1").entries[0]!.promoter).toBe("dj-tobi");
+    await expect(engine.enter("lagos-1", { paymentHash: newBuyerSecret().paymentHash, buyerLockHash: lockHash(2), promoter: "nobody" })).rejects.toThrow(/unknown promoter/);
+  });
+  it("pays commission and the 2% fee only on tickets that were claimed and paid", async () => {
+    const secrets = await paidDrop([{ promoter: "dj-tobi" }, { promoter: "dj-tobi" }, { promoter: "campus-amaka" }, {}]);
+    // Three claim; one dj-tobi buyer never does.
+    for (const s of [secrets[0]!, secrets[2]!, secrets[3]!]) tickets.minted.get(tickets.refFor(s.paymentHash)!)!.claim = s.preimage;
+    await engine.advance("lagos-1");
+    const r = engine.report("lagos-1");
+    const price = 2_500_000_000n;
+    expect(r.ticketsPaid).toBe(3);
+    expect(r.gross).toBe(3n * price);
+    expect(r.stubbFee).toBe((3n * price * 2n) / 100n);
+    expect(r.promoters).toEqual([
+      { code: "dj-tobi", ticketsPaid: 1, commission: price / 10n },
+      { code: "campus-amaka", ticketsPaid: 1, commission: price / 20n },
+    ]);
+    expect(r.organizerNet).toBe(r.gross - r.stubbFee - price / 10n - price / 20n);
+  });
+  it("reports nothing earned before anyone has paid", () => {
+    engine.create(drop({ promoters }));
+    expect(engine.report("lagos-1")).toMatchObject({ ticketsPaid: 0, gross: 0n, stubbFee: 0n, organizerNet: 0n });
+  });
+  it("refuses bad promoter codes and commissions", () => {
+    expect(() => engine.create(drop({ promoters: { "Has Space": 100 } }))).toThrow(/promoter code/);
+    expect(() => engine.create(drop({ promoters: { ok: 3_001 } }))).toThrow(/commission/);
+    expect(() => engine.create(drop({ promoters: { ok: -1 } }))).toThrow(/commission/);
   });
 });

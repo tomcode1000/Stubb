@@ -34,4 +34,11 @@ describe("verify:draw", () => {
   it("throws on a seed that doesn't match the commitment", () => {
     expect(() => verifyDraw({ ...record(), revealed_seed: `0x${"99".repeat(32)}` })).toThrow(/commitment/);
   });
+  it("checks a waitlist too, in order", () => {
+    const full = draw({ seed, commitment: commitSeed(seed), blockHash: block, entries, winners: 5 }).winners;
+    const r = { ...record(), waitlist: full.slice(3) };
+    expect(verifyDraw(r)).toHaveLength(4);
+    expect(verifyDraw(r).every((c) => c.ok)).toBe(true);
+    expect(verifyDraw({ ...r, waitlist: [...r.waitlist].reverse() }).at(-1)!.ok).toBe(false);
+  });
 });

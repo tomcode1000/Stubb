@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-08T17:02:34.921Z",
-  "tests": 191,
-  "passing": 191,
+  "generatedAt": "2026-12-08T17:13:56.004Z",
+  "tests": 203,
+  "passing": 203,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 178,
+      "passing": 190,
       "failing": 0
     },
     "rust": {
@@ -17,7 +17,7 @@
     "test/barcode.test.ts": 7,
     "test/check-lock-binary.test.ts": 2,
     "test/draw.test.ts": 14,
-    "test/engine.test.ts": 22,
+    "test/engine.test.ts": 33,
     "test/fairness.test.ts": 6,
     "test/fiber-port.test.ts": 4,
     "test/hex.test.ts": 3,
@@ -31,7 +31,7 @@
     "test/ticket.test.ts": 14,
     "test/tranche.test.ts": 10,
     "test/usdt-leg.test.ts": 11,
-    "test/verify-draw.test.ts": 4,
+    "test/verify-draw.test.ts": 5,
     "contracts/ckb/htlc-logic/src/lib.rs": 13
   },
   "note": "Unit and rule tests only. The five devnet proofs are separate: see docs/PROOFS.md and docs/runs/."

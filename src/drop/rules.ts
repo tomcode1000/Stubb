@@ -21,17 +21,21 @@ export interface DropTiming {
   settleMarginMs: number;
 }
 
-/** How long each entry's payment must stay held: through entry, draw, claim and settlement. */
-export function holdMs(t: DropTiming): number {
+/**
+ * How long each entry's payment must stay held: through entry, draw, claim and settlement. With a
+ * waitlist there are two claim rounds: a no-show's seat goes to the waitlist, who need their own
+ * claim window and settlement time.
+ */
+export function holdMs(t: DropTiming, claimRounds: 1 | 2 = 1): number {
   for (const [name, v] of Object.entries(t)) {
     if (!Number.isFinite(v) || v <= 0) throw new RangeError(`${name} must be a positive number of ms`);
   }
-  return t.entryWindowMs + t.drawBufferMs + t.claimWindowMs + t.settleMarginMs;
+  return t.entryWindowMs + t.drawBufferMs + claimRounds * (t.claimWindowMs + t.settleMarginMs);
 }
 
 /** Throws unless the hold fits what Fiber allows; returns the hold length. */
-export function checkTiming(t: DropTiming): number {
-  const ms = holdMs(t);
+export function checkTiming(t: DropTiming, claimRounds: 1 | 2 = 1): number {
+  const ms = holdMs(t, claimRounds);
   if (ms > MAX_HOLD_MS) {
     throw new RangeError(`entries would be held ${(ms / HOUR).toFixed(1)} h; the limit through one hub is 328 h. Shorten the entry window`);
   }
