@@ -22,6 +22,11 @@ describe("fiberPort", () => {
     expect(await fiberPort(client).holdInvoice({ paymentHash: H, amount: 25n, holdMs: 9_600_000, description: "entry" })).toBe("fibd1qq");
     expect(calls[0]).toEqual({ method: "newHoldInvoice", args: [{ amount: 25n, paymentHash: H, description: "entry", expirySeconds: INVOICE_EXPIRY_SECONDS, finalExpiryDeltaMs: 9_600_000 }] });
   });
+  it("issues testnet invoices when asked (Fibt), devnet ones by default", async () => {
+    const { client, calls } = stub();
+    await fiberPort(client, "Fibt").holdInvoice({ paymentHash: H, amount: 25n, holdMs: 9_600_000, description: "entry" });
+    expect((calls[0]!.args[0] as { currency?: string }).currency).toBe("Fibt");
+  });
   it("reads the invoice status, and fails loudly if the node gives none", async () => {
     const { client } = stub();
     expect(await fiberPort(client).invoiceStatus(H)).toBe("Received");

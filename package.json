@@ -28,6 +28,8 @@
     "docs:check": "node scripts/check-docs.mjs",
     "testnet:wallet": "tsx scripts/testnet-wallet.mts",
     "testnet:send": "tsx scripts/testnet-send.mts",
+    "testnet:nodes": "tsx scripts/testnet-nodes.mts",
+    "testnet:channel": "tsx scripts/testnet-channel.mts",
     "bsc:wallet": "tsx scripts/bsc-wallet.mts",
     "bsc:refund-stuck": "tsx scripts/bsc-refund-stuck.mts",
     "studio:try": "tsx scripts/studio-try.ts",
@@ -37,6 +39,7 @@
     "proof:7": "tsx scripts/proofs/p7-drop-devnet.ts",
     "proof:9": "tsx scripts/proofs/p9-usdt-swap.ts",
     "proof:10": "tsx scripts/proofs/p10-usdt-drop.ts",
+    "proof:11": "tsx scripts/proofs/p11-usdt-drop-testnet.ts",
     "verify:draw": "tsx scripts/verify-draw.ts"
   },
   "devDependencies": {

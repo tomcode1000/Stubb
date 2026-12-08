@@ -1,0 +1,127 @@
+/**
+ * The drop engine's ticket port on the PUBLIC CKB testnet: each ticket is a real Spore carrying the
+ * Stubb ticket design (SVG), under the ticket lock (contracts/ckb/build/htlc-lock), as in proof 6.
+ * The engine learns a buyer's secret by reading it off the transaction that spent the ticket.
+ */
+import { readFileSync } from "node:fs";
+import { ccc } from "@ckb-ccc/core";
+import { createSpore, getSporeScriptInfo } from "@ckb-ccc/spore";
+import { assembleTransferSporeAction, injectCobuild } from "@ckb-ccc/spore/advanced";
+import { encodeHtlcArgs, relativeBlocks } from "../../src/ckb/htlc.js";
+import type { TicketPort } from "../../src/drop/engine.js";
+import { ckb, type Hex } from "../../src/fiber/hex.js";
+import type { EventKind } from "../../src/studio/themes.js";
+import { renderTicket, type TicketText } from "../../src/studio/ticket.js";
+
+const FEE = 100_000n; // shannons taken from the ticket cell when it moves
+export const explorerTx = (hash: string) => `https://testnet.explorer.nervos.org/transaction/${hash}`;
+
+interface Minted {
+  cell: ccc.Cell;
+  lock: ccc.Script;
+  block: number;
+  mintTx: Hex;
+  sporeId: Hex;
+}
+
+/** Finds our earlier deployment of the ticket lock on testnet, or deploys it. */
+export async function testnetLockDep(client: ccc.Client, organizer: ccc.Signer): Promise<{ codeHash: Hex; dep: ccc.CellDep }> {
+  const binary = readFileSync("contracts/ckb/build/htlc-lock");
+  const codeHash = ccc.hashCkb(binary) as Hex;
+  const lock = (await organizer.getRecommendedAddressObj()).script;
+  for await (const cell of client.findCellsByLock(lock, null, true)) {
+    if (cell.outputData.length > 2 && ccc.hashCkb(cell.outputData) === codeHash) return { codeHash, dep: ccc.CellDep.from({ outPoint: cell.outPoint, depType: "code" }) };
+  }
+  const deploy = ccc.Transaction.from({ outputs: [{ lock }], outputsData: [ccc.hexFrom(binary)] });
+  await deploy.completeInputsByCapacity(organizer);
+  await deploy.completeFeeBy(organizer, 1000);
+  const hash = await organizer.sendTransaction(deploy);
+  await client.waitTransaction(hash, 0, 180_000);
+  return { codeHash, dep: ccc.CellDep.from({ outPoint: { txHash: hash, index: 0 }, depType: "code" }) };
+}
+
+export class TestnetTickets implements TicketPort {
+  readonly minted = new Map<string, Minted>();
+  private readonly timeout: bigint;
+  private readonly sporeInfo;
+
+  constructor(
+    private readonly client: ccc.Client,
+    private readonly organizer: ccc.Signer,
+    private readonly organizerLock: ccc.Script,
+    private readonly codeHash: Hex,
+    private readonly htlcDep: ccc.CellDep,
+    readonly timeoutBlocks: number,
+    private readonly design: { kind: EventKind; text: TicketText },
+  ) {
+    this.timeout = relativeBlocks(timeoutBlocks);
+    this.sporeInfo = getSporeScriptInfo(client);
+  }
+
+  async mint(t: { dropId: string; ticketNo: number; paymentHash: Hex; buyerLockHash: Hex }): Promise<string> {
+    const lock = ccc.Script.from({
+      codeHash: this.codeHash,
+      hashType: "data1",
+      args: encodeHtlcArgs({ paymentHash: t.paymentHash, claimLockHash: t.buyerLockHash, refundLockHash: this.organizerLock.hash(), timeoutSince: this.timeout }),
+    });
+    const svg = renderTicket({ kind: this.design.kind, text: this.design.text, ticketNo: t.ticketNo, dropId: t.paymentHash.slice(2, 18) });
+    const { tx, id } = await createSpore({ signer: this.organizer, data: { contentType: "image/svg+xml", content: ccc.bytesFrom(svg, "utf8") }, to: lock });
+    // One extra CKB in the ticket cell pays the fee when it moves; the buyer needs no CKB of their own.
+    const out = tx.outputs.findIndex((o) => o.type?.codeHash === this.sporeInfo.codeHash);
+    tx.outputs[out]!.capacity += ckb(1);
+    await tx.completeInputsByCapacity(this.organizer);
+    await tx.completeFeeBy(this.organizer, 1000);
+    const hash = (await this.organizer.sendTransaction(tx)) as Hex;
+    const res = await this.client.waitTransaction(hash, 0, 180_000);
+    const cell = await this.client.getCell({ txHash: hash, index: out });
+    if (!cell) throw new Error("minted ticket cell not found");
+    const ref = `${hash}:${out}`;
+    this.minted.set(ref, { cell, lock, block: Number(res?.blockNumber ?? 0n), mintTx: hash, sporeId: id as Hex });
+    return ref;
+  }
+
+  /** The transaction that moves a ticket to `to`; a buyer claims with their secret, the organizer refunds with none. */
+  async spend(ref: string, to: ccc.Script, secret?: Hex): Promise<ccc.Transaction> {
+    const m = this.get(ref);
+    const tx = ccc.Transaction.from({
+      cellDeps: [this.htlcDep],
+      inputs: [{ previousOutput: m.cell.outPoint, since: secret ? 0n : this.timeout }],
+      outputs: [{ lock: to, type: m.cell.cellOutput.type, capacity: m.cell.cellOutput.capacity - FEE }],
+      outputsData: [m.cell.outputData],
+      witnesses: [ccc.hexFrom(ccc.WitnessArgs.from(secret ? { lock: secret } : {}).toBytes())],
+    });
+    await tx.addCellDepInfos(this.client, this.sporeInfo.cellDeps);
+    // The testnet Spore script uses cobuild: a transfer declares a TransferSpore action in a second
+    // witness; the ticket lock reads only the first (the secret).
+    injectCobuild(tx, [assembleTransferSporeAction(m.cell.cellOutput, tx.outputs[0]!)]);
+    return tx;
+  }
+
+  async claimedSecret(ref: string): Promise<Hex | undefined> {
+    const m = this.get(ref);
+    if (await this.client.getCellLive(m.cell.outPoint, false)) return undefined;
+    for await (const t of this.client.findTransactions({ script: m.lock, scriptType: "lock", scriptSearchMode: "exact" }, "asc", 10)) {
+      if (!t.isInput) continue;
+      const tx = await this.client.getTransaction(t.txHash);
+      const witness = tx?.transaction.witnesses[Number(t.cellIndex)];
+      const secret = witness ? ccc.WitnessArgs.fromBytes(witness).lock : undefined;
+      return secret ? (ccc.hexFrom(secret) as Hex) : undefined;
+    }
+    return undefined;
+  }
+
+  async expired(ref: string): Promise<boolean> {
+    return (await this.client.getTip()) >= BigInt(this.get(ref).block + this.timeoutBlocks + 1);
+  }
+
+  async takeBack(ref: string): Promise<void> {
+    const hash = await this.client.sendTransaction(await this.spend(ref, this.organizerLock));
+    await this.client.waitTransaction(hash, 0, 180_000);
+  }
+
+  get(ref: string): Minted {
+    const m = this.minted.get(ref);
+    if (!m) throw new Error(`unknown ticket ${ref}`);
+    return m;
+  }
+}
