@@ -27,11 +27,14 @@
     "eval:fairness": "tsx scripts/eval-fairness.ts",
     "docs:check": "node scripts/check-docs.mjs",
     "testnet:wallet": "tsx scripts/testnet-wallet.mts",
+    "testnet:send": "tsx scripts/testnet-send.mts",
+    "bsc:wallet": "tsx scripts/bsc-wallet.mts",
     "studio:try": "tsx scripts/studio-try.ts",
     "studio:render": "tsx scripts/studio-render.ts",
     "proof:6": "tsx scripts/proofs/p6-testnet-spore.ts",
     "testnet:reclaim": "tsx scripts/testnet-reclaim.ts",
     "proof:7": "tsx scripts/proofs/p7-drop-devnet.ts",
+    "proof:9": "tsx scripts/proofs/p9-usdt-swap.ts",
     "verify:draw": "tsx scripts/verify-draw.ts"
   },
   "devDependencies": {
@@ -39,8 +42,10 @@
     "@ckb-ccc/spore": "^1.6.17",
     "@truthixify/fiber-forge": "^0.4.1",
     "@types/node": "^26.6.11",
+    "boltz-core": "^5.0.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
+    "viem": "^2.58.10",
     "vitest": "^5.1.2"
   }
 }

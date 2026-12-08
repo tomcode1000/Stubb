@@ -1,0 +1,65 @@
+{
+  "proof": "9",
+  "question": "Can a buyer pay with USDT into a Fiber hold, with no one able to take money without delivering?",
+  "date": "2026-12-08",
+  "network": {
+    "fiber": "0.10.1 devnet (hub -> organizer, CKB)",
+    "topology": "USDT on BSC testnet; Fiber on the local devnet"
+  },
+  "contracts": {
+    "testUsdt": "0x81beaa457636c9dadcfc646030e778fcd874a69b",
+    "erc20Swap": "0x79a08e2cc79163fadbee7f1ec8a2195214b685f1",
+    "deployTxs": [
+      "https://testnet.bscscan.com/tx/0xaa4fe0c42045ff0be6aa18f050f2be1172596b31f029f251b63790ca5d5c0d88",
+      "https://testnet.bscscan.com/tx/0xd0c754bc8cb63c7ace61ece74db67e9a54277bab1e0fe2bd27e852ebc7556baf"
+    ],
+    "explorer": "https://testnet.bscscan.com/address/0x79a08e2cc79163fadbee7f1ec8a2195214b685f1"
+  },
+  "hub": "0x336F8e84F06710aC37bcFC4c5bE97129EdEbdaEE",
+  "buyer": "0xB5fEF99203596f96D57E0b07737ac8038aE64cEa",
+  "measuredBlockTimeSec": 0.45,
+  "price": {
+    "usdt": "25",
+    "fiberCkb": 10
+  },
+  "setupTxs": {
+    "fundUsdt": "https://testnet.bscscan.com/tx/0xd744f0a99c01d5d669c74c859036820d22297f1866cb150e23f10b17b4694c63",
+    "fundGas": "https://testnet.bscscan.com/tx/0x2c6ec415599070032b91875b134676e93ca81cbf2497446fdaba57a8ec7e102f",
+    "approve": "https://testnet.bscscan.com/tx/0x0ca4d6ff8546ecf24bc89f91bae15952717145659c09cf3fb28adbaa5ec66797"
+  },
+  "winner": {
+    "paymentHash": "0x17b94818f2e629416718ddcd88aa833402602483031b50ea873cd9d91cd23f37",
+    "lockTx": "https://testnet.bscscan.com/tx/0x36ee558f5326688e069eebb245cacce2932ab5d5b62c8e28cf2c68b4e9022724",
+    "blocksLocked": 26687,
+    "fiberHoldWhileLocked": "Received",
+    "hubFiberPayment": "Success",
+    "claimTx": "https://testnet.bscscan.com/tx/0x6273a41457bd642a945d71e2b7014dc4710518ecafc41ff03f06f5212c0e3e0e"
+  },
+  "loser": {
+    "paymentHash": "0xefe3c857fffd62eaed0f1cc7019a249bfc974414a2cf55b010a582029e3bad64",
+    "lockTx": "https://testnet.bscscan.com/tx/0x7ea93523d6500bc2b4c577218e0450621add4b6f99c4b7d79bf8a51b504081ad",
+    "fiberHold": "cancelled",
+    "refundTx": "https://testnet.bscscan.com/tx/0x0ac836ddfd85d933313651fbda5edb8a34ce1b30d4c605b899055431d0f340a0"
+  },
+  "refusedOnChain": {
+    "claimWithWrongSecret": "SwapNotFound",
+    "buyerRefundBeforeTimelock": "SwapNotTimedOut",
+    "claimSameLockTwice": "SwapNotFound",
+    "refundSignedByBuyerNotHub": "InvalidSignature"
+  },
+  "usdt": {
+    "buyerStart": "1000",
+    "buyerEnd": "975",
+    "hubGained": "25"
+  },
+  "hubGasLeftTbnb": "0.0002190178",
+  "fiberChannelsBefore": 2,
+  "checks": {
+    "buyerPaidExactlyOnePrice": true,
+    "hubReceivedExactlyOnePrice": true,
+    "loserGotUsdtBack": true,
+    "hubLearnedSecretFromFiber": true,
+    "refusals": true
+  },
+  "result": "pass"
+}

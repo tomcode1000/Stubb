@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-08",
+  "what": "Tried to get testnet RUSD for Fiber payouts. Three separate blockers, all on the Stable++ testnet side.",
+  "app": "https://testnet0815.stablepp.xyz",
+  "attempts": [
+    {
+      "step": "RUSD faucet claim",
+      "result": "failed",
+      "error": "TransactionFailedToVerify: Inputs[0].Type ValidationFailure, error code 26, type script hash 0x1142755a044bf2ee358cba9f2da187ce928c91cd4dc8692ded0337efa677d21a",
+      "also_reported": "https://github.com/nervosnetwork/fiber/issues/1826"
+    },
+    {
+      "step": "Open a CKB vault and mint RUSD (Recovery Mode on, CKB test price $0.0015)",
+      "first_try": "34,200 CKB = $51.51 of collateral: below the 100 RUSD minimum at the required ratio",
+      "second_try": "134,196 CKB collateral, 100-102 RUSD, collateral ratio 180-184% (shown green)",
+      "result": "failed twice, including after a page refresh",
+      "error": "Open Vault Error: TransactionFailedToResolve: Unknown OutPoint 0x4dcf3f3b09efac8995d6cbee87c5345e812d310094651e0c3d9a730f32dc9263:0"
+    }
+  ],
+  "our_check_of_the_missing_cell": {
+    "tx": "0x4dcf3f3b09efac8995d6cbee87c5345e812d310094651e0c3d9a730f32dc9263",
+    "tx_status": "committed",
+    "output_0_owner": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqwp8l20r0g9sd8t73yxshndpps5q33dcyqj0ppwa",
+    "output_0": "281 CKB, no type script",
+    "output_0_live": false,
+    "conclusion": "The app builds its mint on a 281 CKB cell owned by neither our wallet nor the user's, and that cell is already spent. This is most likely the Stable++ queue service's own cell, so the fault is on their side."
+  },
+  "decision": "Testnet runs pay organizers in CKB over Fiber (proven in proofs 1-7). Mainnet design is unchanged: organizers receive RUSD. The payout asset is one hub setting."
+}

@@ -1,17 +1,19 @@
 # Stubb
 
-![tests](https://img.shields.io/badge/tests-158%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-169%20passing-brightgreen)
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-6%20of%206-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
+![USDT on BSC testnet](https://img.shields.io/badge/USDT%20on%20BSC%20testnet-pass-brightgreen)
 
 **Ticket-or-refund checkout for events, on Fiber.** Buyers never send money to a promoter and hope:
 their payment is held until they hold a real ticket, or it comes back. The ticket is an on-chain item
 claimed with the same secret that pays, so it can't be faked, sold twice or oversold, and there is no
 bank alert to forge. When demand beats supply, a draw nobody can rig decides who gets in.
 
-> **Status, Dec 6 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
-> network and CKB devnet, a real Spore ticket works under our lock on the **public CKB testnet**
+> **Status, Dec 8 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
+> network and CKB devnet, buyers can pay with **USDT on the public BSC testnet** without trusting anyone
+> ([proof 9](docs/PROOFS.md#proof-9-a-buyer-pays-with-usdt-and-nobody-has-to-trust-the-hub)), a real Spore ticket works under our lock on the **public CKB testnet**
 > ([claim tx](https://testnet.explorer.nervos.org/transaction/0xa934e96ef55d1cfa37978230470e617e457650d731447cc07468d794272f87e5)),
 > the drop engine has run a whole drop end to end on devnet
 > ([proof 7](docs/PROOFS.md#proof-7-a-whole-drop-through-the-drop-engine)), and the ticket designs are built. The drop app (create, enter, gate) is
@@ -29,8 +31,31 @@ bank alert to forge. When demand beats supply, a draw nobody can rig decides who
 | Win some | A bid for 10 is 10 hold invoices; settle the 4 won, cancel 6. | [Proof 2](docs/PROOFS.md#proof-2-tranches-bid-10-win-4) |
 | Claim | The ticket sits on CKB L1 under a lock that opens with the same secret. Claiming it reveals the secret; the organizer settles the Fiber payment with it. | [Proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket); real Spore on testnet: [proof 6](docs/PROOFS.md#proof-6-a-real-spore-ticket-on-the-public-ckb-testnet) |
 | Window | A hold lasts 2 h 40 min to 13.7 days through one hub, so that bounds a drop. | [Proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be) |
+| Pay with USDT | The buyer locks USDT on BSC under the same hash; the hub pays the organizer's hold over Fiber and can claim the USDT only with the secret that Fiber hands it when the organizer is paid. | [Proof 9](docs/PROOFS.md#proof-9-a-buyer-pays-with-usdt-and-nobody-has-to-trust-the-hub) |
 
 Every proof saves its raw results in [docs/runs/](docs/runs/).
+
+### Paying with USDT, and who runs the hub
+
+Buyers pay in **USDT**, the coin they already hold. Organizers are paid in **RUSD**, a dollar
+stablecoin on CKB, over Fiber. USDT can't travel on Fiber, so a **hub** sits between them:
+
+1. The buyer's wallet locks the USDT in [Boltz's open-source swap contract](https://github.com/BoltzExchange/boltz-core) (unmodified) under the hash of the buyer's secret.
+2. The hub checks the lock ([src/hub/usdt-leg.ts](src/hub/usdt-leg.ts)), then pays the organizer's hold invoice for the same hash **from its own stock**.
+3. Winner: claiming the ticket reveals the secret, the organizer is paid, and the hub uses the secret to claim the USDT. Loser: the hold is cancelled and the hub signs an instant USDT refund.
+4. The hub refills its stock in bulk later. Both coins are dollars, so it charges a small fee, not an exchange rate.
+
+**Stubb runs the hub, not the organizers.** But running it gives no control over anyone's money:
+
+| The hub can't | Because |
+|---|---|
+| Take a buyer's USDT unless the organizer is paid | It needs the buyer's secret, which it only gets when its Fiber payment goes through (proof 9: wrong secret refused) |
+| Keep a losing buyer's USDT | If it won't sign a refund, the buyer takes the USDT back alone after the timelock, which always outlasts the Fiber hold |
+| Change the price after payment | The amount is fixed in the lock |
+| Touch the organizer's earnings | They arrive in the organizer's own Fiber account |
+
+What it *can* do: be offline (losers then wait for the timelock instead of an instant refund), refuse
+a buyer, set its fee (shown before paying), and see payment activity. It carries its own stock risk.
 
 ## More evidence
 
@@ -52,6 +77,10 @@ Every proof saves its raw results in [docs/runs/](docs/runs/).
 | Drop engine: create, enter, close, draw, mint, settle, refund | **Real**, a whole drop run on the local Fiber network and CKB devnet (proof 7) |
 | Ticket lock (Rust, CKB-VM) | **Real**, deployed and attacked on a local devnet and on the **public CKB testnet** |
 | The ticket | **Real Spore on CKB testnet**, carrying the Stubb design (proof 6). On the devnet (proof 5) a token-typed cell stands in |
+| USDT payment leg | **Real**, public BSC testnet: Boltz `ERC20Swap` and a "Test USDT" token we deployed (there is no official testnet USDT) |
+| RUSD payout to organizers | **Design only on testnet.** The testnet RUSD faucet and vault both fail on Stable++'s side ([evidence](docs/runs/2026-12-08-rusd-testnet-blocked.json), [Fiber issue #1826](https://github.com/nervosnetwork/fiber/issues/1826)), so testnet runs pay organizers in **CKB**. The payout asset is one hub setting |
+| Fiber leg of the USDT payment | Local devnet (proof 9). One run joining USDT, Fiber testnet and the ticket claim is next |
+| The organizer's Fiber node in the demo | Run by Stubb. In production, organizers connect their own node, or use a hosted account, which would be custodial and labelled as such |
 | Drop app, hosted page, Fiber on testnet | Not built yet |
 
 ## Requirements
@@ -64,7 +93,7 @@ Every proof saves its raw results in [docs/runs/](docs/runs/).
 
 ```bash
 npm install
-npm test                 # 145 TypeScript tests
+npm test                 # 156 TypeScript tests
 npm run contract:test    # 13 Rust tests of the ticket lock's rules
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes docs/runs/<date>-<proof>.json
@@ -81,6 +110,14 @@ npm run testnet:wallet   # creates keys/testnet-organizer.key (gitignored) and p
 # fund that address at https://faucet.nervos.org, then:
 npm run proof:6          # deploys the lock (once), mints, attacks, claims, refunds
 npm run testnet:reclaim  # takes back expired tickets left by interrupted runs
+```
+
+Proof 9 (pay with USDT: BSC testnet + the local devnet):
+
+```bash
+npm run bsc:wallet       # creates the hub and test-buyer keys (gitignored), prints addresses and tBNB
+# give the hub ~0.001 tBNB from a BSC testnet faucet, start the devnet, then:
+npm run proof:9          # deploys Test USDT + ERC20Swap once, runs a winner and a loser, tries 4 attacks
 ```
 
 Proof 3 (500 entries) needs 8 channels per hop:
@@ -112,12 +149,15 @@ STUBB_CKB_RPC=http://127.0.0.1:8114
 - Stubb relies on cancelling a *held* invoice, which works on Fiber 0.10.1 but the docs say it
   shouldn't. Rerun proof 1 after any Fiber upgrade.
 - Stubb guarantees ticket-or-refund, not that the event happens.
+- One hub, run by Stubb. If it is offline, losing USDT buyers get their refund after the timelock (hours), not at once.
+- The buyer's wallet pop-up is not ours: it may show the contract's own words ("lock") and a small network fee.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
 | [src/](src/) | Fiber client, buyer secrets, tranche bids, verifiable draw, ticket lock args |
+| [src/hub/](src/hub/) | The hub's USDT rules: which locks it accepts, refund signatures |
 | [contracts/ckb/](contracts/ckb/) | Ticket lock: rules (`htlc-logic`) and the on-chain binary (`htlc-lock`) |
 | [scripts/proofs/](scripts/proofs/) | The five proofs |
 | [src/sim/](src/sim/) | Fairness model used by the evaluation |

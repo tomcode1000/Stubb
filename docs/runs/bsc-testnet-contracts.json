@@ -1,0 +1,11 @@
+{
+  "chain": "BSC testnet (97)",
+  "token": "0x81beaa457636c9dadcfc646030e778fcd874a69b",
+  "tokenName": "Test USDT (Boltz TestERC20)",
+  "swap": "0x79a08e2cc79163fadbee7f1ec8a2195214b685f1",
+  "swapSource": "boltz-core 5.0.0 ERC20Swap, unmodified",
+  "deployTxs": [
+    "0xaa4fe0c42045ff0be6aa18f050f2be1172596b31f029f251b63790ca5d5c0d88",
+    "0xd0c754bc8cb63c7ace61ece74db67e9a54277bab1e0fe2bd27e852ebc7556baf"
+  ]
+}

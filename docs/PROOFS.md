@@ -305,3 +305,40 @@ the commitment, the entry list matches the frozen hash, and the winners come out
 - Proof 5 was rerun on the same devnet after its chain helpers moved to a shared module: still passes
   ([run](runs/2026-12-06-p5-ticket-htlc.json)).
 
+
+## Proof 9: a buyer pays with USDT, and nobody has to trust the hub
+
+**Question.** Can a buyer who holds USDT pay into a Fiber hold, so that the organizer is paid only when the
+ticket is claimed, a losing buyer gets their USDT back, and the hub can't take anything without delivering?
+
+**Setup.** USDT leg on the **public BSC testnet**:
+- Boltz's `ERC20Swap`, unmodified (boltz-core 5.0.0, MIT): [0x79a0…85f1](https://testnet.bscscan.com/address/0x79a08e2cc79163fadbee7f1ec8a2195214b685f1)
+- "Test USDT", 18 decimals like BEP-20 USDT, since there is no official testnet USDT: [0x81be…a69b](https://testnet.bscscan.com/address/0x81beaa457636c9dadcfc646030e778fcd874a69b)
+
+Fiber leg on the local devnet (hub → organizer, Fiber 0.10.1), in CKB, because testnet RUSD is blocked ([record](runs/2026-12-08-rusd-testnet-blocked.json)).
+Script: [scripts/proofs/p9-usdt-swap.ts](../scripts/proofs/p9-usdt-swap.ts). The hub's rules: [src/hub/usdt-leg.ts](../src/hub/usdt-leg.ts), with 11 tests.
+
+**Result (2026-12-08): pass.** [Run record](runs/2026-12-08-p9-usdt-swap.json)
+
+| Step | Outcome |
+|---|---|
+| Winner locks 25 USDT under H = sha256(R) | [lock tx](https://testnet.bscscan.com/tx/0x36ee558f5326688e069eebb245cacce2932ab5d5b62c8e28cf2c68b4e9022724). The hub checked the lock on chain (amount, token, claimer, timelock), then paid the organizer's Fiber hold for H: `Received` (held) |
+| R revealed, organizer settles | The hub's Fiber payment returned `Success` **with R**, so the hub learned the secret from Fiber itself |
+| Hub claims the USDT with R | [claim tx](https://testnet.bscscan.com/tx/0x6273a41457bd642a945d71e2b7014dc4710518ecafc41ff03f06f5212c0e3e0e) |
+| Loser locks 25 USDT; the hub pays the hold; the draw says no | The organizer cancelled the hold, and the hub's payment `Failed` (Fiber refunded the hub) |
+| Loser refunded at once | The hub signed an EIP-712 refund, and the buyer took the USDT back: [refund tx](https://testnet.bscscan.com/tx/0x0ac836ddfd85d933313651fbda5edb8a34ce1b30d4c605b899055431d0f340a0) |
+| Money | Buyer 1,000 → 975 USDT (exactly one price); hub +25 USDT |
+
+**Refused by the contract** (simulated, so they cost no gas):
+
+| Attempt | Contract's answer |
+|---|---|
+| Hub claims with a wrong secret | `SwapNotFound` |
+| Buyer refunds alone before the timelock (taking the USDT back while the Fiber payment can still go through) | `SwapNotTimedOut` |
+| A refund signed by the buyer instead of the hub | `InvalidSignature` |
+| Hub claims the same lock twice | `SwapNotFound` |
+
+**What we learned.**
+- **BSC testnet makes a block every 0.45 s** (measured, not the 3 s the docs often quote). The USDT timelock is in blocks, so the hub converts the Fiber hold time using the measured rate: 26,687 blocks here, which covers a 2 h 40 min hold, the invoice expiry and a 30 min margin.
+- **The hub never needs the buyer's secret up front.** Fiber hands it R in the payment result at the same moment the organizer is paid. So the USDT claim can't come before the payment, and it can't be missed.
+- **What isn't covered yet:** in this run the organizer was given R directly. In Stubb, R comes from the buyer's CKB ticket claim, which proofs 6 and 7 cover. Joining the three ledgers in one run is next, on the hosted testnet node (Dec 12).
