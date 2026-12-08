@@ -1,0 +1,199 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Address, Hex } from "viem";
+import { DropEngine, type FiberPort, type TicketPort } from "../src/drop/engine.js";
+import type { InvoiceStatus, PaymentStatus } from "../src/fiber/rpc.js";
+import { newBuyerSecret, type BuyerSecret } from "../src/fiber/secret.js";
+import type { DepositTerms } from "../src/hub/deposit.js";
+import { Hub, type HubFiberPort, type UsdtPort } from "../src/hub/hub.js";
+import { swapKey } from "../src/hub/usdt-leg.js";
+import { createApp } from "../src/server/app.js";
+import { Store } from "../src/server/store.js";
+
+const a = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
+const chainCfg = { token: a(2), swap: a(3), factory: a(4), hub: a(1), blockTimeSec: 0.45, currentBlock: async () => 1_000n };
+const lockHash = (n: number) => `0x${n.toString(16).padStart(64, "0")}` as Hex;
+const BLOCK = `0x${"22".repeat(32)}` as Hex;
+
+/** One fake Fiber network: the organizer's invoices (engine side) and the hub's payments into them. */
+class FakeFiber implements FiberPort, HubFiberPort {
+  status = new Map<Hex, InvoiceStatus>();
+  preimages = new Map<Hex, Hex>();
+  invoices = new Map<string, Hex>();
+  async holdInvoice(r: { paymentHash: Hex }) {
+    this.status.set(r.paymentHash, "Open");
+    const inv = `fibt-${r.paymentHash.slice(2, 12)}`;
+    this.invoices.set(inv, r.paymentHash);
+    return inv;
+  }
+  async invoiceStatus(h: Hex) { return this.status.get(h)!; }
+  async settle(h: Hex, p: Hex) { this.status.set(h, "Paid"); this.preimages.set(h, p); }
+  async cancel(h: Hex) { this.status.set(h, "Cancelled"); }
+  async pay(invoice: string) { this.status.set(this.invoices.get(invoice)!, "Received"); }
+  async payment(h: Hex): Promise<{ status: PaymentStatus; preimage?: Hex } | undefined> {
+    const s = this.status.get(h);
+    if (s === "Paid") return { status: "Success", preimage: this.preimages.get(h)! };
+    if (s === "Cancelled") return { status: "Failed" };
+    return { status: "Inflight" };
+  }
+}
+
+class FakeTickets implements TicketPort {
+  claims = new Map<string, Hex>();
+  async mint(t: { ticketNo: number; paymentHash: Hex }) { return `ticket-${t.paymentHash.slice(2, 10)}`; }
+  async claimedSecret(ref: string) { return this.claims.get(ref); }
+  async expired() { return false; }
+  async takeBack() {}
+}
+
+class FakeUsdt implements UsdtPort {
+  locked = new Set<string>();
+  balances = new Map<string, bigint>();
+  claimed: Hex[] = [];
+  refunded: Hex[] = [];
+  async currentBlock() { return 1_000n; }
+  async isLocked(t: DepositTerms) { return this.locked.has(swapKey(t)); }
+  async balanceOf(x: Address) { return this.balances.get(x.toLowerCase()) ?? 0n; }
+  async createDeposit(t: DepositTerms) { this.locked.add(swapKey(t)); return "0xd0" as Hex; }
+  async claim(t: DepositTerms) { this.claimed.push(t.preimageHash); this.locked.delete(swapKey(t)); return "0xc1" as Hex; }
+  async refund(t: DepositTerms) { this.refunded.push(t.preimageHash); this.locked.delete(swapKey(t)); return "0xf1" as Hex; }
+}
+
+let t: number, fiber: FakeFiber, tickets: FakeTickets, usdt: FakeUsdt, store: Store, server: Server, base: string, app: ReturnType<typeof createApp>;
+
+function build(existing?: Store) {
+  store = existing ?? new Store(":memory:");
+  const engine = new DropEngine(fiber, tickets, () => t);
+  for (const d of store.drops()) engine.load(d);
+  const hub = new Hub(usdt, fiber, { token: chainCfg.token, hub: chainCfg.hub, blockTimeSec: 0.45, marginSec: 1_800 });
+  app = createApp({ engine, hub, store, chain: chainCfg, fiberPriceFor: async (p) => p / 10n ** 10n, bitcoinBlockHash: async () => BLOCK, channels: 1, payWindowSec: 900, marginSec: 1_800, now: () => t });
+}
+
+async function listen() {
+  server = createServer(app.handler);
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+const call = async (method: string, path: string, body?: unknown, key?: string) => {
+  const res = await fetch(base + path, { method, headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  return { status: res.status, body: (await res.json()) as Record<string, any> };
+};
+const newDrop = (over: Record<string, unknown> = {}) => call("POST", "/api/drops", { name: "Detty Beach Night", kind: "party", priceUsdt: "14.77", tickets: 2, entryWindowMinutes: 60, ...over });
+const enter = (id: string, s: BuyerSecret, method: "wallet" | "address", n: number) =>
+  call("POST", `/api/drops/${id}/entries`, { paymentHash: s.paymentHash, buyerLockHash: lockHash(n), refundAddress: a(100 + n), method });
+
+beforeEach(async () => {
+  t = 1_000_000;
+  fiber = new FakeFiber();
+  tickets = new FakeTickets();
+  usdt = new FakeUsdt();
+  build();
+  await listen();
+});
+afterEach(() => new Promise<void>((r) => server.close(() => r())));
+
+describe("API: creating a drop", () => {
+  it("creates a drop, returns the organizer key once, and never shows secrets publicly", async () => {
+    const r = await newDrop();
+    expect(r.status).toBe(200);
+    expect(r.body.organizerKey).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(r.body.drop).toMatchObject({ name: "Detty Beach Night", kind: "party", priceUsdt: "14.77", tickets: 2, phase: "open", entries: 0 });
+    const pub = await call("GET", `/api/drops/${r.body.drop.id}`);
+    expect(JSON.stringify(pub.body)).not.toMatch(/seed"|organizerKey/);
+    expect(pub.body.seedCommitment).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+  it("refuses bad drops with a reason", async () => {
+    expect((await newDrop({ kind: "wedding" })).body.error).toMatch(/kind must be one of/);
+    expect((await newDrop({ priceUsdt: "abc" })).body.error).toMatch(/priceUsdt/);
+    expect((await newDrop({ priceUsdt: "0" })).body.error).toMatch(/positive/);
+    expect((await newDrop({ tickets: 0 })).body.error).toMatch(/tickets/);
+    expect((await newDrop({ name: "x".repeat(41) })).body.error).toMatch(/name/);
+    expect((await call("GET", "/api/drops/nope")).status).toBe(404);
+  });
+});
+
+describe("API: entering", () => {
+  it("pay with wallet: returns the exact lock to make", async () => {
+    const { drop } = (await newDrop()).body;
+    const r = await enter(drop.id, newBuyerSecret(), "wallet", 1);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ method: "wallet", amount: "14.77", network: "BNB Smart Chain (BEP-20)" });
+    expect(r.body.lock).toMatchObject({ contract: chainCfg.swap, claimAddress: chainCfg.hub });
+  });
+  it("pay by address: returns a deposit address", async () => {
+    const { drop } = (await newDrop()).body;
+    const r = await enter(drop.id, newBuyerSecret(), "address", 1);
+    expect(r.body.depositAddress).toMatch(/^0x[0-9a-fA-F]{40}$/);
+    expect(r.body.lock).toBeUndefined();
+  });
+  it("refuses a bad refund address, a bad method, bad hashes and duplicates", async () => {
+    const { drop } = (await newDrop()).body;
+    const s = newBuyerSecret();
+    expect((await call("POST", `/api/drops/${drop.id}/entries`, { paymentHash: s.paymentHash, buyerLockHash: lockHash(1), refundAddress: chainCfg.hub, method: "wallet" })).body.error).toMatch(/Stubb's own address/);
+    expect((await call("POST", `/api/drops/${drop.id}/entries`, { paymentHash: s.paymentHash, buyerLockHash: lockHash(1), refundAddress: a(9), method: "card" })).body.error).toMatch(/method/);
+    expect((await call("POST", `/api/drops/${drop.id}/entries`, { paymentHash: "0x12", buyerLockHash: lockHash(1), refundAddress: a(9), method: "wallet" })).body.error).toMatch(/32-byte/);
+    await enter(drop.id, s, "wallet", 1);
+    expect((await enter(drop.id, s, "wallet", 2)).body.error).toMatch(/already entered/);
+  });
+  it("refuses a body that is not JSON", async () => {
+    const res = await fetch(`${base}/api/drops`, { method: "POST", body: "not json" });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("API: a whole drop through the background work", () => {
+  it("pays, holds, draws, refunds losers in USDT, and pays the organizer when the winner claims", async () => {
+    const { drop, organizerKey } = (await newDrop({ tickets: 1 })).body;
+    const buyers = [newBuyerSecret(), newBuyerSecret(), newBuyerSecret()];
+    const deposit = (await enter(drop.id, buyers[2]!, "address", 3)).body.depositAddress as string;
+    for (const [i, s] of buyers.slice(0, 2).entries()) await enter(drop.id, s, "wallet", i + 1);
+
+    // Buyers 1 and 2 lock from their wallets; buyer 3 sends the price to the deposit address.
+    for (const s of buyers.slice(0, 2)) {
+      const st = (await call("GET", `/api/entries/${s.paymentHash}`)).body;
+      expect(st).toMatchObject({ payment: "awaiting", entry: "invoiced" });
+    }
+    const terms = buyers.slice(0, 2).map((s) => store.entry(s.paymentHash)!.terms);
+    for (const x of terms) usdt.locked.add(swapKey(x));
+    usdt.balances.set(deposit.toLowerCase(), 15n * 10n ** 18n);
+    await app.tick(); // hub pays two holds, creates the deposit
+    await app.tick(); // hub pays the third hold; organizer node sees all three
+    await app.tick();
+    expect((await call("GET", `/api/drops/${drop.id}`)).body).toMatchObject({ entries: 3, odds: "1 in 3" });
+
+    expect((await call("POST", `/api/drops/${drop.id}/close`)).status).toBe(401);
+    t += 61 * 60_000;
+    expect((await call("POST", `/api/drops/${drop.id}/close`, {}, organizerKey)).body.entryListHash).toMatch(/^0x/);
+    const { winners } = (await call("POST", `/api/drops/${drop.id}/draw`, {}, organizerKey)).body;
+    expect(winners).toHaveLength(1);
+
+    await app.tick(); // losers' holds were cancelled at the draw: the hub refunds their USDT; the winner's ticket is minted
+    expect(usdt.refunded.sort()).toEqual(buyers.map((s) => s.paymentHash).filter((h) => h !== winners[0]).sort());
+
+    const winner = buyers.find((s) => s.paymentHash === winners[0])!;
+    const st = (await call("GET", `/api/entries/${winner.paymentHash}`)).body;
+    expect(st.entry).toBe("ticket");
+    tickets.claims.set(st.ticketRef, winner.preimage); // the buyer claims the ticket on CKB, revealing the secret
+    await app.tick(); // the engine settles the organizer's hold
+    await app.tick(); // the hub learns the secret from its payment and claims the USDT
+    expect(usdt.claimed).toEqual([winner.paymentHash]);
+    expect((await call("GET", `/api/entries/${winner.paymentHash}`)).body).toMatchObject({ entry: "paid", payment: "claimed" });
+
+    const report = await call("GET", `/api/drops/${drop.id}/report`, undefined, organizerKey);
+    expect(report.body).toMatchObject({ ticketsPaid: 1 });
+    expect((await call("GET", `/api/drops/${drop.id}`)).body.phase).toBe("done");
+  });
+
+  it("keeps drops and entries across a restart", async () => {
+    const { drop } = (await newDrop()).body;
+    const s = newBuyerSecret();
+    await enter(drop.id, s, "wallet", 1);
+    await new Promise<void>((r) => server.close(() => r()));
+    build(store); // a fresh engine, loaded from the same store
+    await listen();
+    expect((await call("GET", `/api/drops/${drop.id}`)).body.name).toBe("Detty Beach Night");
+    expect((await call("GET", `/api/entries/${s.paymentHash}`)).body).toMatchObject({ payment: "awaiting", entry: "invoiced" });
+  });
+});

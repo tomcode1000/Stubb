@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import type { Address, Hex } from "viem";
+import { hexToBytes, sha256Hex } from "../src/fiber/secret.js";
+import { depositTerms, type DepositTerms } from "../src/hub/deposit.js";
+import { Hub, type HubEntry, type HubFiberPort, type UsdtPort } from "../src/hub/hub.js";
+import { swapKey } from "../src/hub/usdt-leg.js";
+import type { PaymentStatus } from "../src/fiber/rpc.js";
+
+const a = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
+const hub = a(1), token = a(2), buyer = a(5), deposit = a(9);
+const PRICE = 25n * 10n ** 18n;
+const preimage = `0x${"11".repeat(32)}` as Hex;
+
+class FakeUsdt implements UsdtPort {
+  block = 1_000n;
+  locked = new Set<string>();
+  balances = new Map<string, bigint>();
+  calls: string[] = [];
+  failClaim = false;
+  async currentBlock() { return this.block; }
+  async isLocked(t: DepositTerms) { return this.locked.has(swapKey(t)); }
+  async balanceOf(x: Address) { return this.balances.get(x) ?? 0n; }
+  async createDeposit(t: DepositTerms) {
+    this.calls.push("createDeposit");
+    const bal = this.balances.get(deposit) ?? 0n;
+    if (this.block < t.lockDeadline && bal >= t.amount) this.locked.add(swapKey(t));
+    this.balances.set(deposit, 0n);
+    return "0xd0" as Hex;
+  }
+  async claim(t: DepositTerms, p: Hex) {
+    if (this.failClaim) throw new Error("rpc down");
+    if (sha256Hex(hexToBytes(p)) !== t.preimageHash) throw new Error("wrong preimage");
+    this.calls.push("claim");
+    this.locked.delete(swapKey(t));
+    return "0xc1" as Hex;
+  }
+  async refund(t: DepositTerms) {
+    this.calls.push("refund");
+    this.locked.delete(swapKey(t));
+    return "0xf1" as Hex;
+  }
+}
+
+class FakeFiber implements HubFiberPort {
+  paid: string[] = [];
+  result?: { status: PaymentStatus; preimage?: Hex };
+  async pay(invoice: string) { this.paid.push(invoice); }
+  async payment() { return this.result; }
+}
+
+function setup(method: "wallet" | "address", over: Partial<DepositTerms> = {}) {
+  const usdt = new FakeUsdt();
+  const fiber = new FakeFiber();
+  const terms = { ...depositTerms({ preimageHash: sha256Hex(hexToBytes(preimage)), amount: PRICE, token, hub, refundAddress: buyer, currentBlock: 1_000n, blockTimeSec: 0.45, payWindowSec: 900, fiberHoldSec: 9_600, marginSec: 1_800 }), ...over };
+  const entry: HubEntry = { dropId: "d1", paymentHash: terms.preimageHash, invoice: "fibt1-inv", method, terms, fiberHoldSec: 9_600, ...(method === "address" ? { depositAddress: deposit } : {}), stage: "awaiting", txs: {} };
+  const h = new Hub(usdt, fiber, { token, hub, blockTimeSec: 0.45, marginSec: 1_800 });
+  return { usdt, fiber, entry, h };
+}
+
+describe("hub: connected wallet", () => {
+  it("waits until the USDT is locked, then pays the organizer's Fiber hold once", async () => {
+    const { usdt, fiber, entry, h } = setup("wallet");
+    await h.tick([entry]);
+    expect(fiber.paid).toEqual([]);
+    usdt.locked.add(swapKey(entry.terms));
+    await h.tick([entry]);
+    await h.tick([entry]);
+    expect(fiber.paid).toEqual(["fibt1-inv"]);
+    expect(entry.stage).toBe("fiber-paid");
+  });
+  it("refuses a lock whose timelock is too short for the hold, and does not pay", async () => {
+    const { usdt, fiber, entry, h } = setup("wallet");
+    entry.terms = { ...entry.terms, timelock: entry.terms.timelock - 25_000n };
+    usdt.locked.add(swapKey(entry.terms));
+    await h.tick([entry]);
+    expect(fiber.paid).toEqual([]);
+    expect(entry.error).toMatch(/timelock/);
+  });
+  it("claims the USDT with the secret Fiber returns when the ticket is claimed", async () => {
+    const { usdt, fiber, entry, h } = setup("wallet");
+    usdt.locked.add(swapKey(entry.terms));
+    await h.tick([entry]);
+    fiber.result = { status: "Success", preimage };
+    await h.tick([entry]);
+    expect(entry).toMatchObject({ stage: "claimed", txs: { claim: "0xc1" } });
+  });
+  it("refunds the USDT when the Fiber payment fails (lost, no-show or cancelled)", async () => {
+    const { usdt, fiber, entry, h } = setup("wallet");
+    usdt.locked.add(swapKey(entry.terms));
+    await h.tick([entry]);
+    fiber.result = { status: "Failed" };
+    await h.tick([entry]);
+    expect(entry).toMatchObject({ stage: "refunded", txs: { refund: "0xf1" } });
+    expect(usdt.locked.size).toBe(0);
+  });
+  it("keeps the error and retries a failed claim on the next tick", async () => {
+    const { usdt, fiber, entry, h } = setup("wallet");
+    usdt.locked.add(swapKey(entry.terms));
+    await h.tick([entry]);
+    fiber.result = { status: "Success", preimage };
+    usdt.failClaim = true;
+    await h.tick([entry]);
+    expect(entry).toMatchObject({ stage: "fiber-paid", error: "rpc down" });
+    usdt.failClaim = false;
+    await h.tick([entry]);
+    expect(entry.stage).toBe("claimed");
+    expect(entry.error).toBeUndefined();
+  });
+  it("lapses an entry that never paid within the pay window", async () => {
+    const { usdt, fiber, entry, h } = setup("wallet");
+    usdt.block = entry.terms.lockDeadline;
+    await h.tick([entry]);
+    expect(entry.stage).toBe("lapsed");
+    expect(fiber.paid).toEqual([]);
+  });
+});
+
+describe("hub: pay by address", () => {
+  it("does nothing until the full price has arrived", async () => {
+    const { usdt, fiber, entry, h } = setup("address");
+    usdt.balances.set(deposit, PRICE - 1n);
+    await h.tick([entry]);
+    expect(usdt.calls).toEqual([]);
+    expect(fiber.paid).toEqual([]);
+  });
+  it("creates the deposit once paid in full, then pays Fiber on the next tick", async () => {
+    const { usdt, fiber, entry, h } = setup("address");
+    usdt.balances.set(deposit, PRICE);
+    await h.tick([entry]);
+    expect(entry.txs.deposit).toBe("0xd0");
+    expect(fiber.paid).toEqual([]);
+    await h.tick([entry]);
+    expect(fiber.paid).toEqual(["fibt1-inv"]);
+  });
+  it("returns a partial payment once the pay window closes", async () => {
+    const { usdt, fiber, entry, h } = setup("address");
+    usdt.balances.set(deposit, PRICE - 1n);
+    usdt.block = entry.terms.lockDeadline;
+    await h.tick([entry]);
+    expect(usdt.calls).toEqual(["createDeposit"]);
+    expect(usdt.balances.get(deposit)).toBe(0n);
+    expect(entry.stage).toBe("lapsed");
+    expect(fiber.paid).toEqual([]);
+  });
+  it("lapses quietly when nothing was sent", async () => {
+    const { usdt, entry, h } = setup("address");
+    usdt.block = entry.terms.lockDeadline + 5n;
+    await h.tick([entry]);
+    expect(usdt.calls).toEqual([]);
+    expect(entry.stage).toBe("lapsed");
+  });
+});
+
+describe("hub: tick reporting", () => {
+  it("returns only the entries that changed", async () => {
+    const one = setup("wallet");
+    const two = setup("wallet", { preimageHash: `0x${"22".repeat(32)}` });
+    one.usdt.locked.add(swapKey(one.entry.terms));
+    const h = one.h;
+    const changed = await h.tick([one.entry, two.entry]);
+    expect(changed).toEqual([one.entry]);
+  });
+});

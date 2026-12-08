@@ -109,6 +109,15 @@ export class DropEngine {
     private readonly now: () => number = Date.now,
   ) {}
 
+  /** Puts back a drop saved before a restart. */
+  load(d: Drop): void {
+    this.drops.set(d.id, d);
+  }
+
+  list(): Drop[] {
+    return [...this.drops.values()];
+  }
+
   get(id: string): Drop {
     const d = this.drops.get(id);
     if (!d) throw new Error(`no drop ${id}`);

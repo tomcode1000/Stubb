@@ -1,0 +1,220 @@
+/**
+ * The HTTP API behind the app. Plain node:http, JSON in and out, bigints as decimal strings.
+ *
+ *   POST /api/drops                      create a drop (returns the organizer key, once)
+ *   GET  /api/drops/:id                  public drop page data
+ *   POST /api/drops/:id/entries          enter: pay with wallet or pay by address
+ *   GET  /api/entries/:paymentHash       an entry's status (for the buyer's screens)
+ *   POST /api/drops/:id/close            organizer: freeze the entry list
+ *   POST /api/drops/:id/draw             organizer: draw with a Bitcoin block from after the close
+ *   GET  /api/drops/:id/report           organizer: earnings, promoters, Stubb's fee
+ * Organizer routes need "Authorization: Bearer <organizer key>". `tick` runs the background work.
+ */
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { formatUnits, parseUnits, type Address, type Hex } from "viem";
+import { commitSeed } from "../drop/draw.js";
+import type { Drop, DropEngine } from "../drop/engine.js";
+import { INVOICE_EXPIRY_SECONDS } from "../drop/fiber-port.js";
+import { depositAddress, depositTerms, refundAddressProblems } from "../hub/deposit.js";
+import type { Hub, HubEntry } from "../hub/hub.js";
+import { EVENT_KINDS } from "../studio/themes.js";
+import type { Store } from "./store.js";
+
+const HOUR = 3_600_000;
+const USDT_DECIMALS = 18;
+const HASH = /^0x[0-9a-f]{64}$/;
+
+export interface AppDeps {
+  engine: DropEngine;
+  hub: Hub;
+  store: Store;
+  chain: { token: Address; swap: Address; factory: Address; hub: Address; blockTimeSec: number; currentBlock(): Promise<bigint> };
+  /** What the organizer receives over Fiber for one ticket, fixed when the drop is published. */
+  fiberPriceFor(priceUsdt: bigint): Promise<bigint>;
+  /** A Bitcoin block hash mined after the close (the draw's outside randomness). */
+  bitcoinBlockHash(): Promise<Hex>;
+  channels: number;
+  payWindowSec: number;
+  marginSec: number;
+  now?: () => number;
+}
+
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+const str = (v: unknown, name: string, max = 80): string => {
+  if (typeof v !== "string" || !v.trim() || v.length > max) throw new HttpError(400, `${name} must be text of 1-${max} characters`);
+  return v.trim();
+};
+const int = (v: unknown, name: string, min: number, max: number): number => {
+  if (!Number.isInteger(v) || (v as number) < min || (v as number) > max) throw new HttpError(400, `${name} must be a whole number from ${min} to ${max}`);
+  return v as number;
+};
+
+async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
+  let raw = "";
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 16_384) throw new HttpError(413, "request too large");
+  }
+  if (!raw) return {};
+  try {
+    const v = JSON.parse(raw);
+    if (v && typeof v === "object" && !Array.isArray(v)) return v;
+  } catch {
+    /* fall through */
+  }
+  throw new HttpError(400, "body must be a JSON object");
+}
+
+/** What anyone may see about a drop. */
+export function publicDrop(d: Drop, priceUsdt: bigint, kind: string) {
+  const entries = d.entries.filter((e) => e.state !== "invoiced" && e.state !== "unpaid").length;
+  return {
+    id: d.id, name: d.name, kind, phase: d.phase, tickets: d.tickets, waitlist: d.waitlist,
+    priceUsdt: formatUnits(priceUsdt, USDT_DECIMALS), entries,
+    odds: entries > d.tickets ? `1 in ${Math.round((entries / d.tickets) * 10) / 10}` : "every entry wins",
+    opensAt: d.opensAt, closesAt: d.closesAt, seedCommitment: d.seedCommitment,
+    promoters: Object.keys(d.promoters),
+    draw: d.draw ? { ...d.draw, verify: `npm run verify:draw` } : undefined,
+  };
+}
+
+const json = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x));
+
+export function createApp(deps: AppDeps) {
+  const { engine, store } = deps;
+  const now = deps.now ?? Date.now;
+
+  const drop = (id: string) => {
+    const meta = store.meta(id);
+    if (!meta) throw new HttpError(404, "no such drop");
+    return { d: engine.get(id), meta };
+  };
+  const organizer = (req: IncomingMessage, id: string) => {
+    const { meta } = drop(id);
+    const key = (req.headers.authorization ?? "").replace(/^Bearer /, "");
+    const a = Buffer.from(sha(key)), b = Buffer.from(meta.organizerKeyHash);
+    if (!key || a.length !== b.length || !timingSafeEqual(a, b)) throw new HttpError(401, "organizer key required");
+  };
+
+  async function create(b: Record<string, unknown>) {
+    const name = str(b.name, "name", 40);
+    const kind = str(b.kind, "kind", 20);
+    if (!(EVENT_KINDS as readonly string[]).includes(kind)) throw new HttpError(400, `kind must be one of ${EVENT_KINDS.join(", ")}`);
+    let priceUsdt: bigint;
+    try {
+      priceUsdt = parseUnits(str(b.priceUsdt, "priceUsdt", 16), USDT_DECIMALS);
+    } catch {
+      throw new HttpError(400, "priceUsdt must be a number like \"14.77\"");
+    }
+    if (priceUsdt <= 0n) throw new HttpError(400, "priceUsdt must be positive");
+    const id = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "drop"}-${randomBytes(3).toString("hex")}`;
+    const seed = `0x${randomBytes(32).toString("hex")}` as Hex;
+    const organizerKey = randomBytes(24).toString("base64url");
+    const d = engine.create({
+      id, name, price: await deps.fiberPriceFor(priceUsdt), tickets: int(b.tickets, "tickets", 1, 10_000),
+      timing: { entryWindowMs: int(b.entryWindowMinutes, "entryWindowMinutes", 2, 14 * 24 * 60) * 60_000, drawBufferMs: 2 * HOUR, claimWindowMs: int(b.claimWindowHours ?? 24, "claimWindowHours", 1, 72) * HOUR, settleMarginMs: 2 * HOUR },
+      channels: deps.channels, seedCommitment: commitSeed(seed),
+      waitlist: b.waitlist === undefined ? 0 : int(b.waitlist, "waitlist", 0, 10_000),
+      promoters: (b.promoters ?? {}) as Record<string, number>,
+    });
+    store.saveDrop(d, { seed, organizerKeyHash: sha(organizerKey), priceUsdt, ticketKind: kind, createdAt: now() });
+    return { drop: publicDrop(d, priceUsdt, kind), organizerKey };
+  }
+
+  async function enter(id: string, b: Record<string, unknown>) {
+    const { d, meta } = drop(id);
+    const paymentHash = str(b.paymentHash, "paymentHash", 66) as Hex;
+    const buyerLockHash = str(b.buyerLockHash, "buyerLockHash", 66) as Hex;
+    if (!HASH.test(paymentHash) || !HASH.test(buyerLockHash)) throw new HttpError(400, "paymentHash and buyerLockHash must be 32-byte hex");
+    const method = b.method === "address" ? "address" : b.method === "wallet" ? "wallet" : undefined;
+    if (!method) throw new HttpError(400, "method must be \"wallet\" or \"address\"");
+    const refundAddress = str(b.refundAddress, "refundAddress", 42) as Address;
+    const { token, swap, factory, hub } = deps.chain;
+    const problems = refundAddressProblems(refundAddress, { hub, token, swap, factory });
+    if (problems.length) throw new HttpError(400, `refund address: ${problems.join("; ")}`);
+    const invoice = await engine.enter(id, { paymentHash, buyerLockHash, ...(typeof b.promoter === "string" ? { promoter: b.promoter } : {}) });
+    const secondsLeft = Math.max(60, Math.floor((d.closesAt - now()) / 1000));
+    const fiberHoldSec = d.holdMs / 1000 + INVOICE_EXPIRY_SECONDS;
+    const terms = depositTerms({
+      preimageHash: paymentHash, amount: meta.priceUsdt, token, hub, refundAddress,
+      currentBlock: await deps.chain.currentBlock(), blockTimeSec: deps.chain.blockTimeSec,
+      payWindowSec: Math.min(deps.payWindowSec, secondsLeft), fiberHoldSec, marginSec: deps.marginSec,
+    });
+    const entry: HubEntry = { dropId: id, paymentHash, invoice, method, terms, fiberHoldSec, ...(method === "address" ? { depositAddress: depositAddress(factory, swap, terms) } : {}), stage: "awaiting", txs: {} };
+    store.saveEntry(entry);
+    store.saveDrop(d);
+    return {
+      method, amount: formatUnits(terms.amount, USDT_DECIMALS), token, network: "BNB Smart Chain (BEP-20)",
+      payBeforeBlock: terms.lockDeadline,
+      ...(method === "address"
+        ? { depositAddress: entry.depositAddress }
+        : { lock: { contract: swap, preimageHash: paymentHash, amount: terms.amount, tokenAddress: token, claimAddress: hub, timelock: terms.timelock } }),
+    };
+  }
+
+  async function status(paymentHash: string) {
+    const h = store.entry(paymentHash);
+    if (!h) throw new HttpError(404, "no such entry");
+    const e = engine.get(h.dropId).entries.find((x) => x.paymentHash === paymentHash);
+    return { dropId: h.dropId, method: h.method, payment: h.stage, entry: e?.state, ticketNo: e?.ticketNo, ticketRef: e?.ticketRef, depositAddress: h.depositAddress, txs: h.txs };
+  }
+
+  async function route(req: IncomingMessage): Promise<unknown> {
+    const url = new URL(req.url ?? "/", "http://x");
+    const parts = url.pathname.split("/").filter(Boolean);
+    if (parts[0] !== "api") throw new HttpError(404, "not found");
+    const [, res, id, action] = parts;
+    if (req.method === "POST" && res === "drops" && !id) return create(await body(req));
+    if (req.method === "GET" && res === "drops" && id && !action) {
+      const { d, meta } = drop(id);
+      return publicDrop(d, meta.priceUsdt, meta.ticketKind);
+    }
+    if (req.method === "POST" && res === "drops" && id && action === "entries") return enter(id, await body(req));
+    if (req.method === "GET" && res === "entries" && id) return status(id);
+    if (res === "drops" && id && ["close", "draw", "report"].includes(action ?? "")) {
+      organizer(req, id);
+      if (req.method === "POST" && action === "close") return { entryListHash: await engine.close(id) };
+      if (req.method === "POST" && action === "draw") {
+        const winners = await engine.draw(id, drop(id).meta.seed, await deps.bitcoinBlockHash());
+        return { winners, draw: engine.get(id).draw };
+      }
+      if (req.method === "GET" && action === "report") return engine.report(id);
+    }
+    throw new HttpError(404, "not found");
+  }
+
+  const handler = async (req: IncomingMessage, res: ServerResponse) => {
+    let status = 200, out: unknown;
+    try {
+      out = await route(req);
+      const id = new URL(req.url ?? "/", "http://x").pathname.split("/")[3];
+      if (id && store.meta(id)) store.saveDrop(engine.get(id));
+    } catch (e) {
+      status = e instanceof HttpError ? e.status : 400;
+      out = { error: e instanceof Error ? e.message : String(e) };
+    }
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(json(out));
+  };
+
+  /** Background work, run every few seconds: payments, holds, the work after a draw, deadlines. */
+  async function tick(): Promise<void> {
+    const open = store.openEntries();
+    for (const e of await deps.hub.tick(open)) store.saveEntry(e);
+    for (const d of engine.list()) {
+      if (d.phase === "open") await engine.refresh(d.id);
+      if (d.phase === "closed") await engine.enforceSeedDeadline(d.id);
+      if (d.phase === "drawn") await engine.advance(d.id);
+      store.saveDrop(d);
+    }
+  }
+
+  return { handler, tick };
+}

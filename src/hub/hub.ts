@@ -1,0 +1,118 @@
+/**
+ * Stubb's hub as a service: it turns a buyer's USDT into the organizer's Fiber payment, one entry at a
+ * time, and never holds anyone's money outright (the USDT stays in ERC20Swap under the buyer's hash).
+ *
+ * For each entry, `tick` moves it one step:
+ *   awaiting   → the buyer's USDT arrives. Pay by address: the hub creates the deposit once it is paid
+ *                in full. Then, if the lock passes `lockProblems`, the hub pays the organizer's Fiber hold.
+ *   fiber-paid → the Fiber payment ends. Success hands the hub the buyer's secret, which claims the USDT.
+ *                Failure (the organizer cancelled: lost, no-show or cancelled drop) refunds the USDT.
+ *   lapsed     → the pay window closed without a full payment. Anything sent to a deposit address goes back.
+ * Chains are behind ports so every rule is testable without a network.
+ */
+import type { Address, Hex } from "viem";
+import type { PaymentStatus } from "../fiber/rpc.js";
+import type { DepositTerms } from "./deposit.js";
+import { lockProblems, type LockPolicy } from "./usdt-leg.js";
+
+export interface UsdtPort {
+  currentBlock(): Promise<bigint>;
+  isLocked(t: DepositTerms): Promise<boolean>;
+  balanceOf(address: Address): Promise<bigint>;
+  /** Creates the entry's deposit: it locks if paid in full before the deadline, else returns the money. */
+  createDeposit(t: DepositTerms): Promise<Hex>;
+  claim(t: DepositTerms, preimage: Hex): Promise<Hex>;
+  /** Hub-signed refund, submitted by the hub, so the buyer signs nothing. */
+  refund(t: DepositTerms): Promise<Hex>;
+}
+
+export interface HubFiberPort {
+  pay(invoice: string): Promise<void>;
+  payment(paymentHash: Hex): Promise<{ status: PaymentStatus; preimage?: Hex } | undefined>;
+}
+
+export type Stage = "awaiting" | "fiber-paid" | "claimed" | "refunded" | "lapsed";
+
+export interface HubEntry {
+  dropId: string;
+  paymentHash: Hex;
+  invoice: string;
+  method: "wallet" | "address";
+  /** The lock the entry must make. For pay by address, also where the buyer sends the money. */
+  terms: DepositTerms;
+  depositAddress?: Address;
+  /** The Fiber hold's length from when the hub pays it; the terms' timelock was set from this same number. */
+  fiberHoldSec: number;
+  stage: Stage;
+  txs: Partial<Record<"deposit" | "claim" | "refund", Hex>>;
+  error?: string;
+}
+
+export interface HubConfig {
+  token: Address;
+  hub: Address;
+  blockTimeSec: number;
+  marginSec: number;
+}
+
+export class Hub {
+  constructor(
+    private readonly usdt: UsdtPort,
+    private readonly fiber: HubFiberPort,
+    private readonly cfg: HubConfig,
+  ) {}
+
+  /** Moves every entry one step; returns the entries that changed. Errors are kept on the entry and retried. */
+  async tick(entries: HubEntry[]): Promise<HubEntry[]> {
+    const changed: HubEntry[] = [];
+    const block = await this.usdt.currentBlock();
+    for (const e of entries) {
+      const before = `${e.stage}|${e.error ?? ""}|${Object.keys(e.txs).length}`;
+      try {
+        await this.step(e, block);
+        delete e.error;
+      } catch (err) {
+        e.error = err instanceof Error ? err.message : String(err);
+      }
+      if (`${e.stage}|${e.error ?? ""}|${Object.keys(e.txs).length}` !== before) changed.push(e);
+    }
+    return changed;
+  }
+
+  private policy(e: HubEntry, block: bigint): LockPolicy {
+    return { token: this.cfg.token, hub: this.cfg.hub, amount: e.terms.amount, currentBlock: block, blockTimeSec: this.cfg.blockTimeSec, fiberHoldSec: e.fiberHoldSec, marginSec: this.cfg.marginSec };
+  }
+
+  private async step(e: HubEntry, block: bigint): Promise<void> {
+    if (e.stage === "awaiting") {
+      if (await this.usdt.isLocked(e.terms)) {
+        const problems = lockProblems(e.terms, this.policy(e, block));
+        if (problems.length) throw new Error(`lock refused: ${problems.join("; ")}`);
+        await this.fiber.pay(e.invoice);
+        e.stage = "fiber-paid";
+        return;
+      }
+      if (e.method === "address" && !e.txs.deposit && (await this.usdt.balanceOf(e.depositAddress!)) >= e.terms.amount && block < e.terms.lockDeadline) {
+        e.txs.deposit = await this.usdt.createDeposit(e.terms); // locks; the next tick pays Fiber
+        return;
+      }
+      if (block >= e.terms.lockDeadline) {
+        // Too late to lock: a deposit created now sends whatever arrived back to the buyer.
+        if (e.method === "address" && !e.txs.deposit && (await this.usdt.balanceOf(e.depositAddress!)) > 0n) e.txs.deposit = await this.usdt.createDeposit(e.terms);
+        e.stage = "lapsed";
+      }
+      return;
+    }
+    if (e.stage === "fiber-paid") {
+      const p = await this.fiber.payment(e.paymentHash);
+      if (p?.status === "Success") {
+        if (!p.preimage) throw new Error("Fiber payment succeeded without a preimage");
+        e.txs.claim = await this.usdt.claim(e.terms, p.preimage);
+        e.stage = "claimed";
+      } else if (p?.status === "Failed") {
+        e.txs.refund = await this.usdt.refund(e.terms);
+        e.stage = "refunded";
+      }
+    }
+  }
+}
