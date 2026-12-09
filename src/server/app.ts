@@ -7,7 +7,7 @@
  *   GET  /api/entries/:paymentHash       an entry's status (for the buyer's screens)
  *   POST /api/drops/:id/close            organizer: freeze the entry list
  *   POST /api/drops/:id/draw             organizer: draw with a Bitcoin block from after the close
- *   GET  /api/drops/:id/report           organizer: earnings, promoters, Stubb's fee
+ *   GET  /api/drops/:id/report           organizer: earnings, promoters, Stubb's fee and guarantee
  *   POST /api/drops/:id/checkin          organizer (gate staff): admit a ticket holder
  * Organizer routes need "Authorization: Bearer <organizer key>". `tick` runs the background work.
  */
@@ -15,17 +15,24 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { formatUnits, parseUnits, type Address, type Hex } from "viem";
 import { commitSeed } from "../drop/draw.js";
-import type { Drop, DropEngine } from "../drop/engine.js";
+import { guaranteeFor, type Drop, type DropEngine } from "../drop/engine.js";
 import { INVOICE_EXPIRY_SECONDS } from "../drop/fiber-port.js";
 import { depositAddress, depositTerms, refundAddressProblems } from "../hub/deposit.js";
 import { admit, type CheckinRule, type TxView } from "../gate/checkin.js";
 import type { Hub, HubEntry } from "../hub/hub.js";
 import { EVENT_KINDS } from "../studio/themes.js";
-import type { Store } from "./store.js";
+import type { DropMeta, Store } from "./store.js";
 
 const HOUR = 3_600_000;
 const USDT_DECIMALS = 18;
 const HASH = /^0x[0-9a-f]{64}$/;
+const CENT = 10n ** 16n; // one cent of USDT
+
+/** What a buyer pays at checkout, as two lines: the ticket and the guarantee (zero if the organizer absorbs it). */
+export function checkout(meta: Pick<DropMeta, "priceUsdt" | "guaranteeUsdt" | "guaranteePaidBy">) {
+  const guarantee = meta.guaranteePaidBy === "buyer" ? (meta.guaranteeUsdt ?? 0n) : 0n;
+  return { ticket: meta.priceUsdt, guarantee, total: meta.priceUsdt + guarantee };
+}
 
 export interface AppDeps {
   engine: DropEngine;
@@ -81,11 +88,14 @@ async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
 }
 
 /** What anyone may see about a drop. */
-export function publicDrop(d: Drop, priceUsdt: bigint, kind: string) {
+export function publicDrop(d: Drop, meta: DropMeta) {
+  const pay = checkout(meta);
   const entries = d.entries.filter((e) => e.state !== "invoiced" && e.state !== "unpaid").length;
   return {
-    id: d.id, name: d.name, kind, phase: d.phase, tickets: d.tickets, waitlist: d.waitlist,
-    priceUsdt: formatUnits(priceUsdt, USDT_DECIMALS), entries,
+    id: d.id, name: d.name, kind: meta.ticketKind, phase: d.phase, tickets: d.tickets, waitlist: d.waitlist,
+    priceUsdt: formatUnits(meta.priceUsdt, USDT_DECIMALS),
+    checkout: { ticket: formatUnits(pay.ticket, USDT_DECIMALS), guarantee: formatUnits(pay.guarantee, USDT_DECIMALS), total: formatUnits(pay.total, USDT_DECIMALS), guaranteePaidBy: meta.guaranteePaidBy ?? "organizer" },
+    entries,
     odds: entries > d.tickets ? `1 in ${Math.round((entries / d.tickets) * 10) / 10}` : "every entry wins",
     opensAt: d.opensAt, closesAt: d.closesAt, seedCommitment: d.seedCommitment,
     promoters: Object.keys(d.promoters),
@@ -123,12 +133,17 @@ export function createApp(deps: AppDeps) {
       throw new HttpError(400, "priceUsdt must be a number like \"14.77\"");
     }
     if (priceUsdt <= 0n) throw new HttpError(400, "priceUsdt must be positive");
+    const guaranteePaidBy = b.guaranteePaidBy === undefined || b.guaranteePaidBy === "buyer" ? "buyer" : b.guaranteePaidBy === "organizer" ? "organizer" : undefined;
+    if (!guaranteePaidBy) throw new HttpError(400, "guaranteePaidBy must be \"buyer\" or \"organizer\"");
+    const guaranteeUsdt = guaranteeFor(priceUsdt, CENT);
+    // The organizer is paid over Fiber for the ticket price, less the guarantee if they absorb it.
+    const organizerUsdt = guaranteePaidBy === "organizer" ? priceUsdt - guaranteeUsdt : priceUsdt;
     const id = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "drop"}-${randomBytes(3).toString("hex")}`;
     const seed = `0x${randomBytes(32).toString("hex")}` as Hex;
     const organizerKey = randomBytes(24).toString("base64url");
     const claimWindowMs = int(b.claimWindowHours ?? 24, "claimWindowHours", 1, 72) * HOUR;
     const d = engine.create({
-      id, name, price: await deps.fiberPriceFor(priceUsdt), tickets: int(b.tickets, "tickets", 1, 10_000),
+      id, name, price: await deps.fiberPriceFor(organizerUsdt), tickets: int(b.tickets, "tickets", 1, 10_000),
       timing: { entryWindowMs: int(b.entryWindowMinutes, "entryWindowMinutes", 2, 14 * 24 * 60) * 60_000, drawBufferMs: 2 * HOUR, claimWindowMs, settleMarginMs: 2 * HOUR },
       channels: deps.channels, seedCommitment: commitSeed(seed),
       waitlist: b.waitlist === undefined ? 0 : int(b.waitlist, "waitlist", 0, 10_000),
@@ -136,8 +151,9 @@ export function createApp(deps: AppDeps) {
     });
     const date = b.date === undefined ? undefined : str(b.date, "date", 32);
     const venue = b.venue === undefined ? undefined : str(b.venue, "venue", 40);
-    store.saveDrop(d, { seed, organizerKeyHash: sha(organizerKey), priceUsdt, ticketKind: kind, claimWindowMs, ...(date ? { date } : {}), ...(venue ? { venue } : {}), createdAt: now() });
-    return { drop: publicDrop(d, priceUsdt, kind), organizerKey };
+    const meta: DropMeta = { seed, organizerKeyHash: sha(organizerKey), priceUsdt, guaranteeUsdt, guaranteePaidBy, ticketKind: kind, claimWindowMs, ...(date ? { date } : {}), ...(venue ? { venue } : {}), createdAt: now() };
+    store.saveDrop(d, meta);
+    return { drop: publicDrop(d, meta), organizerKey };
   }
 
   async function enter(id: string, b: Record<string, unknown>) {
@@ -155,7 +171,7 @@ export function createApp(deps: AppDeps) {
     const secondsLeft = Math.max(60, Math.floor((d.closesAt - now()) / 1000));
     const fiberHoldSec = d.holdMs / 1000 + INVOICE_EXPIRY_SECONDS;
     const terms = depositTerms({
-      preimageHash: paymentHash, amount: meta.priceUsdt, token, hub, refundAddress,
+      preimageHash: paymentHash, amount: checkout(meta).total, token, hub, refundAddress,
       currentBlock: await deps.chain.currentBlock(), blockTimeSec: deps.chain.blockTimeSec,
       payWindowSec: Math.min(deps.payWindowSec, secondsLeft), fiberHoldSec, marginSec: deps.marginSec,
     });
@@ -163,7 +179,9 @@ export function createApp(deps: AppDeps) {
     store.saveEntry(entry);
     store.saveDrop(d);
     return {
-      method, amount: formatUnits(terms.amount, USDT_DECIMALS), token, network: "BNB Smart Chain (BEP-20)",
+      method, amount: formatUnits(terms.amount, USDT_DECIMALS),
+      lines: { ticket: formatUnits(checkout(meta).ticket, USDT_DECIMALS), guarantee: formatUnits(checkout(meta).guarantee, USDT_DECIMALS) },
+      token, network: "BNB Smart Chain (BEP-20)",
       payBeforeBlock: terms.lockDeadline,
       ...(method === "address"
         ? { depositAddress: entry.depositAddress }
@@ -209,7 +227,7 @@ export function createApp(deps: AppDeps) {
     if (req.method === "POST" && res === "drops" && !id) return create(await body(req));
     if (req.method === "GET" && res === "drops" && id && !action) {
       const { d, meta } = drop(id);
-      return publicDrop(d, meta.priceUsdt, meta.ticketKind);
+      return publicDrop(d, meta);
     }
     if (req.method === "POST" && res === "drops" && id && action === "entries") return enter(id, await body(req));
     if (req.method === "GET" && res === "entries" && id) return status(id);
@@ -220,7 +238,12 @@ export function createApp(deps: AppDeps) {
         const winners = await engine.draw(id, drop(id).meta.seed, await deps.bitcoinBlockHash());
         return { winners, draw: engine.get(id).draw };
       }
-      if (req.method === "GET" && action === "report") return engine.report(id);
+      if (req.method === "GET" && action === "report") {
+        const r = engine.report(id);
+        const meta = drop(id).meta;
+        const guarantee = (meta.guaranteeUsdt ?? 0n) * BigInt(r.ticketsPaid);
+        return { ...r, guarantee: { paidBy: meta.guaranteePaidBy ?? "organizer", perTicketUsdt: formatUnits(meta.guaranteeUsdt ?? 0n, USDT_DECIMALS), totalUsdt: formatUnits(guarantee, USDT_DECIMALS) } };
+      }
       if (req.method === "POST" && action === "checkin") return checkin(id, await body(req));
     }
     throw new HttpError(404, "not found");

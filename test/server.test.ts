@@ -78,13 +78,14 @@ class FakeUsdt implements UsdtPort {
 }
 
 let gate: FakeGate;
+let fiberPrices: bigint[];
 let t: number, fiber: FakeFiber, tickets: FakeTickets, usdt: FakeUsdt, store: Store, server: Server, base: string, app: ReturnType<typeof createApp>;
 
 function build(existing?: Store) {
   store = existing ?? new Store(":memory:");
   const engine = new DropEngine(fiber, tickets, () => t); // createApp loads saved drops into it
   const hub = new Hub(usdt, fiber, { token: chainCfg.token, hub: chainCfg.hub, blockTimeSec: 0.45, marginSec: 1_800 });
-  app = createApp({ engine, hub, store, chain: chainCfg, fiberPriceFor: async (p) => p / 10n ** 10n, bitcoinBlockHash: async () => BLOCK, channels: 1, payWindowSec: 900, marginSec: 1_800, now: () => t, gate });
+  app = createApp({ engine, hub, store, chain: chainCfg, fiberPriceFor: async (p) => (fiberPrices.push(p), p / 10n ** 10n), bitcoinBlockHash: async () => BLOCK, channels: 1, payWindowSec: 900, marginSec: 1_800, now: () => t, gate });
 }
 
 async function listen() {
@@ -107,6 +108,7 @@ beforeEach(async () => {
   tickets = new FakeTickets();
   usdt = new FakeUsdt();
   gate = new FakeGate();
+  fiberPrices = [];
   build();
   await listen();
 });
@@ -121,6 +123,19 @@ describe("API: creating a drop", () => {
     const pub = await call("GET", `/api/drops/${r.body.drop.id}`);
     expect(JSON.stringify(pub.body)).not.toMatch(/seed"|organizerKey/);
     expect(pub.body.seedCommitment).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+  it("shows the checkout as two lines: the ticket and the 3% guarantee", async () => {
+    const r = await newDrop({ priceUsdt: "20" });
+    expect(r.body.drop.checkout).toEqual({ ticket: "20", guarantee: "0.6", total: "20.6", guaranteePaidBy: "buyer" });
+    expect(fiberPrices.at(-1)).toBe(20n * 10n ** 18n); // the organizer is paid the full ticket price
+  });
+  it("lets the organizer absorb the guarantee: the buyer pays the ticket price, the organizer gets 97%", async () => {
+    const r = await newDrop({ priceUsdt: "20", guaranteePaidBy: "organizer" });
+    expect(r.body.drop.checkout).toEqual({ ticket: "20", guarantee: "0", total: "20", guaranteePaidBy: "organizer" });
+    expect(fiberPrices.at(-1)).toBe(194n * 10n ** 17n);
+    const e = await enter(r.body.drop.id, newBuyerSecret(), "wallet", 1);
+    expect(e.body).toMatchObject({ amount: "20", lines: { ticket: "20", guarantee: "0" } });
+    expect((await newDrop({ guaranteePaidBy: "nobody" })).body.error).toMatch(/guaranteePaidBy/);
   });
   it("refuses bad drops with a reason", async () => {
     expect((await newDrop({ kind: "wedding" })).body.error).toMatch(/kind must be one of/);
@@ -137,7 +152,9 @@ describe("API: entering", () => {
     const { drop } = (await newDrop()).body;
     const r = await enter(drop.id, newBuyerSecret(), "wallet", 1);
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ method: "wallet", amount: "14.77", network: "BNB Smart Chain (BEP-20)" });
+    // 14.77 ticket + 3% guarantee (0.4431, rounded up to the cent): one lock for the total.
+    expect(r.body).toMatchObject({ method: "wallet", amount: "15.22", lines: { ticket: "14.77", guarantee: "0.45" }, network: "BNB Smart Chain (BEP-20)" });
+    expect(r.body.lock.amount).toBe("15220000000000000000");
     expect(r.body.lock).toMatchObject({ contract: chainCfg.swap, claimAddress: chainCfg.hub });
   });
   it("pay by address: returns a deposit address", async () => {
@@ -175,7 +192,7 @@ describe("API: a whole drop through the background work", () => {
     }
     const terms = buyers.slice(0, 2).map((s) => store.entry(s.paymentHash)!.terms);
     for (const x of terms) usdt.locked.add(swapKey(x));
-    usdt.balances.set(deposit.toLowerCase(), 15n * 10n ** 18n);
+    usdt.balances.set(deposit.toLowerCase(), 1522n * 10n ** 16n); // ticket + guarantee
     await app.tick(); // hub pays two holds, creates the deposit
     await app.tick(); // hub pays the third hold; organizer node sees all three
     await app.tick();
@@ -200,7 +217,7 @@ describe("API: a whole drop through the background work", () => {
     expect((await call("GET", `/api/entries/${winner.paymentHash}`)).body).toMatchObject({ entry: "paid", payment: "claimed" });
 
     const report = await call("GET", `/api/drops/${drop.id}/report`, undefined, organizerKey);
-    expect(report.body).toMatchObject({ ticketsPaid: 1 });
+    expect(report.body).toMatchObject({ ticketsPaid: 1, guarantee: { paidBy: "buyer", perTicketUsdt: "0.45", totalUsdt: "0.45" } });
     expect((await call("GET", `/api/drops/${drop.id}`)).body.phase).toBe("done");
 
     // At the door: the gate admits the ticket once, and only with a check-in that returns its CKB.

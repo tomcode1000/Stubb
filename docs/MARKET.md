@@ -86,7 +86,7 @@ and brand drops.
 | Line | Price | Who pays | Status |
 |---|---|---|---|
 | **Organizer fee** | 2% of each paid ticket | Organizer | Built (`STUBB_FEE_BPS`, `DropEngine.report`) |
-| **Ticket guarantee** | 3% of each paid ticket, one line at checkout | Buyer (the organizer may absorb it) | **Proposed** |
+| **Ticket guarantee** | 3% of each paid ticket, one line at checkout, rounded up to the cent | Buyer (the organizer may absorb it) | Built (`GUARANTEE_BPS`; the API shows it as its own checkout line and in the organizer's report) |
 | **Stubb Pro** | $19 a month: unlimited AI ticket designs, the Stubb agent, promoter links and earnings reports | Organizers who run drops often | **Proposed** |
 | **Launch drops** | 0.5% of the money raised, minimum $5,000 | Token projects, sneaker and merch drops | **Proposed**; same engine, larger sales |
 | **Capped resale** | 5% of each resale, at no more than face value | Reseller | Later (2028) |

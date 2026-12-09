@@ -14,7 +14,11 @@ const decode = <T>(s: string): T => JSON.parse(s, (_k, x) => (x && typeof x === 
 export interface DropMeta {
   seed: `0x${string}`;
   organizerKeyHash: string;
+  /** The ticket price the organizer set. */
   priceUsdt: bigint;
+  /** The 3% ticket guarantee on that price, and who pays it. Absent on drops made before it existed. */
+  guaranteeUsdt?: bigint;
+  guaranteePaidBy?: "buyer" | "organizer";
   ticketKind: string;
   /** Printed on the ticket. */
   date?: string;

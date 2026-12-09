@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-08T20:04:53.369Z",
-  "tests": 241,
-  "passing": 241,
+  "generatedAt": "2026-12-09T12:25:59.803Z",
+  "tests": 246,
+  "passing": 246,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 228,
+      "passing": 233,
       "failing": 0
     },
     "rust": {
@@ -19,7 +19,7 @@
     "test/checkin.test.ts": 7,
     "test/deposit.test.ts": 8,
     "test/draw.test.ts": 14,
-    "test/engine.test.ts": 33,
+    "test/engine.test.ts": 36,
     "test/fairness.test.ts": 6,
     "test/fiber-port.test.ts": 4,
     "test/hex.test.ts": 3,
@@ -29,7 +29,7 @@
     "test/rpc.test.ts": 14,
     "test/rules.test.ts": 6,
     "test/secret.test.ts": 7,
-    "test/server.test.ts": 9,
+    "test/server.test.ts": 11,
     "test/studio.test.ts": 28,
     "test/ticket-record.test.ts": 6,
     "test/ticket.test.ts": 14,

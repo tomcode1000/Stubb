@@ -88,6 +88,19 @@ export interface CreateDrop {
 
 /** Stubb's fee: 2% of each ticket that is claimed and paid. Losing and refunded entries pay nothing. */
 export const STUBB_FEE_BPS = 200;
+/**
+ * The ticket guarantee: 3% of the ticket price, one line at checkout, for ticket-or-refund. Paid by the buyer
+ * unless the organizer absorbs it. Taken only when a ticket is paid: a losing or refunded entry gets it back.
+ */
+export const GUARANTEE_BPS = 300;
+
+/** The guarantee on `price`, rounded UP to `unit` (a cent, in the price's own units). */
+export function guaranteeFor(price: bigint, unit: bigint): bigint {
+  if (price <= 0n || unit <= 0n) throw new RangeError("price and unit must be positive");
+  const exact = price * BigInt(GUARANTEE_BPS);
+  const step = unit * 10_000n;
+  return ((exact + step - 1n) / step) * unit;
+}
 const MAX_PROMOTER_BPS = 3_000;
 const HASH = /^0x[0-9a-f]{64}$/;
 const PROMOTER = /^[a-z0-9-]{2,24}$/;

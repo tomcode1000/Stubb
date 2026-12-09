@@ -3,7 +3,7 @@ import type { Hex } from "../src/fiber/hex.js";
 import type { InvoiceStatus } from "../src/fiber/rpc.js";
 import { newBuyerSecret, type BuyerSecret } from "../src/fiber/secret.js";
 import { commitSeed, draw, entryListHash } from "../src/drop/draw.js";
-import { DropEngine, type CreateDrop, type FiberPort, type TicketPort } from "../src/drop/engine.js";
+import { DropEngine, GUARANTEE_BPS, guaranteeFor, type CreateDrop, type FiberPort, type TicketPort } from "../src/drop/engine.js";
 
 const HOUR = 3_600_000;
 const SEED = `0x${"11".repeat(32)}` as Hex;
@@ -446,5 +446,22 @@ describe("promoter links and the drop report", () => {
     expect(() => engine.create(drop({ promoters: { "Has Space": 100 } }))).toThrow(/promoter code/);
     expect(() => engine.create(drop({ promoters: { ok: 3_001 } }))).toThrow(/commission/);
     expect(() => engine.create(drop({ promoters: { ok: -1 } }))).toThrow(/commission/);
+  });
+});
+
+describe("ticket guarantee (3%)", () => {
+  const CENT = 10n ** 16n;
+  it("is 3% of the price", () => {
+    expect(GUARANTEE_BPS).toBe(300);
+    expect(guaranteeFor(20n * 10n ** 18n, CENT)).toBe(60n * CENT);
+  });
+  it("rounds up to the cent, never down", () => {
+    expect(guaranteeFor(1477n * CENT, CENT)).toBe(45n * CENT); // 0.4431 -> 0.45
+    expect(guaranteeFor(1n * CENT, CENT)).toBe(1n * CENT); // 0.0003 -> 0.01
+    expect(guaranteeFor(100n * CENT, CENT)).toBe(3n * CENT); // exact stays exact
+  });
+  it("refuses a zero price or unit", () => {
+    expect(() => guaranteeFor(0n, CENT)).toThrow(RangeError);
+    expect(() => guaranteeFor(CENT, 0n)).toThrow(RangeError);
   });
 });
