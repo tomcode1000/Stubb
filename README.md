@@ -1,29 +1,31 @@
 # Stubb
 
 ![tests](https://img.shields.io/badge/tests-295%20passing-brightgreen)
-![devnet proofs](https://img.shields.io/badge/devnet%20proofs-6%20of%206-brightgreen)
+![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 ![USDT on BSC testnet](https://img.shields.io/badge/USDT%20on%20BSC%20testnet-pass-brightgreen)
 ![Fiber testnet drop](https://img.shields.io/badge/Fiber%20public%20testnet%20drop-pass-brightgreen)
 
-**Ticket-or-refund checkout for events, on Fiber.** Buyers never send money to a promoter and hope:
-their payment is held until they hold a real ticket, or it comes back. The ticket is an on-chain item
-claimed with the same secret that pays, so it can't be faked, sold twice or oversold, and there is no
-bank alert to forge. When demand beats supply, a draw nobody can rig decides who gets in.
+**Ticketing where nobody has to go first.** When you buy a ticket from someone you don't know, somebody
+pays first and hopes: today it's the fan, which is where fake tickets and fake bank alerts come from.
+Ticketing platforms fix that by holding everyone's money in the middle, for 8% + ₦100 a ticket
+([R11](docs/REFERENCES.md)), so you trust them instead.
 
-> **Status, Dec 8 2026:** the payment and ticket mechanics are proven on a local Fiber 0.10.1
-> network and CKB devnet, buyers can pay with **USDT on the public BSC testnet** without trusting anyone
-> ([proof 9](docs/PROOFS.md#proof-9-a-buyer-pays-with-usdt-and-nobody-has-to-trust-the-hub)), a **whole drop paid in USDT** has run end to end
-> ([proof 10](docs/PROOFS.md#proof-10-the-whole-flow-with-buyers-paying-in-usdt)), **the same drop has run on public testnets only** (USDT on BSC,
-> Fiber testnet, Spore tickets on CKB testnet: [proof 11](docs/PROOFS.md#proof-11-the-whole-usdt-flow-on-public-testnets-only)), a real Spore ticket works under our lock on the **public CKB testnet**
-> ([claim tx](https://testnet.explorer.nervos.org/transaction/0xa934e96ef55d1cfa37978230470e617e457650d731447cc07468d794272f87e5)),
-> the drop engine has run a whole drop end to end on devnet
-> ([proof 7](docs/PROOFS.md#proof-7-a-whole-drop-through-the-drop-engine)), and the ticket designs are built. The drop app (create, enter, gate) is
-> being built now. Demo video and hosted page: not yet.
->
-> **Name:** Stubb was called Fairlock until Dec 6 2026. Run records from before then
-> ([docs/runs/](docs/runs/)) keep the old name, because records are never edited.
+Stubb removes the "first". The fan's payment is **locked on Fiber, not sent**. The ticket, a single item
+on CKB, unlocks with **the same secret** that releases the payment, so the organizer is paid at the
+moment the fan gets the ticket: not before, and not without it. Stubb never holds the money. When demand
+beats supply, a draw nobody can rig picks who gets in, and everyone else's hold is simply released.
+
+**Why Fiber:** hold invoices are payments that are locked, not sent, until the buyer reveals a secret.
+That is the one primitive this needs, and we have measured its real limits ([proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be)).
+
+> **Status, Dec 9 2026:** a whole drop paid in USDT has run on **public testnets only** (USDT on BSC,
+> Fiber testnet, Spore tickets on CKB testnet: [proof 11](docs/PROOFS.md#proof-11-the-whole-usdt-flow-on-public-testnets-only)).
+> The web app is built: buyers enter, pay (USDT by wallet or by address, or CKB), see the draw, claim and
+> show a door code; organizers create drops, run the gate and get paid; passkey sign in keeps buyers'
+> tickets encrypted in their account. It runs locally with `npm run serve`. **Not yet:** a hosted page and
+> the demo video.
 
 ## For judges
 
@@ -31,11 +33,11 @@ Every claim below links to evidence you can check yourself. Live = public testne
 
 | Claim | Evidence |
 |---|---|
+| Nobody goes first: the ticket unlocks with the same secret that pays the organizer, so neither side can cheat | [Proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket) (6 attacks refused), real Spore ticket on CKB testnet: [proof 6](docs/PROOFS.md#proof-6-a-real-spore-ticket-on-the-public-ckb-testnet) |
 | A whole drop paid in USDT works on public testnets only (BSC, Fiber, CKB) | [Proof 11](docs/PROOFS.md#proof-11-the-whole-usdt-flow-on-public-testnets-only), [run record](docs/runs/2026-12-08-p11-usdt-drop-testnet.json), explorer links for every step |
 | The draw can't be rigged, and anyone can recompute it | `npm run verify:draw -- docs/runs/2026-12-08-p11-usdt-drop-testnet.json`, [draw code](src/drop/draw.ts) |
 | Buyers paying in USDT don't have to trust Stubb's hub | [Proof 9](docs/PROOFS.md#proof-9-a-buyer-pays-with-usdt-and-nobody-has-to-trust-the-hub): 4 attacks refused on BSC testnet |
 | A crash can't trap a buyer's money | [Proof 10, what we learned](docs/PROOFS.md#proof-10-the-whole-flow-with-buyers-paying-in-usdt): 4 stuck locks found and refunded |
-| The ticket is a real on-chain item, claimed with the same secret that pays | [Proof 6](docs/PROOFS.md#proof-6-a-real-spore-ticket-on-the-public-ckb-testnet) (CKB testnet), [proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket) (6 attacks refused) |
 | Payments are held, not taken, and 500 can be refunded at once | [Proof 1](docs/PROOFS.md#proof-1-lock-then-cancel-or-settle), [proof 3](docs/PROOFS.md#proof-3-500-entries-held-at-once-then-a-mass-refund) (devnet) |
 | Every rule and money path is tested | [docs/TESTS.md](docs/TESTS.md), [test summary](docs/assets/test-summary.json), CI on every push |
 | An attended ticket costs the organizer 0.001 CKB: check-in gives the ticket's CKB back | [Proof 12](docs/PROOFS.md#proof-12-check-in-gives-the-tickets-ckb-back-to-the-organizer), [check-in rules](src/gate/checkin.ts) |
@@ -212,6 +214,11 @@ The web server (`npm run serve`) also reads `STUBB_ORIGIN`, its public address (
 | TypeScript, Node, esbuild, Vitest, Rust | The app, its build and its tests ([docs/TESTS.md](docs/TESTS.md)) |
 
 Thanks to the teams behind each of these, and to CKBoost and the Nervos community for the hackathon.
+
+## Name
+
+Stubb was called Fairlock until Dec 6 2026. Run records from before then
+([docs/runs/](docs/runs/)) keep the old name, because records are never edited.
 
 ## Layout
 

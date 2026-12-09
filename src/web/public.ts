@@ -14,22 +14,22 @@ const when2 = (d: PublicDrop) => esc(d.date ?? when(d.closesAt));
 const stepsRow = () => `<ol class="steps">
   ${[
     ["zap", "Enter the drop", "Pick a drop and confirm your entry."],
-    ["wallet", "Pay in USDT or CKB", "Your money is held. Not picked? It comes straight back."],
-    ["trophy", "Check the result", "A fair draw picks the winners when entries close."],
-    ["ticket", "Claim your ticket", "Show it at the door."],
+    ["wallet", "Pay in USDT or CKB", "Your payment is locked, not sent. Not picked? It comes straight back."],
+    ["trophy", "See if you're in", "Enough tickets for everyone? You're in. Sold out? A draw nobody can rig decides."],
+    ["ticket", "Claim your ticket", "Claiming it is what pays the organizer. Show it at the door."],
   ].map(([ic, t, s], i) => `<li class="step"><div class="step-top"><b>${i + 1}</b><span class="badge-ic">${icon(ic as never)}</span></div><h4>${t}</h4><p>${s}</p></li>`).join(`<li class="step-arrow" aria-hidden="true">${icon("arrow")}</li>`)}
 </ol>`;
 
 const benefits = () => `<div class="benefits">
   ${[
-    ["shield", "Only 2% per ticket", "vs 8% + ₦100 on other platforms"],
-    ["refresh", "Automatic refunds", "No admin. No stress."],
-    ["chart", "Live insights", "Know demand and grow smarter."],
-    ["zap", "Paid instantly", "When a buyer claims their ticket."],
+    ["shield", "2% per ticket sold", "Plus a 3% guarantee the buyer pays, or you cover it."],
+    ["refresh", "Refunds run themselves", "Nobody has to approve them, not even you."],
+    ["ticket", "Tickets that can't be faked", "Each one is a single item on CKB, checked at the door."],
+    ["zap", "Paid as tickets are claimed", "Each claim pays you straight away."],
   ].map(([ic, t, s]) => `<div class="benefit">${icon(ic as never, 22)}<div><b>${t}</b><span>${s}</span></div></div>`).join("")}
 </div>`;
 
-const blackBar = () => `<a class="black-bar" href="/organizers">${logo("/organizers").replace(/<a[^>]*>|<\/a>/g, "")}<span class="vr dark"></span><span>Built for organizers. Designed for fans.</span><b>Learn more ${icon("arrow", 14)}</b></a>`;
+const blackBar = () => `<a class="black-bar" href="/organizers">${logo("/organizers").replace(/<a[^>]*>|<\/a>/g, "")}<span class="vr dark"></span><span>Nobody goes first: you're paid the moment each ticket is claimed.</span><b>Learn more ${icon("arrow", 14)}</b></a>`;
 
 const shieldArt = () => `<svg class="shield-art" viewBox="0 0 200 220" aria-hidden="true">
   <defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD84D"/><stop offset="1" stop-color="#F5A800"/></linearGradient></defs>
@@ -56,7 +56,7 @@ const faq = () => `<div class="faq">${[
   ["How long until I get my money back?", "Entries that aren't picked are refunded right after the draw, usually within minutes, in the same coin you paid with."],
   ["What if I win but can't go?", "Don't claim it. When the claim window ends your money comes back, and if the drop has a waitlist the next person gets the seat."],
   ["How do I know the draw is fair?", "Before entries open, the organizer's secret seed is locked in. The draw mixes it with a Bitcoin block mined after entries close and the frozen list of entries, so no one can pick the result. Anyone can recompute the winners on the Verify page."],
-  ["What does it cost organizers?", "2% of each ticket sold. Entries that aren't picked and refunds cost nothing."],
+  ["What does it cost organizers?", "2% of each ticket sold. Buyers add a 3% ticket guarantee, or you cover it. Entries that aren't picked and refunds cost nothing."],
 ].map(([q, a]) => `<details><summary>${q}${icon("down")}</summary><p>${a}</p></details>`).join("")}</div>`;
 
 export async function landing() {
@@ -64,27 +64,27 @@ export async function landing() {
   <section class="hero"><div class="wrap hero-grid">
     <div class="hero-copy">
       <h1>Get a ticket or<br><span class="gold">get your money back.</span></h1>
-      <p class="lead">Stubb is a fair and transparent ticketing platform where everyone gets a real chance to win.</p>
+      <p class="lead">Your payment is locked, not sent. It pays the organizer the moment the ticket is yours, and comes straight back if it isn't.</p>
       <div class="ctas"><a class="btn yellow lg" href="/explore">Explore drops ${icon("arrow")}</a><a class="btn outline lg" href="/app/create">Create a drop</a></div>
     </div>
     <div class="hero-art"><div class="arc"></div><div class="ring"></div>${star("spark")}${heroTicket()}</div>
   </div></section>
 
-  <section class="problem"><div class="wrap"><p>Sold out in a minute. Bots got there first. Your refund is “processing” three weeks later. <b>We fixed that.</b></p></div></section>
+  <section class="problem"><div class="wrap"><p>Buying from a promoter, someone always pays first and hopes. <b>With Stubb, nobody has to.</b></p></div></section>
 
   <section class="panel" id="how"><div class="wrap">
-    <div class="panel-head"><div><h2>Simple. Fair. Secure.</h2><p class="lead">Get a ticket or get your money back. Here's how it works.</p></div><a class="btn yellow" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div>
+    <div class="panel-head"><div><h2>Nobody goes first.</h2><p class="lead">Your payment and your ticket change hands in one move. Here's how.</p></div><a class="btn yellow" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div>
     ${stepsRow()}
   </div></section>
 
   <section class="panel split"><div class="wrap two">
-    <div><h2>Discover exciting<br>events near you</h2><p class="lead">Find events, join the draw, and get your ticket.</p><a class="btn yellow" href="/explore">Browse drops ${icon("arrow", 16)}</a><p class="interest" id="interest"></p></div>
+    <div><h2>Drops open now</h2><p class="lead">A drop is a ticket sale with a set number of tickets. Enter one, and you get a ticket or your money back.</p><a class="btn yellow" href="/explore">Browse drops ${icon("arrow", 16)}</a><p class="interest" id="interest"></p></div>
     <div id="featured">${loading()}</div>
   </div></section>
 
   <section class="panel split"><div class="wrap two">
-    <div><h2>Run your event.<br>Keep more.</h2><p class="lead">Stubb takes care of the hard parts, so you keep more from every sale.</p>
-      <p class="fee-example">500 tickets at ₦20,000: usual platforms keep about <b>₦850,000</b>. Stubb keeps <b>₦200,000</b>.</p>
+    <div><h2>Run your event.<br>Keep more.</h2><p class="lead">Sell to people who have never heard of you. They don't have to trust you, and you keep more from every sale.</p>
+      <p class="fee-example">500 tickets at ₦20,000: Stubb's fee is <b>₦200,000</b>, against about <b>₦850,000</b> on usual platforms. Buyers add the 3% guarantee, or you cover it.</p>
       <a class="btn yellow" href="/organizers">View pricing ${icon("arrow", 16)}</a></div>
     <div>${benefits()}</div>
   </div><div class="wrap">${blackBar()}</div></section>
@@ -95,7 +95,7 @@ export async function landing() {
   </div></section>
 
   <section class="panel"><div class="wrap narrow"><h2 class="center-t">Questions</h2>${faq()}</div></section>
-  <section class="closing"><div class="wrap"><h2>Your next event deserves a fair sellout.</h2><a class="btn yellow lg" href="/app/create">Create a drop ${icon("arrow")}</a></div></section>`);
+  <section class="closing"><div class="wrap"><h2>Sell your next event. Nobody has to go first.</h2><a class="btn yellow lg" href="/app/create">Create a drop ${icon("arrow")}</a></div></section>`);
   bindVerify();
   try {
     const drops = await api<PublicDrop[]>("/drops");
@@ -130,11 +130,11 @@ export function moneyFlow() {
 export function howItWorks() {
   root().innerHTML = publicPage("/how-it-works", `
   <section class="page-hero"><div class="wrap two">
-    <div><h1>Simple. Fair. Secure.</h1><p class="lead">Get a ticket or get your money back. Here's how it works.</p><a class="btn yellow" href="/explore">Explore drops ${icon("arrow", 16)}</a></div>
+    <div><h1>Nobody goes first.</h1><p class="lead">Your payment and your ticket change hands in one move, so you get the ticket or your money back.</p><a class="btn yellow" href="/explore">Explore drops ${icon("arrow", 16)}</a></div>
     <div class="hero-art small">${heroTicket()}</div></div></section>
   <section class="panel"><div class="wrap">${stepsRow()}</div></section>
   <section class="panel"><div class="wrap two">
-    <div><h2>Where your money is</h2><p>When you enter, your payment is held, not spent. It waits under a lock that only two things can open.</p>
+    <div><h2>Where your money is</h2><p>When you enter, your payment is locked, not sent. Stubb never holds it. It waits under a lock that only two things can open.</p>
       <p>If you win and claim your ticket, the claim itself releases the payment to the organizer, at that moment and not before. If you're not picked, or the event is cancelled, the lock opens back to you and the money returns on its own. Nobody, including Stubb, can take it any other way.</p></div>
     <div class="card pad">${moneyFlow()}</div></div></section>
   <section class="panel"><div class="wrap two">
@@ -150,7 +150,7 @@ export async function organizers() {
   const cur = currency();
   root().innerHTML = publicPage("/organizers", `
   <section class="page-hero"><div class="wrap two">
-    <div><h1>Run your event.<br>Keep more.</h1><p class="lead">Stubb takes care of the hard parts, so you keep more from every sale.</p><a class="btn yellow" href="/app/create">Create a drop ${icon("arrow", 16)}</a></div>
+    <div><h1>Run your event.<br>Keep more.</h1><p class="lead">Sell to people who have never heard of you. They don't have to trust you, and you keep more from every sale.</p><a class="btn yellow" href="/app/create">Create a drop ${icon("arrow", 16)}</a></div>
     <div>${benefits()}</div></div><div class="wrap">${blackBar()}</div></section>
   <section class="panel"><div class="wrap two">
     <div><h2>What it costs</h2>
@@ -186,7 +186,7 @@ export async function organizers() {
 export async function explore(_p: string[], q: URLSearchParams) {
   root().innerHTML = publicPage("/explore", `
   <section class="page-hero"><div class="wrap two">
-    <div><h1>Discover exciting<br>events near you</h1><p class="lead">Find events, join the draw, and get your ticket.</p></div>
+    <div><h1>Drops open now</h1><p class="lead">A drop is a ticket sale with a set number of tickets. Enter one, and you get a ticket or your money back.</p></div>
     <div id="featured"></div></div></section>
   <section class="panel"><div class="wrap">
     <div class="filters"><label class="search">${icon("search")}<input id="find" placeholder="Search by name or venue" value="${esc(q.get("q") ?? "")}"></label>

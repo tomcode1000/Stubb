@@ -99,7 +99,7 @@ function account(): string {
   const m = knownMe();
   if (!m) return `<a class="head-signin" href="/signin">Sign in</a>`;
   const initials = m.account.name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase();
-  return `<div class="dd right"><button class="acct-pill"><span class="av">${esc(initials)}</span>${esc(m.account.name.split(/\s+/)[0] ?? "")} ${icon("down", 14)}</button>
+  return `<div class="dd right"><button class="acct-pill"><span class="av">${esc(initials)}</span><span class="nm">${esc(m.account.name.split(/\s+/)[0] ?? "")}</span>${icon("down", 14)}</button>
     <div class="dd-menu"><a href="/tickets">My tickets</a><a href="/app">Dashboard</a><button data-signout>Sign out</button></div></div>`;
 }
 

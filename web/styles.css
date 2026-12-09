@@ -594,3 +594,13 @@ label > .tip { position: absolute; right: 2px; top: 0; }
 .head-signin { font-weight: 600; padding: 10px 6px; }
 .built { margin-top: 14px; }
 .built a { text-decoration: underline; text-underline-offset: 3px; }
+.main-nav > a, .dd > button, .cur-pill select, .acct-pill, .head-signin, .head-end .btn { white-space: nowrap; }
+.head-end > * { flex-shrink: 0; }
+.acct-pill .nm { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1360px) {
+  .head-row { gap: 16px; }
+  .head-end { gap: 12px; }
+  .main-nav > a, .dd > button { padding: 10px 10px; }
+  .acct-pill { padding: 0 10px 0 6px; }
+  .acct-pill .nm, .cur-pill .i:first-child { display: none; }
+}

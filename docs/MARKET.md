@@ -4,8 +4,9 @@ Who Stubb is for, how big the opportunity is, and how we reach it. Every outside
 [R] source in [REFERENCES.md](REFERENCES.md); every number without one is marked **assumption**.
 These are working notes: the CKBoost quest answers (quests 6–12) are written by the founder from them.
 
-**In one line:** ticket-or-refund checkout for events. The core value is trust (real tickets, no fake
-alerts, refunds); the draw only matters when an event is oversubscribed.
+**In one line:** ticketing where nobody has to go first. The payment is locked on Fiber, not sent, and
+the ticket unlocks with the same secret that releases it, so neither the fan nor the organizer has to
+trust the other, or a platform holding the money. The draw only matters when an event is oversubscribed.
 
 ## 1. Who it is for
 
@@ -56,9 +57,9 @@ from repeating it city by city (Nairobi and the diaspora party circuit have the 
 | Option today | What it does | Where it fails |
 |---|---|---|
 | Bank transfer + WhatsApp | Free, instant | Fake alerts [R6], fake tickets [R4], no refunds |
-| Tix Africa and similar | Card and bank checkout, 8% + ₦100 per ticket [R11] | First-come-first-served, manual refunds, tickets are QR images that can be copied |
+| Tix Africa and similar | Card and bank checkout, 8% + ₦100 per ticket [R11] | First-come-first-served, manual refunds, tickets are QR images that can be copied (**our observation, not yet sourced**) |
 | Crypto launchpads | Lock bids, allocate, refund later | Money locked for the whole sale; refunds are transactions someone must send |
-| **Stubb** | Entries are held payments; losers refunded by cancelling (no transaction); winners swap payment for an on-chain ticket with one secret | Needs a crypto wallet; drops are bounded by hold time and channel capacity [M3, M4] |
+| **Stubb** | Entries are held payments; losers refunded by cancelling (no transaction on Fiber; a USDT refund is an automatic BSC transaction); winners swap payment for an on-chain ticket with one secret | Needs a crypto wallet; drops are bounded by hold time and channel capacity [M3, M4] |
 
 **Why now:** the drop needs Fiber hold invoices where the *buyer* holds the secret. Fiber 0.10.1
 supports them, and we have measured its real limits [M1–M4].
