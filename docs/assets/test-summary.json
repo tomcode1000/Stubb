@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-09T12:25:59.803Z",
-  "tests": 246,
-  "passing": 246,
+  "generatedAt": "2026-12-09T13:17:27.391Z",
+  "tests": 273,
+  "passing": 273,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 233,
+      "passing": 254,
       "failing": 0
     },
     "rust": {
-      "passed": 13,
+      "passed": 19,
       "failed": 0
     }
   },
@@ -17,6 +17,7 @@
     "test/barcode.test.ts": 7,
     "test/check-lock-binary.test.ts": 2,
     "test/checkin.test.ts": 7,
+    "test/ckb-leg.test.ts": 9,
     "test/deposit.test.ts": 8,
     "test/draw.test.ts": 14,
     "test/engine.test.ts": 36,
@@ -24,19 +25,19 @@
     "test/fiber-port.test.ts": 4,
     "test/hex.test.ts": 3,
     "test/htlc-args.test.ts": 6,
-    "test/hub.test.ts": 14,
-    "test/rates.test.ts": 14,
+    "test/hub.test.ts": 20,
+    "test/rates.test.ts": 16,
     "test/rpc.test.ts": 14,
     "test/rules.test.ts": 6,
     "test/secret.test.ts": 7,
-    "test/server.test.ts": 11,
+    "test/server.test.ts": 15,
     "test/studio.test.ts": 28,
     "test/ticket-record.test.ts": 6,
     "test/ticket.test.ts": 14,
     "test/tranche.test.ts": 10,
     "test/usdt-leg.test.ts": 11,
     "test/verify-draw.test.ts": 5,
-    "contracts/ckb/htlc-logic/src/lib.rs": 13
+    "contracts/ckb/htlc-logic/src/lib.rs": 19
   },
   "note": "Unit and rule tests only. The five devnet proofs are separate: see docs/PROOFS.md and docs/runs/."
 }

@@ -1,6 +1,6 @@
 # Stubb
 
-![tests](https://img.shields.io/badge/tests-246%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-273%20passing-brightgreen)
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-6%20of%206-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
@@ -40,6 +40,7 @@ Every claim below links to evidence you can check yourself. Live = public testne
 | Every rule and money path is tested | [docs/TESTS.md](docs/TESTS.md), [test summary](docs/assets/test-summary.json), CI on every push |
 | An attended ticket costs the organizer 0.001 CKB: check-in gives the ticket's CKB back | [Proof 12](docs/PROOFS.md#proof-12-check-in-gives-the-tickets-ckb-back-to-the-organizer), [check-in rules](src/gate/checkin.ts) |
 | No-shows' seats go to a waitlist ranked by the same draw; promoters get paid per ticket | [Engine tests](test/engine.test.ts), [verify:draw checks the waitlist](scripts/verify-draw.ts) |
+| Buyers can pay in CKB with the same guarantees: losers refunded at once, the hub can only take it with the buyer's secret | [Proof 14](docs/PROOFS.md#proof-14-paying-in-ckb): 9 of 9, 3 attacks refused on CKB testnet |
 | Buyers can pay by sending USDT to an address from any exchange or wallet, with no wallet connected, and keep every guarantee | [Proof 13](docs/PROOFS.md#proof-13-paying-by-address-with-no-wallet-connected), [the deposit contract](contracts/evm/Deposit.sol) |
 | How it makes money: about 5% of each used ticket, 80%+ contribution, break-even at about 21 sold 300-person events a month | [docs/MARKET.md §6](docs/MARKET.md#6-revenue-and-costs) (pricing, cost per ticket, break-even, three-year scenario, every assumption marked) |
 | The back end runs a whole drop through its API on the testnets: entry, payment, draw, ticket, payout, gate | [Run record](docs/runs/2026-12-08-backend-testnet.json), [write-up](docs/PROOFS.md#the-back-end-on-the-public-testnets), [server code](src/server/) |
@@ -101,6 +102,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | Ticket lock (Rust, CKB-VM) | **Real**, deployed and attacked on a local devnet and on the **public CKB testnet** |
 | The ticket | **Real Spore on CKB testnet.** It holds a small record (drop, number, design fingerprint: 368 CKB, returned at check-in, proof 12); proofs 6 and 11 stored the whole design. On the devnet (proof 5) a token-typed cell stands in |
 | USDT payment leg | **Real**, public BSC testnet: Boltz `ERC20Swap` and a "Test USDT" token we deployed (there is no official testnet USDT). Two ways to pay: connect a wallet (proof 9) or send to a deposit address from any exchange (proof 13) |
+| CKB payment leg | **Real**, public CKB testnet: buyers send CKB to their entry's lock address, priced at the live CKB rate (proof 14). From an exchange such as Binance, withdraw to your own CKB wallet first: direct exchange withdrawals to the lock's address format are not confirmed |
 | RUSD payout to organizers | **Design only on testnet.** The testnet RUSD faucet and vault both fail on Stable++'s side ([evidence](docs/runs/2026-12-08-rusd-testnet-blocked.json), [Fiber issue #1826](https://github.com/nervosnetwork/fiber/issues/1826)), so testnet runs pay organizers in **CKB**. The payout asset is one hub setting |
 | Fiber leg of the USDT payment | **Real, public Fiber testnet.** A whole drop paid in USDT ran end to end with Fiber on testnet and Spore tickets on CKB testnet (proof 11); the same drop on the local devnet is proof 10 |
 | The organizer's Fiber node in the demo | Run by Stubb. In production, organizers connect their own node, or use a hosted account, which would be custodial and labelled as such |
@@ -117,8 +119,8 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 
 ```bash
 npm install
-npm test                 # 233 TypeScript tests
-npm run contract:test    # 13 Rust tests of the ticket lock's rules
+npm test                 # 254 TypeScript tests
+npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes docs/runs/<date>-<proof>.json
 npm run verify:draw -- docs/runs/2026-12-06-p7-drop-devnet.json   # recompute proof 7's draw
@@ -150,6 +152,7 @@ npm run proof:11         # the same drop on public testnets only (about 10 minut
 npm run proof:12         # check-in destroys the ticket and returns its CKB to the organizer (about 3 minutes)
 npm run proof:13         # pay by address: deposit locks, overpay / underpay / pay twice all returned (about 2 minutes)
 npm run ticket:cost      # CKB held by one ticket: full design on chain vs the small record
+npm run proof:14         # pay in CKB: short payment, loser, winner and 3 attacks on CKB testnet (about 15 minutes)
 npm run serve            # the back end on the testnets: API on :8787, background work every 5 s
 npm run bsc:refund-stuck # refunds open USDT locks whose Fiber payment failed (e.g. after a crash)
 ```
@@ -193,6 +196,6 @@ STUBB_CKB_RPC=http://127.0.0.1:8114
 | [src/](src/) | Fiber client, buyer secrets, tranche bids, verifiable draw, ticket lock args |
 | [src/hub/](src/hub/) | The hub's USDT rules: which locks it accepts, refund signatures |
 | [contracts/ckb/](contracts/ckb/) | Ticket lock: rules (`htlc-logic`) and the on-chain binary (`htlc-lock`) |
-| [scripts/proofs/](scripts/proofs/) | The proofs (1–7, 9–12) |
+| [scripts/proofs/](scripts/proofs/) | The proofs (1–7, 9–14) |
 | [src/sim/](src/sim/) | Fairness model used by the evaluation |
 | [docs/](docs/) | [PROOFS](docs/PROOFS.md), [EVAL](docs/EVAL.md), [MATH](docs/MATH.md), [MARKET](docs/MARKET.md), [SECURITY](docs/SECURITY.md), [DECISIONS](docs/DECISIONS.md), [REFERENCES](docs/REFERENCES.md), [TESTS](docs/TESTS.md), [runs](docs/runs/) |

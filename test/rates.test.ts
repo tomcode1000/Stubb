@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currencyFor, formatLocal, formatRateTime, formatUsdt, RateBook, toUsdtCents, type Fetch, type Rate } from "../src/money/rates.js";
+import { currencyFor, formatLocal, formatRateTime, formatUsdt, RateBook, toUsdtCents, usdPerCkb, type Fetch, type Rate } from "../src/money/rates.js";
 
 const ngn: Rate = { currency: "NGN", perUsdt: 1354.42, asOf: new Date("2026-12-08T13:05:00Z"), source: "coingecko" };
 
@@ -96,5 +96,17 @@ describe("rates: fetching", () => {
   });
   it("rejects a nonsense rate", async () => {
     await expect(new RateBook(fakeFetch({ "api.coingecko.com": { tether: { ngn: 0 } }, "open.er-api.com": { result: "error" } })).get("NGN")).rejects.toThrow();
+  });
+});
+
+describe("rates: the CKB price for a CKB payment", () => {
+  const reply = (body: unknown, ok = true): Fetch => async () => ({ ok, json: async () => body });
+  it("reads dollars per CKB and when it was updated", async () => {
+    expect(await usdPerCkb(reply({ "nervos-network": { usd: 0.0047, last_updated_at: 1_796_800_000 } }))).toEqual({ price: 0.0047, asOf: 1_796_800_000 });
+  });
+  it("refuses a bad reply rather than quote a wrong amount", async () => {
+    await expect(usdPerCkb(reply({}, false))).rejects.toThrow(/bad response/);
+    await expect(usdPerCkb(reply({ "nervos-network": { usd: 0 } }))).rejects.toThrow(/no CKB price/);
+    await expect(usdPerCkb(reply({ "nervos-network": { usd: 0.004 } }))).rejects.toThrow(/no CKB price/);
   });
 });

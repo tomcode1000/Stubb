@@ -8,13 +8,16 @@
 | Organizer | Settle a payment without handing over the ticket | The engine settles only with a secret read off the buyer's claim transaction, and checks it against the payment hash | Engine tests; proof 7 [M9] |
 | Organizer | Never mint the ticket | The buyer never reveals the secret; the hold expires and the money returns | Proof 4 (hold limits) [M4] |
 | Anyone who learns the secret (organizer, route nodes) | Use it to claim the ticket themselves | The lock only lets the ticket go to the buyer's address | Lock exit 9, refused on chain [M5] |
-| Anyone | Claim with a wrong secret, change the ticket's type, refund early | Lock exits 7, 10, 11; consensus refuses an early refund | Proof 5 [M5] |
+| Anyone | Claim with a wrong secret, change the ticket's type, refund early | Lock exits 7, 10, 11; consensus refuses an early refund unless the claimer signs beside it | Proof 5 [M5], proof 14 |
+| Anyone who learns the secret (route nodes see it when the payment settles) | Claim for the rightful recipient but keep most of the cell's CKB | The lock makes the recipient get the whole cell, less 0.001 CKB fee (exit 12). Found while adding CKB payments; the ticket path had the same gap | Proof 14, refused on chain |
+| Buyer paying in CKB | Take the CKB back while the organizer is being paid | Before the timeout, a refund needs the hub's consent (exit 11); the timeout outlasts the Fiber hold | Proof 14, refused on chain |
+| Stubb's hub | Keep a CKB buyer's money, or send a refund elsewhere | It can claim only with the buyer's secret, which it learns only once the organizer is paid; a refund it consents to must go to the buyer in full (exit 9) | Proof 14, refused on chain |
 | Organizer | Sell more tickets than exist, or the same ticket twice | Each ticket is one CKB cell with one owner | Proof 5 [M5] |
 | Organizer | Rig the draw | Seed committed before entries, entry list frozen at close, Bitcoin block added after; anyone can recompute with `npm run verify:draw` | [MATH.md](MATH.md) §4, 14 tests; proof 7 [M9] |
 | Bots | Win tickets by speed | Draw: bots win only their share of entries | [EVAL.md](EVAL.md) [M6] |
 | Bots / scalpers | Resell won tickets at a profit | **Not stopped by the draw.** Auction mode (after the core) removes most of the margin | [EVAL.md](EVAL.md), [R7] |
 | Fake-alert fraudsters | Show a forged bank alert | Payment is confirmed by the organizer's own Fiber node, not by a message | Proof 1 [M1] |
-| Our server goes down | Buyers' money stuck | Money sits in a Fiber hold or the CKB lock, never with us; holds expire back to the buyer | Proofs 1, 4 [M1, M4] |
+| Our server goes down | Buyers' money stuck | Money sits in a Fiber hold, ERC20Swap or the CKB lock, never with us; each times out back to the buyer | Proofs 1, 4, 9, 14 [M1, M4] |
 | Ticket holder | Show a screenshot of someone else's ticket at the gate | Gate challenge signed by the ticket owner's key | **Planned** (core, not built) |
 
 ## 2. Known gaps (we say these out loud)
@@ -29,7 +32,12 @@
   and never touches testnet or mainnet.
 - **Node exposure.** The devnet maps each Fiber RPC port to the host. On the hosted server, the Fiber
   and CKB RPC must listen on localhost only, behind our backend; an open Fiber RPC can spend the node's funds.
-- **Not audited.** The lock is 13 rule tests plus on-chain attacks, not a professional audit.
+- **Not audited.** The lock is 19 rule tests plus on-chain attacks, not a professional audit.
+- **CKB price risk.** A CKB payment is quoted at the live rate when the buyer enters. Losers get back the same CKB, but
+  the hub turns a winner's CKB into the organizer's payout only after the claim, so it carries the price move
+  for up to the hold (a few days). Priced in [MARKET.md](MARKET.md) §6.2.
+- **Paying from an exchange in CKB.** The lock address is CKB's full address format. We have not confirmed that
+  exchanges such as Binance withdraw to it, so buyers withdraw to their own CKB wallet first and pay from there.
 
 ## 3. Regulation: questions for a lawyer
 

@@ -6,7 +6,8 @@ import { DropEngine, type FiberPort, type TicketPort } from "../src/drop/engine.
 import type { InvoiceStatus, PaymentStatus } from "../src/fiber/rpc.js";
 import { newBuyerSecret, type BuyerSecret } from "../src/fiber/secret.js";
 import type { DepositTerms } from "../src/hub/deposit.js";
-import { Hub, type HubFiberPort, type UsdtPort } from "../src/hub/hub.js";
+import { Hub, type CkbPort, type HubFiberPort, type UsdtPort } from "../src/hub/hub.js";
+import { ckbPayArgs, type CkbPayTerms } from "../src/hub/ckb-leg.js";
 import { swapKey } from "../src/hub/usdt-leg.js";
 import type { CheckinRule, TxView } from "../src/gate/checkin.js";
 import { createApp } from "../src/server/app.js";
@@ -77,15 +78,41 @@ class FakeUsdt implements UsdtPort {
   async refund(t: DepositTerms) { this.refunded.push(t.preimageHash); this.locked.delete(swapKey(t)); return "0xf1" as Hex; }
 }
 
+/** CKB L1 as the hub sees it: cells under each entry's lock, by lock args. */
+class FakeCkb implements CkbPort {
+  tip = 5_000n;
+  cells = new Map<string, bigint>();
+  claimed: Hex[] = [];
+  refunded: Hex[] = [];
+  async tipBlock() { return this.tip; }
+  async find(t: CkbPayTerms) {
+    const c = this.cells.get(ckbPayArgs(t));
+    return c === undefined ? undefined : { capacity: c, blockNumber: this.tip - 1n, outPoint: { txHash: lockHash(0xee), index: 0 } };
+  }
+  async claim(t: CkbPayTerms) { this.claimed.push(t.paymentHash); this.cells.delete(ckbPayArgs(t)); return "0xc3" as Hex; }
+  async refund(t: CkbPayTerms) { this.refunded.push(t.paymentHash); this.cells.delete(ckbPayArgs(t)); return "0xf3" as Hex; }
+}
+const HUB_LOCK = lockHash(0x4b);
+
 let gate: FakeGate;
+let ckb: FakeCkb;
 let fiberPrices: bigint[];
 let t: number, fiber: FakeFiber, tickets: FakeTickets, usdt: FakeUsdt, store: Store, server: Server, base: string, app: ReturnType<typeof createApp>;
 
 function build(existing?: Store) {
   store = existing ?? new Store(":memory:");
   const engine = new DropEngine(fiber, tickets, () => t); // createApp loads saved drops into it
-  const hub = new Hub(usdt, fiber, { token: chainCfg.token, hub: chainCfg.hub, blockTimeSec: 0.45, marginSec: 1_800 });
-  app = createApp({ engine, hub, store, chain: chainCfg, fiberPriceFor: async (p) => (fiberPrices.push(p), p / 10n ** 10n), bitcoinBlockHash: async () => BLOCK, channels: 1, payWindowSec: 900, marginSec: 1_800, now: () => t, gate });
+  const hub = new Hub(usdt, fiber, { token: chainCfg.token, hub: chainCfg.hub, blockTimeSec: 0.45, marginSec: 1_800, ckbBlockTimeSec: 8 }, ckb);
+  app = createApp({ engine, hub, store, chain: chainCfg, fiberPriceFor: async (p) => (fiberPrices.push(p), p / 10n ** 10n), bitcoinBlockHash: async () => BLOCK, channels: 1, payWindowSec: 900, marginSec: 1_800, now: () => t, gate,
+    ckb: {
+      hubLockHash: HUB_LOCK, blockTimeSec: 8, tipBlock: async () => ckb.tip,
+      usdPerCkb: async () => ({ price: 0.005, asOf: 1_700_000_000 }),
+      async parseAddress(addr: string) {
+        if (!addr.startsWith("ckt1")) throw new Error("bad address");
+        return { script: { codeHash: lockHash(0x9b), hashType: "type" as const, args: "0x01" as Hex }, hash: addr === "ckt1hub" ? HUB_LOCK : lockHash(addr.length) };
+      },
+      payAddress: (pt: CkbPayTerms) => `ckt1-pay-${ckbPayArgs(pt).slice(2, 10)}`,
+    } });
 }
 
 async function listen() {
@@ -108,6 +135,7 @@ beforeEach(async () => {
   tickets = new FakeTickets();
   usdt = new FakeUsdt();
   gate = new FakeGate();
+  ckb = new FakeCkb();
   fiberPrices = [];
   build();
   await listen();
@@ -190,7 +218,7 @@ describe("API: a whole drop through the background work", () => {
       const st = (await call("GET", `/api/entries/${s.paymentHash}`)).body;
       expect(st).toMatchObject({ payment: "awaiting", entry: "invoiced" });
     }
-    const terms = buyers.slice(0, 2).map((s) => store.entry(s.paymentHash)!.terms);
+    const terms = buyers.slice(0, 2).map((s) => store.entry(s.paymentHash)!.terms!);
     for (const x of terms) usdt.locked.add(swapKey(x));
     usdt.balances.set(deposit.toLowerCase(), 1522n * 10n ** 16n); // ticket + guarantee
     await app.tick(); // hub pays two holds, creates the deposit
@@ -236,7 +264,7 @@ describe("API: a whole drop through the background work", () => {
     const { drop, organizerKey } = (await newDrop({ tickets: 1 })).body;
     const s = newBuyerSecret();
     await enter(drop.id, s, "wallet", 1);
-    usdt.locked.add(swapKey(store.entry(s.paymentHash)!.terms));
+    usdt.locked.add(swapKey(store.entry(s.paymentHash)!.terms!));
     await app.tick();
     await app.tick();
     t += 61 * 60_000;
@@ -256,5 +284,57 @@ describe("API: a whole drop through the background work", () => {
     await listen();
     expect((await call("GET", `/api/drops/${drop.id}`)).body.name).toBe("Detty Beach Night");
     expect((await call("GET", `/api/entries/${s.paymentHash}`)).body).toMatchObject({ payment: "awaiting", entry: "invoiced" });
+  });
+});
+
+describe("API: paying in CKB", () => {
+  const enterCkb = (id: string, s: BuyerSecret, n: number, refundAddress = "ckt1qbuyer") =>
+    call("POST", `/api/drops/${id}/entries`, { paymentHash: s.paymentHash, buyerLockHash: lockHash(n), refundAddress, method: "ckb" });
+
+  it("quotes the ticket and guarantee in whole CKB at the live rate, and gives the address to pay", async () => {
+    const { drop } = (await newDrop()).body; // 14.77 + 0.45 = 15.22 USDT
+    const r = await enterCkb(drop.id, newBuyerSecret(), 1);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ method: "ckb", amount: "3044", network: "CKB", lines: { ticket: "14.77", guarantee: "0.45", totalUsdt: "15.22" }, rate: { usdPerCkb: 0.005 } });
+    expect(r.body.address).toMatch(/^ckt1-pay-/);
+  });
+  it("refuses a bad refund address, the hub's own address, and a ticket too cheap for a CKB cell", async () => {
+    const { drop } = (await newDrop()).body;
+    expect((await enterCkb(drop.id, newBuyerSecret(), 1, "0xabc")).body.error).toMatch(/CKB address/);
+    expect((await enterCkb(drop.id, newBuyerSecret(), 1, "ckt1hub")).body.error).toMatch(/Stubb's own address/);
+    const cheap = (await newDrop({ priceUsdt: "0.5" })).body.drop;
+    expect((await enterCkb(cheap.id, newBuyerSecret(), 1)).body.error).toMatch(/too cheap to pay in CKB/);
+    expect((await call("GET", `/api/drops/${cheap.id}`)).body.entries).toBe(0);
+  });
+  it("runs a drop paid in CKB: the loser's CKB comes back, the winner's goes to the hub after the claim", async () => {
+    const { drop, organizerKey } = (await newDrop({ tickets: 1 })).body;
+    const buyers = [newBuyerSecret(), newBuyerSecret()];
+    for (const [i, s] of buyers.entries()) await enterCkb(drop.id, s, i + 1);
+    for (const s of buyers) ckb.cells.set(ckbPayArgs(store.entry(s.paymentHash)!.ckb!), 3_044n * 10n ** 8n);
+    await app.tick(); // hub sees both locks, pays both holds
+    await app.tick();
+    expect((await call("GET", `/api/drops/${drop.id}`)).body.entries).toBe(2);
+    t += 61 * 60_000;
+    await call("POST", `/api/drops/${drop.id}/close`, {}, organizerKey);
+    const { winners } = (await call("POST", `/api/drops/${drop.id}/draw`, {}, organizerKey)).body;
+    await app.tick();
+    const loser = buyers.find((s) => s.paymentHash !== winners[0])!;
+    expect(ckb.refunded).toEqual([loser.paymentHash]);
+    const winner = buyers.find((s) => s.paymentHash === winners[0])!;
+    const st = (await call("GET", `/api/entries/${winner.paymentHash}`)).body;
+    tickets.claims.set(st.ticketRef, winner.preimage);
+    await app.tick();
+    await app.tick();
+    expect(ckb.claimed).toEqual([winner.paymentHash]);
+    expect((await call("GET", `/api/entries/${winner.paymentHash}`)).body).toMatchObject({ method: "ckb", payment: "claimed", entry: "paid", amountCkb: "3044" });
+  });
+  it("sends a short CKB payment straight back and says why", async () => {
+    const { drop } = (await newDrop()).body;
+    const s = newBuyerSecret();
+    await enterCkb(drop.id, s, 1);
+    ckb.cells.set(ckbPayArgs(store.entry(s.paymentHash)!.ckb!), 3_000n * 10n ** 8n);
+    await app.tick();
+    expect(ckb.refunded).toEqual([s.paymentHash]);
+    expect((await call("GET", `/api/entries/${s.paymentHash}`)).body).toMatchObject({ payment: "refunded", note: expect.stringMatching(/payment returned/) });
   });
 });

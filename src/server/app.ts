@@ -3,7 +3,7 @@
  *
  *   POST /api/drops                      create a drop (returns the organizer key, once)
  *   GET  /api/drops/:id                  public drop page data
- *   POST /api/drops/:id/entries          enter: pay with wallet or pay by address
+ *   POST /api/drops/:id/entries          enter: pay USDT from a wallet or to an address, or pay in CKB
  *   GET  /api/entries/:paymentHash       an entry's status (for the buyer's screens)
  *   POST /api/drops/:id/close            organizer: freeze the entry list
  *   POST /api/drops/:id/draw             organizer: draw with a Bitcoin block from after the close
@@ -19,6 +19,7 @@ import { guaranteeFor, type Drop, type DropEngine } from "../drop/engine.js";
 import { INVOICE_EXPIRY_SECONDS } from "../drop/fiber-port.js";
 import { depositAddress, depositTerms, refundAddressProblems } from "../hub/deposit.js";
 import { admit, type CheckinRule, type TxView } from "../gate/checkin.js";
+import { ckbPayTerms, MIN_PAY_CAPACITY, quoteCkb, SHANNONS, type CkbPayTerms, type CkbScript } from "../hub/ckb-leg.js";
 import type { Hub, HubEntry } from "../hub/hub.js";
 import { EVENT_KINDS } from "../studio/themes.js";
 import type { DropMeta, Store } from "./store.js";
@@ -47,6 +48,18 @@ export interface AppDeps {
   payWindowSec: number;
   marginSec: number;
   now?: () => number;
+  /** Paying in CKB. Absent: the "ckb" method is refused. */
+  ckb?: {
+    hubLockHash: Hex;
+    blockTimeSec: number;
+    tipBlock(): Promise<bigint>;
+    /** Dollars per CKB, and when the source last updated it. */
+    usdPerCkb(): Promise<{ price: number; asOf: number }>;
+    /** A CKB address's lock script and its hash; throws on a bad address. */
+    parseAddress(address: string): Promise<{ script: CkbScript; hash: Hex }>;
+    /** The address the buyer sends their CKB to: this entry's lock. */
+    payAddress(t: CkbPayTerms): string;
+  };
   /** The gate: where a ticket is now, and how to read and send the holder's signed check-in. */
   gate?: {
     rule(ticketRef: string): Promise<CheckinRule | undefined>;
@@ -161,8 +174,9 @@ export function createApp(deps: AppDeps) {
     const paymentHash = str(b.paymentHash, "paymentHash", 66) as Hex;
     const buyerLockHash = str(b.buyerLockHash, "buyerLockHash", 66) as Hex;
     if (!HASH.test(paymentHash) || !HASH.test(buyerLockHash)) throw new HttpError(400, "paymentHash and buyerLockHash must be 32-byte hex");
-    const method = b.method === "address" ? "address" : b.method === "wallet" ? "wallet" : undefined;
-    if (!method) throw new HttpError(400, "method must be \"wallet\" or \"address\"");
+    const method = b.method === "address" ? "address" : b.method === "wallet" ? "wallet" : b.method === "ckb" ? "ckb" : undefined;
+    if (!method) throw new HttpError(400, "method must be \"wallet\", \"address\" or \"ckb\"");
+    if (method === "ckb") return enterCkb(id, b, paymentHash, buyerLockHash);
     const refundAddress = str(b.refundAddress, "refundAddress", 42) as Address;
     const { token, swap, factory, hub } = deps.chain;
     const problems = refundAddressProblems(refundAddress, { hub, token, swap, factory });
@@ -189,11 +203,44 @@ export function createApp(deps: AppDeps) {
     };
   }
 
+  async function enterCkb(id: string, b: Record<string, unknown>, paymentHash: Hex, buyerLockHash: Hex) {
+    const ckb = deps.ckb;
+    if (!ckb) throw new HttpError(503, "paying in CKB is not available");
+    const { d, meta } = drop(id);
+    let refund: { script: CkbScript; hash: Hex };
+    try {
+      refund = await ckb.parseAddress(str(b.refundAddress, "refundAddress", 200));
+    } catch (e) {
+      throw new HttpError(400, e instanceof HttpError ? e.message : "refundAddress must be a CKB address the buyer controls");
+    }
+    if (refund.hash === ckb.hubLockHash) throw new HttpError(400, "refund address: that is Stubb's own address, not yours");
+    const total = checkout(meta).total;
+    const rate = await ckb.usdPerCkb();
+    const amount = quoteCkb(total, rate.price);
+    if (amount < MIN_PAY_CAPACITY) throw new HttpError(400, `this ticket is too cheap to pay in CKB (a CKB payment must be at least ${MIN_PAY_CAPACITY / SHANNONS + 1n} CKB); pay in USDT`);
+    const invoice = await engine.enter(id, { paymentHash, buyerLockHash, ...(typeof b.promoter === "string" ? { promoter: b.promoter } : {}) });
+    const secondsLeft = Math.max(60, Math.floor((d.closesAt - now()) / 1000));
+    const fiberHoldSec = d.holdMs / 1000 + INVOICE_EXPIRY_SECONDS;
+    const terms = ckbPayTerms({
+      paymentHash, amount, hubLockHash: ckb.hubLockHash, refundLock: refund.script, refundLockHash: refund.hash,
+      tipBlock: await ckb.tipBlock(), blockTimeSec: ckb.blockTimeSec, payWindowSec: Math.min(deps.payWindowSec, secondsLeft), fiberHoldSec, marginSec: deps.marginSec,
+    });
+    const entry: HubEntry = { dropId: id, paymentHash, invoice, method: "ckb", ckb: terms, fiberHoldSec, stage: "awaiting", txs: {} };
+    store.saveEntry(entry);
+    store.saveDrop(d);
+    return {
+      method: "ckb", amount: formatUnits(amount, 8), network: "CKB",
+      lines: { ticket: formatUnits(checkout(meta).ticket, USDT_DECIMALS), guarantee: formatUnits(checkout(meta).guarantee, USDT_DECIMALS), totalUsdt: formatUnits(total, USDT_DECIMALS) },
+      rate: { usdPerCkb: rate.price, asOf: rate.asOf },
+      address: ckb.payAddress(terms), payBeforeBlock: terms.payBeforeBlock,
+    };
+  }
+
   async function status(paymentHash: string) {
     const h = store.entry(paymentHash);
     if (!h) throw new HttpError(404, "no such entry");
     const e = engine.get(h.dropId).entries.find((x) => x.paymentHash === paymentHash);
-    return { dropId: h.dropId, method: h.method, payment: h.stage, entry: e?.state, ticketNo: e?.ticketNo, ticketRef: e?.ticketRef, depositAddress: h.depositAddress, txs: h.txs };
+    return { dropId: h.dropId, method: h.method, payment: h.stage, entry: e?.state, ticketNo: e?.ticketNo, ticketRef: e?.ticketRef, depositAddress: h.depositAddress, ...(h.ckb ? { payTo: deps.ckb?.payAddress(h.ckb), amountCkb: formatUnits(h.ckb.amount, 8) } : {}), ...(h.note ? { note: h.note } : {}), txs: h.txs };
   }
 
   async function checkin(id: string, b: Record<string, unknown>) {

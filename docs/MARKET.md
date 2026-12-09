@@ -115,6 +115,7 @@ A $20 ticket, paid:
 | Fiber routing, 0.1% | −$0.02 | Measured [M1] |
 | BSC transactions: one claim, plus one refund per losing entry | −$0.01 to −$0.03 | **Assumption:** at most $0.01 per transaction |
 | Hub liquidity: the hub fronts each entry's price while it is held (about 3 days) | −$0.02 to −$0.07 | 15% a year cost of capital (**assumption**); 1 entry per ticket (not oversubscribed) to 3 |
+| CKB price risk, CKB payments only: the hub holds a winner's CKB until the claim | $0 on average; ±$0.60 on a bad day | A 3% move over the hold (**assumption**) on a $20 ticket, up or down. Losing entries carry none: they get back the same CKB. Can be hedged, or the quote widened |
 | **Contribution** | **+$0.80 to +$0.87 (80–87%)** | |
 
 Fixed costs: servers for our two Fiber nodes and a CKB node, about $150 a month (**assumption**), and the team.
@@ -148,7 +149,7 @@ $131M is about 0.2% of online event ticketing worldwide ($53–85B [R13]).
 
 | Must be true | Test | If it fails |
 |---|---|---|
-| Buyers can pay: they hold USDT, or will get it | Share of people who open a drop link and finish paying, at the first drops | Add a naira on-ramp through a licensed partner (not built; roadmap) |
+| Buyers can pay: they hold USDT or CKB, or will get it | Share of people who open a drop link and finish paying, at the first drops | Add a naira on-ramp through a licensed partner (not built; roadmap) |
 | Organizers come back | A second drop without being asked (§5) | Fix what the first drop got wrong before adding cities |
 | Buyers accept the 3% guarantee | Run drops both ways: buyer pays, and organizer absorbs it | Fold it into a single organizer fee (still under 8% + ₦100 [R11]) |
 | Liquidity keeps up | At 2028 volume, a December peak needs about **$1.4M** of hub working capital in flight (30% of the year's tickets in 4 weeks, 3-day holds, 2 entries per ticket: **assumption**) | Raise it as working capital, or bring in liquidity providers who earn the routing fee |

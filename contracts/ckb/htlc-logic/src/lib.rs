@@ -1,6 +1,6 @@
-//! Stubb's ticket lock (an HTLC on CKB L1), as pure rules.
-//!
-//! A ticket cell (a Spore) sits under this lock after the organizer mints it for a buyer.
+//! Stubb's HTLC lock on CKB L1, as pure rules. It holds two kinds of cell:
+//! * a ticket (a Spore) the organizer minted for a buyer: claim = the buyer, refund = the organizer;
+//! * a buyer's CKB payment for an entry: claim = Stubb's hub, refund = the buyer.
 //! Lock args (104 bytes):
 //!
 //! | bytes   | field             | meaning                                                      |
@@ -15,15 +15,22 @@
 //!   every locked input's ticket goes to `claim_lock_hash` at the same output index with the same type.
 //!   Binding the recipient matters: once the buyer reveals the secret to settle on Fiber, the
 //!   organizer and route nodes know it too, and must not be able to take the ticket with it.
-//! * **Refund**: the witness lock field is empty, the input's `since` equals `timeout_since`
-//!   (consensus then refuses the transaction before the timeout), and the ticket goes back to
-//!   `refund_lock_hash` at the same index with the same type.
+//! * **Refund**: the witness lock field is empty and the cell goes back to `refund_lock_hash` at the
+//!   same index with the same type. Either the input's `since` equals `timeout_since` (consensus then
+//!   refuses the transaction before the timeout), or the claimer consents at once by spending a cell
+//!   of its own lock in the same transaction (a losing entry's CKB goes back in seconds).
+//!
+//! Both ways, the paired output must carry the input's capacity, less at most `MAX_FEE` for the
+//! transaction fee. Without this, anyone who learned the secret (route nodes see it when the Fiber
+//! payment settles) could send the recipient a minimal cell and take the rest of the capacity.
 #![no_std]
 
 use sha2::{Digest, Sha256};
 
 pub const ARGS_LEN: usize = 104;
 pub const SECRET_LEN: usize = 32;
+/// Most a claim or refund may take from the cell's capacity as fee: 0.001 CKB.
+pub const MAX_FEE: u64 = 100_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i8)]
@@ -35,6 +42,7 @@ pub enum Error {
     WrongRecipient = 9,
     TypeChanged = 10,
     WrongSince = 11,
+    CapacityTaken = 12,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,8 +91,10 @@ pub struct LockedInput {
     pub input_type_hash: Option<[u8; 32]>,
     /// The input's `since` field.
     pub since: u64,
-    /// The output at the same index: (lock hash, type hash), or None if there is no such output.
-    pub paired_output: Option<([u8; 32], Option<[u8; 32]>)>,
+    /// The input's capacity in shannons.
+    pub capacity: u64,
+    /// The output at the same index: (lock hash, type hash, capacity), or None if there is no such output.
+    pub paired_output: Option<([u8; 32], Option<[u8; 32]>, u64)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,8 +104,9 @@ pub enum Path {
 }
 
 /// Decides whether the transaction may unlock these inputs. `witness_lock` is the
-/// lock field of the first witness in the script group (empty for a refund).
-pub fn verify(args: &Args, witness_lock: &[u8], inputs: &[LockedInput]) -> Result<Path, Error> {
+/// lock field of the first witness in the script group (empty for a refund). `claimer_consents` is
+/// true when some input of the transaction is locked by `claim_lock_hash` (that lock then signs).
+pub fn verify(args: &Args, witness_lock: &[u8], inputs: &[LockedInput], claimer_consents: bool) -> Result<Path, Error> {
     let (path, recipient) = match witness_lock.len() {
         SECRET_LEN => {
             if sha256(witness_lock) != args.payment_hash {
@@ -107,15 +118,18 @@ pub fn verify(args: &Args, witness_lock: &[u8], inputs: &[LockedInput]) -> Resul
         _ => return Err(Error::BadWitness),
     };
     for input in inputs {
-        if path == Path::Refund && input.since != args.timeout_since {
+        if path == Path::Refund && input.since != args.timeout_since && !claimer_consents {
             return Err(Error::WrongSince);
         }
-        let (lock_hash, type_hash) = input.paired_output.ok_or(Error::MissingOutput)?;
+        let (lock_hash, type_hash, capacity) = input.paired_output.ok_or(Error::MissingOutput)?;
         if lock_hash != recipient {
             return Err(Error::WrongRecipient);
         }
         if type_hash != input.input_type_hash {
             return Err(Error::TypeChanged);
+        }
+        if capacity < input.capacity.saturating_sub(MAX_FEE) {
+            return Err(Error::CapacityTaken);
         }
     }
     Ok(path)
@@ -135,8 +149,12 @@ mod tests {
     fn args() -> Args {
         Args { payment_hash: sha256(&SECRET), claim_lock_hash: BUYER, refund_lock_hash: ORGANIZER, timeout_since: TIMEOUT }
     }
+    const CAP: u64 = 36_300_000_000;
     fn to(lock: [u8; 32]) -> LockedInput {
-        LockedInput { input_type_hash: Some(SPORE), since: 0, paired_output: Some((lock, Some(SPORE))) }
+        LockedInput { input_type_hash: Some(SPORE), since: 0, capacity: CAP, paired_output: Some((lock, Some(SPORE), CAP - MAX_FEE)) }
+    }
+    fn v(w: &[u8], inputs: &[LockedInput]) -> Result<Path, Error> {
+        verify(&args(), w, inputs, false)
     }
 
     #[test]
@@ -157,61 +175,102 @@ mod tests {
     }
     #[test]
     fn buyer_claims_with_secret() {
-        assert_eq!(verify(&args(), &SECRET, &[to(BUYER)]), Ok(Path::Claim));
+        assert_eq!(v(&SECRET, &[to(BUYER)]), Ok(Path::Claim));
     }
     #[test]
     fn wrong_secret_refused() {
-        assert_eq!(verify(&args(), &[8u8; 32], &[to(BUYER)]), Err(Error::WrongSecret));
+        assert_eq!(v(&[8u8; 32], &[to(BUYER)]), Err(Error::WrongSecret));
     }
     #[test]
     fn someone_with_the_secret_cannot_redirect_the_ticket() {
-        assert_eq!(verify(&args(), &SECRET, &[to([0xee; 32])]), Err(Error::WrongRecipient));
-        assert_eq!(verify(&args(), &SECRET, &[to(ORGANIZER)]), Err(Error::WrongRecipient));
+        assert_eq!(v(&SECRET, &[to([0xee; 32])]), Err(Error::WrongRecipient));
+        assert_eq!(v(&SECRET, &[to(ORGANIZER)]), Err(Error::WrongRecipient));
     }
     #[test]
     fn claim_must_keep_the_spore_type() {
         let mut i = to(BUYER);
-        i.paired_output = Some((BUYER, None));
-        assert_eq!(verify(&args(), &SECRET, &[i]), Err(Error::TypeChanged));
-        i.paired_output = Some((BUYER, Some([1; 32])));
-        assert_eq!(verify(&args(), &SECRET, &[i]), Err(Error::TypeChanged));
+        i.paired_output = Some((BUYER, None, CAP));
+        assert_eq!(v(&SECRET, &[i]), Err(Error::TypeChanged));
+        i.paired_output = Some((BUYER, Some([1; 32]), CAP));
+        assert_eq!(v(&SECRET, &[i]), Err(Error::TypeChanged));
     }
     #[test]
     fn claim_without_a_paired_output_refused() {
         let mut i = to(BUYER);
         i.paired_output = None;
-        assert_eq!(verify(&args(), &SECRET, &[i]), Err(Error::MissingOutput));
+        assert_eq!(v(&SECRET, &[i]), Err(Error::MissingOutput));
     }
     #[test]
     fn every_locked_input_is_checked() {
-        assert_eq!(verify(&args(), &SECRET, &[to(BUYER), to(BUYER)]), Ok(Path::Claim));
-        assert_eq!(verify(&args(), &SECRET, &[to(BUYER), to([0xee; 32])]), Err(Error::WrongRecipient));
+        assert_eq!(v(&SECRET, &[to(BUYER), to(BUYER)]), Ok(Path::Claim));
+        assert_eq!(v(&SECRET, &[to(BUYER), to([0xee; 32])]), Err(Error::WrongRecipient));
     }
     #[test]
     fn organizer_refunds_after_timeout() {
         let mut i = to(ORGANIZER);
         i.since = TIMEOUT;
-        assert_eq!(verify(&args(), &[], &[i]), Ok(Path::Refund));
+        assert_eq!(v(&[], &[i]), Ok(Path::Refund));
     }
     #[test]
     fn refund_needs_the_exact_since() {
         let mut i = to(ORGANIZER);
         i.since = 0;
-        assert_eq!(verify(&args(), &[], &[i]), Err(Error::WrongSince));
+        assert_eq!(v(&[], &[i]), Err(Error::WrongSince));
         i.since = TIMEOUT - 1;
-        assert_eq!(verify(&args(), &[], &[i]), Err(Error::WrongSince));
+        assert_eq!(v(&[], &[i]), Err(Error::WrongSince));
     }
     #[test]
     fn refund_must_go_to_the_organizer() {
         let mut i = to(BUYER);
         i.since = TIMEOUT;
-        assert_eq!(verify(&args(), &[], &[i]), Err(Error::WrongRecipient));
+        assert_eq!(v(&[], &[i]), Err(Error::WrongRecipient));
     }
     #[test]
     fn odd_witness_lengths_refused() {
         for n in [1usize, 31, 33, 64] {
             let w = std::vec![7u8; n];
-            assert_eq!(verify(&args(), &w, &[to(BUYER)]), Err(Error::BadWitness));
+            assert_eq!(v(&w, &[to(BUYER)]), Err(Error::BadWitness));
         }
+    }
+    // A buyer's CKB payment: no type, claim = the hub, refund = the buyer.
+    const HUB: [u8; 32] = [0x4b; 32];
+    fn pay_args() -> Args {
+        Args { payment_hash: sha256(&SECRET), claim_lock_hash: HUB, refund_lock_hash: BUYER, timeout_since: TIMEOUT }
+    }
+    fn paid(to: [u8; 32], out: u64) -> LockedInput {
+        LockedInput { input_type_hash: None, since: 0, capacity: 500_000_000_000, paired_output: Some((to, None, out)) }
+    }
+    #[test]
+    fn hub_claims_the_whole_payment_with_the_secret() {
+        assert_eq!(verify(&pay_args(), &SECRET, &[paid(HUB, 500_000_000_000 - MAX_FEE)], false), Ok(Path::Claim));
+    }
+    #[test]
+    fn someone_with_the_secret_cannot_skim_the_payment() {
+        // Route nodes learn the secret when the Fiber payment settles: they must not be able to send
+        // the hub a minimal cell and keep the rest.
+        assert_eq!(verify(&pay_args(), &SECRET, &[paid(HUB, 6_100_000_000)], false), Err(Error::CapacityTaken));
+        assert_eq!(verify(&pay_args(), &SECRET, &[paid(HUB, 500_000_000_000 - MAX_FEE - 1)], false), Err(Error::CapacityTaken));
+    }
+    #[test]
+    fn a_ticket_claim_cannot_skim_capacity_either() {
+        let mut i = to(BUYER);
+        i.paired_output = Some((BUYER, Some(SPORE), 6_100_000_000));
+        assert_eq!(v(&SECRET, &[i]), Err(Error::CapacityTaken));
+    }
+    #[test]
+    fn hub_consent_refunds_a_loser_at_once() {
+        assert_eq!(verify(&pay_args(), &[], &[paid(BUYER, 500_000_000_000 - MAX_FEE)], true), Ok(Path::Refund));
+    }
+    #[test]
+    fn without_consent_a_refund_waits_for_the_timeout() {
+        assert_eq!(verify(&pay_args(), &[], &[paid(BUYER, 500_000_000_000)], false), Err(Error::WrongSince));
+        let mut i = paid(BUYER, 500_000_000_000);
+        i.since = TIMEOUT;
+        assert_eq!(verify(&pay_args(), &[], &[i], false), Ok(Path::Refund));
+    }
+    #[test]
+    fn a_consented_refund_still_goes_to_the_buyer_in_full() {
+        assert_eq!(verify(&pay_args(), &[], &[paid(HUB, 500_000_000_000)], true), Err(Error::WrongRecipient));
+        assert_eq!(verify(&pay_args(), &[], &[paid(BUYER, 1_000)], true), Err(Error::CapacityTaken));
     }
 }

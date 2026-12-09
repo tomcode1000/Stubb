@@ -19,7 +19,11 @@ export const HtlcError = {
   WrongRecipient: 9,
   TypeChanged: 10,
   WrongSince: 11,
+  CapacityTaken: 12,
 } as const;
+
+/** Most a claim or refund may take from the locked cell's capacity as fee (must match `htlc_logic::MAX_FEE`). */
+export const HTLC_MAX_FEE = 100_000n;
 
 export interface HtlcArgs {
   paymentHash: string;

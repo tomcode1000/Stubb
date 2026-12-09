@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Address, Hex } from "viem";
 import { hexToBytes, sha256Hex } from "../src/fiber/secret.js";
 import { depositTerms, type DepositTerms } from "../src/hub/deposit.js";
-import { fiberHub, Hub, type HubEntry, type HubFiberPort, type UsdtPort } from "../src/hub/hub.js";
+import { fiberHub, Hub, type CkbPort, type HubEntry, type HubFiberPort, type UsdtPort } from "../src/hub/hub.js";
 import { swapKey } from "../src/hub/usdt-leg.js";
+import { ckbPayTerms, SHANNONS, type CkbPayTerms } from "../src/hub/ckb-leg.js";
 import { FiberRpcError, type PaymentStatus } from "../src/fiber/rpc.js";
 
 const a = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
@@ -62,7 +63,7 @@ describe("hub: connected wallet", () => {
     const { usdt, fiber, entry, h } = setup("wallet");
     await h.tick([entry]);
     expect(fiber.paid).toEqual([]);
-    usdt.locked.add(swapKey(entry.terms));
+    usdt.locked.add(swapKey(entry.terms!));
     await h.tick([entry]);
     await h.tick([entry]);
     expect(fiber.paid).toEqual(["fibt1-inv"]);
@@ -70,15 +71,15 @@ describe("hub: connected wallet", () => {
   });
   it("refuses a lock whose timelock is too short for the hold, and does not pay", async () => {
     const { usdt, fiber, entry, h } = setup("wallet");
-    entry.terms = { ...entry.terms, timelock: entry.terms.timelock - 25_000n };
-    usdt.locked.add(swapKey(entry.terms));
+    entry.terms = { ...entry.terms!, timelock: entry.terms!.timelock - 25_000n };
+    usdt.locked.add(swapKey(entry.terms!));
     await h.tick([entry]);
     expect(fiber.paid).toEqual([]);
     expect(entry.error).toMatch(/timelock/);
   });
   it("claims the USDT with the secret Fiber returns when the ticket is claimed", async () => {
     const { usdt, fiber, entry, h } = setup("wallet");
-    usdt.locked.add(swapKey(entry.terms));
+    usdt.locked.add(swapKey(entry.terms!));
     await h.tick([entry]);
     fiber.result = { status: "Success", preimage };
     await h.tick([entry]);
@@ -86,7 +87,7 @@ describe("hub: connected wallet", () => {
   });
   it("refunds the USDT when the Fiber payment fails (lost, no-show or cancelled)", async () => {
     const { usdt, fiber, entry, h } = setup("wallet");
-    usdt.locked.add(swapKey(entry.terms));
+    usdt.locked.add(swapKey(entry.terms!));
     await h.tick([entry]);
     fiber.result = { status: "Failed" };
     await h.tick([entry]);
@@ -95,7 +96,7 @@ describe("hub: connected wallet", () => {
   });
   it("keeps the error and retries a failed claim on the next tick", async () => {
     const { usdt, fiber, entry, h } = setup("wallet");
-    usdt.locked.add(swapKey(entry.terms));
+    usdt.locked.add(swapKey(entry.terms!));
     await h.tick([entry]);
     fiber.result = { status: "Success", preimage };
     usdt.failClaim = true;
@@ -108,7 +109,7 @@ describe("hub: connected wallet", () => {
   });
   it("lapses an entry that never paid within the pay window", async () => {
     const { usdt, fiber, entry, h } = setup("wallet");
-    usdt.block = entry.terms.lockDeadline;
+    usdt.block = entry.terms!.lockDeadline;
     await h.tick([entry]);
     expect(entry.stage).toBe("lapsed");
     expect(fiber.paid).toEqual([]);
@@ -135,7 +136,7 @@ describe("hub: pay by address", () => {
   it("returns a partial payment once the pay window closes", async () => {
     const { usdt, fiber, entry, h } = setup("address");
     usdt.balances.set(deposit, PRICE - 1n);
-    usdt.block = entry.terms.lockDeadline;
+    usdt.block = entry.terms!.lockDeadline;
     await h.tick([entry]);
     expect(usdt.calls).toEqual(["createDeposit"]);
     expect(usdt.balances.get(deposit)).toBe(0n);
@@ -144,7 +145,7 @@ describe("hub: pay by address", () => {
   });
   it("lapses quietly when nothing was sent", async () => {
     const { usdt, entry, h } = setup("address");
-    usdt.block = entry.terms.lockDeadline + 5n;
+    usdt.block = entry.terms!.lockDeadline + 5n;
     await h.tick([entry]);
     expect(usdt.calls).toEqual([]);
     expect(entry.stage).toBe("lapsed");
@@ -155,7 +156,7 @@ describe("hub: tick reporting", () => {
   it("returns only the entries that changed", async () => {
     const one = setup("wallet");
     const two = setup("wallet", { preimageHash: `0x${"22".repeat(32)}` });
-    one.usdt.locked.add(swapKey(one.entry.terms));
+    one.usdt.locked.add(swapKey(one.entry.terms!));
     const h = one.h;
     const changed = await h.tick([one.entry, two.entry]);
     expect(changed).toEqual([one.entry]);
@@ -165,7 +166,7 @@ describe("hub: tick reporting", () => {
 describe("hub: restarts and its Fiber node", () => {
   it("never pays twice: after a crash between paying and saving, the existing payment is kept", async () => {
     const { usdt, fiber, entry, h } = setup("wallet");
-    usdt.locked.add(swapKey(entry.terms));
+    usdt.locked.add(swapKey(entry.terms!));
     fiber.result = { status: "Inflight" }; // paid before the crash, but the stage was not saved
     await h.tick([entry]);
     expect(fiber.paid).toEqual([]);
@@ -186,5 +187,83 @@ describe("hub: restarts and its Fiber node", () => {
   it("passes other node errors on, so the entry keeps the error and retries", async () => {
     const f = fiberHub({ sendPayment: async () => ({}) as never, getPayment: async () => { throw new FiberRpcError("get_payment", -1, "node is syncing"); } });
     await expect(f.payment(preimage)).rejects.toThrow(/syncing/);
+  });
+});
+
+describe("hub: paying in CKB", () => {
+  type Cell = { capacity: bigint; blockNumber: bigint; outPoint: { txHash: Hex; index: number } };
+  class FakeCkb implements CkbPort {
+    tip = 2_000n;
+    cell?: Cell;
+    calls: string[] = [];
+    async tipBlock() { return this.tip; }
+    async find() { return this.cell; }
+    async claim(_t: CkbPayTerms, p: Hex) {
+      if (sha256Hex(hexToBytes(p)) !== _t.paymentHash) throw new Error("wrong preimage");
+      this.calls.push("claim"); this.cell = undefined; return "0xc2" as Hex;
+    }
+    async refund() { this.calls.push("refund"); this.cell = undefined; return "0xf2" as Hex; }
+  }
+  const lock = { codeHash: `0x${"9b".repeat(32)}` as Hex, hashType: "type" as const, args: "0x12" as Hex };
+  function ckbSetup() {
+    const ckb = new FakeCkb();
+    const fiber = new FakeFiber();
+    const t = ckbPayTerms({ paymentHash: sha256Hex(hexToBytes(preimage)), amount: 3_400n * SHANNONS, hubLockHash: `0x${"4b".repeat(32)}`, refundLock: lock, refundLockHash: `0x${"b0".repeat(32)}`, tipBlock: 2_000n, blockTimeSec: 8, payWindowSec: 900, fiberHoldSec: 9_600, marginSec: 1_800 });
+    const entry: HubEntry = { dropId: "d1", paymentHash: t.paymentHash, invoice: "fibt1-ckb", method: "ckb", ckb: t, fiberHoldSec: 9_600, stage: "awaiting", txs: {} };
+    const h = new Hub(new FakeUsdt(), fiber, { token, hub, blockTimeSec: 0.45, marginSec: 1_800, ckbBlockTimeSec: 8 }, ckb);
+    return { ckb, fiber, entry, h, t };
+  }
+  const at = (capacity: bigint, blockNumber = 2_001n): Cell => ({ capacity, blockNumber, outPoint: { txHash: `0x${"cc".repeat(32)}`, index: 0 } });
+
+  it("waits for the CKB, then pays the organizer's Fiber hold once", async () => {
+    const { ckb, fiber, entry, h, t } = ckbSetup();
+    await h.tick([entry]);
+    expect(fiber.paid).toEqual([]);
+    ckb.cell = at(t.amount);
+    await h.tick([entry]);
+    await h.tick([entry]);
+    expect(fiber.paid).toEqual(["fibt1-ckb"]);
+    expect(entry.stage).toBe("fiber-paid");
+  });
+  it("claims the CKB with the secret Fiber returns when the ticket is claimed", async () => {
+    const { ckb, fiber, entry, h, t } = ckbSetup();
+    ckb.cell = at(t.amount);
+    await h.tick([entry]);
+    fiber.result = { status: "Success", preimage };
+    await h.tick([entry]);
+    expect(ckb.calls).toEqual(["claim"]);
+    expect(entry).toMatchObject({ stage: "claimed", txs: { claim: "0xc2" } });
+  });
+  it("refunds a losing entry's CKB at once when the organizer cancels", async () => {
+    const { ckb, fiber, entry, h, t } = ckbSetup();
+    ckb.cell = at(t.amount);
+    await h.tick([entry]);
+    fiber.result = { status: "Failed" };
+    await h.tick([entry]);
+    expect(ckb.calls).toEqual(["refund"]);
+    expect(entry.stage).toBe("refunded");
+  });
+  it("sends a short payment straight back and never pays the organizer", async () => {
+    const { ckb, fiber, entry, h, t } = ckbSetup();
+    ckb.cell = at(t.amount - SHANNONS);
+    await h.tick([entry]);
+    expect(fiber.paid).toEqual([]);
+    expect(ckb.calls).toEqual(["refund"]);
+    expect(entry.stage).toBe("refunded");
+    expect(entry.note).toMatch(/payment returned/);
+  });
+  it("sends a late payment straight back", async () => {
+    const { ckb, fiber, entry, h, t } = ckbSetup();
+    ckb.tip = t.payBeforeBlock + 5n;
+    ckb.cell = at(t.amount, t.payBeforeBlock + 3n);
+    await h.tick([entry]);
+    expect(fiber.paid).toEqual([]);
+    expect(entry.stage).toBe("refunded");
+  });
+  it("lapses when nothing arrives before the pay window closes", async () => {
+    const { ckb, entry, h, t } = ckbSetup();
+    ckb.tip = t.payBeforeBlock + 1n;
+    await h.tick([entry]);
+    expect(entry.stage).toBe("lapsed");
   });
 });

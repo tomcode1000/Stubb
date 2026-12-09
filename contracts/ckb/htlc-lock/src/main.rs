@@ -1,4 +1,4 @@
-//! Stubb ticket HTLC lock: loads the transaction, then applies the rules in `htlc-logic`.
+//! Stubb's HTLC lock (tickets and CKB payments): loads the transaction, then applies the rules in `htlc-logic`.
 #![cfg_attr(not(test), no_std)]
 #![cfg_attr(not(test), no_main)]
 
@@ -14,7 +14,7 @@ use alloc::vec::Vec;
 use ckb_std::{
     ckb_constants::Source,
     error::SysError,
-    high_level::{load_cell_lock_hash, load_cell_type_hash, load_input_since, load_script, load_script_hash, load_witness_args},
+    high_level::{load_cell_capacity, load_cell_lock_hash, load_cell_type_hash, load_input_since, load_script, load_script_hash, load_witness_args},
 };
 use htlc_logic::{verify, Args, Error, LockedInput};
 
@@ -41,19 +41,27 @@ fn run() -> Result<(), Error> {
     // can be paired with the output at the same index.
     let me = load_script_hash().map_err(|_| Error::BadArgsLength)?;
     let mut inputs = Vec::new();
+    let mut claimer_consents = false;
     let mut i = 0;
     loop {
         match load_cell_lock_hash(i, Source::Input) {
             Ok(lock) if lock == me => {
                 let since = load_input_since(i, Source::Input).map_err(|_| Error::WrongSince)?;
                 let input_type_hash = load_cell_type_hash(i, Source::Input).map_err(|_| Error::TypeChanged)?;
+                let capacity = load_cell_capacity(i, Source::Input).map_err(|_| Error::CapacityTaken)?;
                 let paired_output = match load_cell_lock_hash(i, Source::Output) {
-                    Ok(out_lock) => Some((out_lock, load_cell_type_hash(i, Source::Output).map_err(|_| Error::TypeChanged)?)),
+                    Ok(out_lock) => Some((
+                        out_lock,
+                        load_cell_type_hash(i, Source::Output).map_err(|_| Error::TypeChanged)?,
+                        load_cell_capacity(i, Source::Output).map_err(|_| Error::CapacityTaken)?,
+                    )),
                     Err(SysError::IndexOutOfBound) => None,
                     Err(_) => return Err(Error::MissingOutput),
                 };
-                inputs.push(LockedInput { input_type_hash, since, paired_output });
+                inputs.push(LockedInput { input_type_hash, since, capacity, paired_output });
             }
+            // A cell of the claimer's own lock in the same transaction: its lock signs, so the claimer consents.
+            Ok(lock) if lock == args.claim_lock_hash => claimer_consents = true,
             Ok(_) => {}
             Err(SysError::IndexOutOfBound) => break,
             Err(_) => return Err(Error::MissingOutput),
@@ -61,5 +69,5 @@ fn run() -> Result<(), Error> {
         i += 1;
     }
 
-    verify(&args, &witness_lock, &inputs).map(|_| ())
+    verify(&args, &witness_lock, &inputs, claimer_consents).map(|_| ())
 }

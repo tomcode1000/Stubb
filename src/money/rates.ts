@@ -121,3 +121,14 @@ export function toUsdtCents(localAmount: number, rate: Rate): UsdtCents {
   const cents = Math.ceil(Number(((localAmount / rate.perUsdt) * 100).toFixed(6)));
   return BigInt(cents);
 }
+
+/** Dollars per CKB from CoinGecko, for quoting a CKB payment. Fixed per entry at the moment the buyer enters. */
+export async function usdPerCkb(fetchImpl: Fetch = fetch as unknown as Fetch): Promise<{ price: number; asOf: number }> {
+  const res = await fetchImpl("https://api.coingecko.com/api/v3/simple/price?ids=nervos-network&vs_currencies=usd&include_last_updated_at=true");
+  if (!res.ok) throw new Error("coingecko: bad response");
+  const body = (await res.json()) as { "nervos-network"?: { usd?: number; last_updated_at?: number } };
+  const price = body["nervos-network"]?.usd;
+  const at = body["nervos-network"]?.last_updated_at;
+  if (!positive(price) || !positive(at)) throw new Error("coingecko: no CKB price");
+  return { price, asOf: at };
+}

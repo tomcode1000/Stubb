@@ -5,6 +5,8 @@
  *            proof 11. On testnet Stubb runs both; on mainnet each organizer's invoices come from their own node.
  *   USDT:    BSC testnet, the Test USDT, Boltz ERC20Swap and Stubb DepositFactory in docs/runs/bsc-testnet-contracts.json.
  *   Tickets: Spores on CKB testnet under the ticket lock, minted from the organizer's testnet wallet.
+ *   CKB:     buyers may also pay in CKB, to the same HTLC lock with the hub as claimer (keys/testnet-hub.key;
+ *            without that key the "ckb" method is turned off).
  *
  * On testnet the organizer is paid in CKB, standing in for RUSD: a ticket priced in USDT pays
  * STUBB_FIBER_SHANNONS_PER_USDT shannons per USDT (default 0.4 CKB, so a 25 USDT ticket pays 10 CKB,
@@ -12,7 +14,7 @@
  *
  * Usage: npm run serve   (needs the testnet nodes running: npm run testnet:nodes)
  */
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname } from "node:path";
 import { ccc } from "@ckb-ccc/core";
@@ -24,6 +26,9 @@ import { DropEngine } from "../drop/engine.js";
 import { fiberPort } from "../drop/fiber-port.js";
 import { FiberClient } from "../fiber/rpc.js";
 import { bscUsdt } from "../hub/bsc-usdt.js";
+import { ckbChainPort, payAddress, type CkbChain } from "../hub/ckb-chain.js";
+import type { CkbScript } from "../hub/ckb-leg.js";
+import { usdPerCkb } from "../money/rates.js";
 import { fiberHub, Hub } from "../hub/hub.js";
 import type { EventKind } from "../studio/themes.js";
 import { testnetLockDep, TestnetTickets, txView, type TicketSpec } from "../tickets/ckb-testnet.js";
@@ -60,6 +65,12 @@ async function main() {
   const organizerLock = (await organizer.getRecommendedAddressObj()).script;
   const { codeHash, dep } = await testnetLockDep(ckbClient, organizer);
   const ckbSec = await ckbBlockSec(ckbClient);
+  const hubCkbKey = env("STUBB_CKB_HUB_KEY", "keys/testnet-hub.key");
+  let ckbChain: CkbChain | undefined;
+  if (existsSync(hubCkbKey)) {
+    const hubCkb = new ccc.SignerCkbPrivateKey(ckbClient, key(hubCkbKey));
+    ckbChain = { client: ckbClient, hub: hubCkb, hubLock: (await hubCkb.getRecommendedAddressObj()).script, codeHash, dep };
+  } else console.warn(`no hub CKB key at ${hubCkbKey}: paying in CKB is off`);
 
   mkdirSync(dirname(DB), { recursive: true });
   const store = new Store(DB);
@@ -83,8 +94,8 @@ async function main() {
   });
   const engine: DropEngine = new DropEngine(fiberPort(organizerNode, "Fibt"), tickets);
   const hub = new Hub(bscUsdt(bsc, hubWallet, { token: contracts.token, swap: contracts.swap, factory: contracts.depositFactory }), fiberHub(hubNode), {
-    token: contracts.token, hub: hubAccount.address, blockTimeSec: bscBlockSec, marginSec: MARGIN_SEC,
-  });
+    token: contracts.token, hub: hubAccount.address, blockTimeSec: bscBlockSec, marginSec: MARGIN_SEC, ckbBlockTimeSec: ckbSec,
+  }, ckbChain && ckbChainPort(ckbChain));
 
   const app = createApp({
     engine, hub, store,
@@ -92,6 +103,19 @@ async function main() {
     fiberPriceFor: async (usdt) => (usdt * SHANNONS_PER_USDT) / 10n ** 18n,
     bitcoinBlockHash: async () => (await bitcoinTip()).hash,
     channels: 1, payWindowSec: PAY_WINDOW_SEC, marginSec: MARGIN_SEC,
+    ...(ckbChain ? {
+      ckb: {
+        hubLockHash: ckbChain.hubLock.hash() as Hex,
+        blockTimeSec: ckbSec,
+        tipBlock: () => ckbClient.getTip(),
+        usdPerCkb: () => usdPerCkb(),
+        async parseAddress(address: string) {
+          const script = (await ccc.Address.fromString(address, ckbClient)).script;
+          return { script: { codeHash: script.codeHash as Hex, hashType: script.hashType as CkbScript["hashType"], args: script.args as Hex }, hash: script.hash() as Hex };
+        },
+        payAddress: (t) => payAddress(ckbChain!, t),
+      },
+    } : {}),
     gate: {
       rule: (ref) => tickets.checkinRule(ref),
       view: (tx) => txView(ccc.Transaction.from(tx as ccc.TransactionLike)),

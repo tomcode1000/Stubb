@@ -1,0 +1,126 @@
+{
+  "proof": "14",
+  "question": "Can a buyer pay in CKB, with the same guarantees as USDT: the organizer is paid over Fiber, losers get their CKB back at once, and nobody can take it without the buyer's secret?",
+  "date": "2026-12-09",
+  "network": {
+    "fiber": "0.10.1, public Fiber testnet (Stubb hub node -> Stubb organizer node)",
+    "topology": "CKB payments and tickets: public CKB testnet. Fiber: public testnet. No devnet."
+  },
+  "result": "pass",
+  "lock": {
+    "codeHash": "0x794c91f936fff3868e304178f51bf79c394798589b17aaf9c551d3a46661fcc8",
+    "binary": "contracts/ckb/build/htlc-lock",
+    "rules": "claim with the secret to the claimer in full; refund to the buyer in full, at once with the claimer's consent or after the timeout"
+  },
+  "price": {
+    "ticketUsdt": "2",
+    "guaranteeUsdt": "0.06",
+    "usdPerCkb": 0.00131876,
+    "rateAsOf": 1796821604,
+    "ckbPerEntry": "1563",
+    "source": "CoinGecko nervos-network"
+  },
+  "setupTxs": [
+    "https://testnet.explorer.nervos.org/transaction/0x3638fe95ecf3d336d998b74f8abd4f459d3fd954ae82ee2d0da22d6bb49f15e6"
+  ],
+  "entries": [
+    {
+      "entry": 1,
+      "paymentHash": "0x00038a18f6dd87d45b3dacb0c8d036f16c936c19dbfe75c1079e7dff31657857",
+      "paidCkb": "1563",
+      "payTx": "https://testnet.explorer.nervos.org/transaction/0xd811f57e11342fa47299cc189bd12705c88465675c1c46465e21c0c82bd06d44",
+      "lockAddress": "ckt1qpu5ey0exmll8p5wxpqh3agm77wrj3uctzd302hec4ga8frxv87vsqsqqw9p3akasl29k0dvkrydqdh3djfkcxwmle6uzpu70hlnzetc2ax2vkw92cw34fh0w3snmdtjrkwe0h3akj4aqj9qpp2dhzx5qddg8slg8zwrj5jnyns70hsg54n54vt46zvv4zsqlswqk6dusx86vh5t4qrsqqqqqqqgq0tjamy",
+      "timeoutBlocks": 1960
+    },
+    {
+      "entry": 2,
+      "paymentHash": "0xacb8ca31048ee07708dfa9c9f9a1805e3e28d0604d5cd6410d998d2ef02a6a94",
+      "paidCkb": "1563",
+      "payTx": "https://testnet.explorer.nervos.org/transaction/0x2754e424c2bda934027126572249a48c2b6542a3eecd87179ebb52f125a1b25e",
+      "lockAddress": "ckt1qpu5ey0exmll8p5wxpqh3agm77wrj3uctzd302hec4ga8frxv87vsq4vhr9rzpywupms3hafe8u6rqz78c5dqczdtntyzrve35h0q2n2j3x2vkw92cw34fh0w3snmdtjrkwe0h3akj4aqj9qpp2dhzx5qddg8slg8zwrj5jnyns70hsg54n54vt46zvv4zsqlswqk6dusx86vh5t4qrsqqqqqqqgqkmem07",
+      "timeoutBlocks": 1960
+    },
+    {
+      "entry": 3,
+      "paymentHash": "0x1b6c56e98c5948bba5e6a74672aa72554f2f1111bf0453762c58ecce3035956f",
+      "paidCkb": "1553",
+      "payTx": "https://testnet.explorer.nervos.org/transaction/0x30281597b0151761fa2de2b5df9fe7783574a5098a8bc36ab7ac7904edf3b55c",
+      "lockAddress": "ckt1qpu5ey0exmll8p5wxpqh3agm77wrj3uctzd302hec4ga8frxv87vsqsmd3twnrzefza6te48gee25uj4fuh3zydlq3fhvtzcan8rqdv4dax2vkw92cw34fh0w3snmdtjrkwe0h3akj4aqj9qpp2dhzx5qddg8slg8zwrj5jnyns70hsg54n54vt46zvv4zsqlswqk6dusx86vh5t4qrsqqqqqqqgqve0lmr",
+      "timeoutBlocks": 1960
+    }
+  ],
+  "shortPayment": {
+    "refundTx": "https://testnet.explorer.nervos.org/transaction/0x15ff6202439d3484a46e8f836576a0f753582d1db96b9b208c7da3666cfa7643",
+    "note": "payment returned: locks 155300000000 shannons, but the entry costs 156300000000"
+  },
+  "attacks": {
+    "skimBySecretHolder": {
+      "exitCode": 12,
+      "expected": "12 CapacityTaken"
+    },
+    "earlyRefundWithoutHub": {
+      "exitCode": 11,
+      "expected": "11 WrongSince"
+    },
+    "hubRedirectsRefund": {
+      "exitCode": 9,
+      "expected": "9 WrongRecipient"
+    }
+  },
+  "draw": {
+    "seed_commitment": "0x003ab6ac5ad0e856dc9853df82ee39174db82ee90489640af10e4280fe80d2db",
+    "revealed_seed": "0x117810e4c1c7fe75e549c74d4ab50b689cf4b2c8019d74934e358b06e3e23682",
+    "entry_list_hash": "0xc5935c8f670bfb0d3718e680b6bd0e256cbff9b2839582f0296692325689a9c9",
+    "bitcoin_block": {
+      "height": 979428,
+      "hash": "0x000000000000000000003ad855627f9f3923dc8bce053453669bd3057ad9655e",
+      "source": "mempool.space, fetched after close"
+    },
+    "winners": [
+      "0x00038a18f6dd87d45b3dacb0c8d036f16c936c19dbfe75c1079e7dff31657857"
+    ]
+  },
+  "loser": {
+    "paymentHash": "0xacb8ca31048ee07708dfa9c9f9a1805e3e28d0604d5cd6410d998d2ef02a6a94",
+    "refundTx": "https://testnet.explorer.nervos.org/transaction/0x5225f6aa6791a2040e2c64561a349411d5a666289bb7dd303dc4707c19cf2e06"
+  },
+  "winner": {
+    "paymentHash": "0x00038a18f6dd87d45b3dacb0c8d036f16c936c19dbfe75c1079e7dff31657857",
+    "ticketClaimTx": "https://testnet.explorer.nervos.org/transaction/0x31c75f228666c89ac41f46667eeb4473e64d76c57391028f3545fcdfffe02ca9",
+    "hubCkbClaimTx": "https://testnet.explorer.nervos.org/transaction/0xdb6a7cf19f0418f803ff373e76390e24848bdad174c179d9dbc2a7e9e1545d65"
+  },
+  "organizer_channel_change_shannons": "100000000",
+  "checks": {
+    "hubPaidOrganizerOnlyForFullPayments": true,
+    "shortPaymentReturnedInFull": true,
+    "loserRefundedAtOnceInFull": true,
+    "hubClaimedWholeWinnerCell": true,
+    "organizerPaidOnePrice": true,
+    "skimRefused": true,
+    "earlyRefundWithoutConsentRefused": true,
+    "redirectedRefundRefused": true,
+    "noCkbLeftLocked": true
+  },
+  "audit_log": [
+    {
+      "at": 1796821781143,
+      "event": "created: 1 tickets, commitment 0x003ab6ac5ad0e856dc9853df82ee39174db82ee90489640af10e4280fe80d2db"
+    },
+    {
+      "at": 1796822021703,
+      "event": "closed: 2 entries, entry list hash 0xc5935c8f670bfb0d3718e680b6bd0e256cbff9b2839582f0296692325689a9c9"
+    },
+    {
+      "at": 1796822023923,
+      "event": "drawn: 1 winners, 0 on the waitlist, 1 refunded; draw seed 0x73c883943c71dce1d55bd95ee73ff366cc1972240b2a3b904663881b712af53f"
+    },
+    {
+      "at": 1796822083871,
+      "event": "ticket 1 claimed and paid"
+    },
+    {
+      "at": 1796822083871,
+      "event": "done"
+    }
+  ]
+}

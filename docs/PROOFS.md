@@ -32,6 +32,7 @@ printed address from https://faucet.nervos.org, then `npm run proof:6`.
 | 11 | Does the same drop work on public testnets only (USDT on BSC, Fiber testnet, Spore tickets on CKB)? | **Yes.** All 8 checks pass; every step has an explorer link | [2026-12-08-p11-usdt-drop-testnet.json](runs/2026-12-08-p11-usdt-drop-testnet.json) |
 | 12 | Does check-in destroy the ticket and give its CKB back to the organizer? | **Yes.** 368 CKB locked at mint, all but 0.001 CKB returned at check-in; the organizer can't destroy a buyer's ticket; a used ticket can't enter twice | [2026-12-08-p12-checkin-testnet.json](runs/2026-12-08-p12-checkin-testnet.json) |
 | 13 | Can a buyer pay by sending USDT to an address, with no wallet connected, and keep every guarantee? | **Yes.** 8 of 8: the deposit locks only for that entry, refunds reach an address that never signs, overpayment, underpayment and double payment all come back | [2026-12-08-p13-pay-by-address.json](runs/2026-12-08-p13-pay-by-address.json) |
+| 14 | Can a buyer pay in CKB with the same guarantees as USDT? | **Yes.** 9 of 9: a short payment returned at once, the loser's CKB back at once, the hub claimed the winner's whole cell with the secret, and 3 attacks refused on chain | [2026-12-09-p14-ckb-pay-testnet.json](runs/2026-12-09-p14-ckb-pay-testnet.json) |
 | API | Does the back end run a drop on the public testnets through its API alone? | **Yes.** 9 of 9: USDT lock -> Fiber hold -> Bitcoin-block draw -> ticket claimed -> USDT paid out -> admitted at the gate once; a short-changed check-in refused | [2026-12-08-backend-testnet.json](runs/2026-12-08-backend-testnet.json) |
 
 ---
@@ -479,6 +480,41 @@ Script: [scripts/proofs/p13-pay-by-address.ts](../scripts/proofs/p13-pay-by-addr
 
 **What we learned.** The first run reported the underpayment refusal as just "Error". Solidity's `require` message
 comes back as `Error(string)`, so the BSC helper now returns the message itself.
+
+## Proof 14: paying in CKB
+
+**Question.** A buyer who holds CKB (for example, bought on Binance and withdrawn to their own wallet) pays in CKB.
+Do they keep every guarantee a USDT buyer has?
+
+**How.** The buyer sends CKB to their entry's own address. That address is Stubb's HTLC lock
+([contracts/ckb](../contracts/ckb/)) with the roles of a ticket reversed: the hub may claim it only with the
+buyer's secret, and it goes back to the buyer otherwise. The hub checks the cell, then pays the organizer's
+Fiber hold ([src/hub/ckb-leg.ts](../src/hub/ckb-leg.ts), [src/hub/ckb-chain.ts](../src/hub/ckb-chain.ts)).
+The amount is the ticket and the 3% guarantee in USDT, at the live CKB price, rounded up to a whole CKB.
+A 1-ticket drop, 3 entries; one pays 10 CKB short. Script: [scripts/proofs/p14-ckb-pay-testnet.ts](../scripts/proofs/p14-ckb-pay-testnet.ts).
+
+**Result (2026-12-09): pass, 9 of 9 checks.** [Run record](runs/2026-12-09-p14-ckb-pay-testnet.json).
+CKB was $0.00131876, so 2.06 USDT was 1563 CKB.
+
+| Step | Outcome |
+|---|---|
+| Entries | Three plain transfers ([1](https://testnet.explorer.nervos.org/transaction/0xd811f57e11342fa47299cc189bd12705c88465675c1c46465e21c0c82bd06d44), [2](https://testnet.explorer.nervos.org/transaction/0x2754e424c2bda934027126572249a48c2b6542a3eecd87179ebb52f125a1b25e), [3, 10 CKB short](https://testnet.explorer.nervos.org/transaction/0x30281597b0151761fa2de2b5df9fe7783574a5098a8bc36ab7ac7904edf3b55c)) |
+| Short payment | The hub never paid the organizer for it and sent all of it back at once ([refund](https://testnet.explorer.nervos.org/transaction/0x15ff6202439d3484a46e8f836576a0f753582d1db96b9b208c7da3666cfa7643)) |
+| Attacks, refused on chain | Someone with the secret claims for the hub but keeps most of the CKB: exit 12. The buyer takes the CKB back early, without the hub: exit 11. The hub consents to a refund but sends it to the organizer: exit 9 |
+| Loser | CKB back in full at once, with the hub's consent ([refund](https://testnet.explorer.nervos.org/transaction/0x5225f6aa6791a2040e2c64561a349411d5a666289bb7dd303dc4707c19cf2e06)) |
+| Winner | Claimed the ticket ([claim](https://testnet.explorer.nervos.org/transaction/0x31c75f228666c89ac41f46667eeb4473e64d76c57391028f3545fcdfffe02ca9)); the organizer was paid over Fiber; the hub claimed the whole cell with the secret ([claim](https://testnet.explorer.nervos.org/transaction/0xdb6a7cf19f0418f803ff373e76390e24848bdad174c179d9dbc2a7e9e1545d65)) |
+
+**What we learned.**
+- The lock checked who receives a claim, not how much. Anyone who learned the secret (route nodes see it
+  when the Fiber payment settles) could send the recipient a minimal cell and keep the rest. For a ticket that
+  was a few hundred CKB; for a payment it is the whole price. The lock now requires the recipient to get the
+  whole cell, less at most 0.001 CKB of fee, and 6 new rule tests cover it (19 in all).
+- Losers must get their CKB back in seconds, not after the timeout. The lock now accepts an early refund when
+  the claimer spends a cell of its own in the same transaction; even then the refund must go to the buyer in full.
+- The first run stopped after one entry because CKB's price had fallen and the test buyer was short. Proofs now
+  fund from the live quote; `npm run testnet:reclaim` returns CKB left by an interrupted run to the buyer.
+- Exchanges: we have not confirmed that Binance withdraws to CKB's full address format, so the flow is: withdraw
+  to your own CKB wallet, then pay.
 
 ## The back end on the public testnets
 
