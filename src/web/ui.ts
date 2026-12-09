@@ -121,7 +121,7 @@ export function header(active = ""): string {
 }
 
 export const footer = () => `<footer class="site-foot"><div class="wrap foot-row">
-  <div>${logo()}<p class="muted">Get a ticket or get your money back.<br>Payments on Fiber, tickets on CKB.</p></div>
+  <div>${logo()}<p class="muted">Get a ticket or get your money back.</p><p class="built small muted">Built with <a href="https://github.com/nervosnetwork/fiber" target="_blank" rel="noopener">Fiber</a>, <a href="https://www.nervos.org" target="_blank" rel="noopener">CKB</a>, <a href="https://spore.pro" target="_blank" rel="noopener">Spore</a> and <a href="https://www.bnbchain.org" target="_blank" rel="noopener">BNB Smart Chain</a>.</p></div>
   <nav><a href="/how-it-works">How it works</a><a href="/organizers">For organizers</a><a href="/explore">Explore</a><a href="/docs">Docs</a></nav>
   <nav><a href="/verify">Verify a draw</a><a href="/tickets">My tickets</a><a href="/docs/security">Security</a><a href="https://github.com/tomcode1000/fairlock" target="_blank" rel="noopener">GitHub</a></nav>
 </div></footer>`;

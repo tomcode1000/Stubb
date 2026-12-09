@@ -189,6 +189,26 @@ STUBB_CKB_RPC=http://127.0.0.1:8114
 - One hub, run by Stubb. If it is offline, losing USDT buyers get their refund after the timelock (hours), not at once.
 - The buyer's wallet pop-up is not ours: it may show the contract's own words ("lock") and a small network fee.
 
+## Built with
+
+| What | Used for |
+|---|---|
+| [Fiber Network](https://github.com/nervosnetwork/fiber) 0.10.1 | Hold invoices: the buyer's payment is held until the ticket is claimed, or it goes back |
+| [Nervos CKB](https://www.nervos.org) | Tickets live on chain under our lock ([contracts/ckb/](contracts/ckb/), Rust with [ckb-std](https://github.com/nervosnetwork/ckb-std)) |
+| [Spore](https://spore.pro) via [@ckb-ccc/spore](https://github.com/ckb-devrel/ccc) | Each ticket is a Spore item |
+| [CCC](https://github.com/ckb-devrel/ccc) (@ckb-ccc/core) | Building, signing and sending CKB transactions |
+| [fiber-forge](https://www.npmjs.com/package/@truthixify/fiber-forge) | The local Fiber and CKB devnet the proofs run on |
+| BNB Smart Chain testnet, [viem](https://viem.sh) | Paying in USDT (BEP20) through the hub |
+| [Boltz](https://github.com/BoltzExchange/boltz-core) ERC20Swap | The USDT lock on BSC, so nobody has to trust the hub |
+| [mempool.space](https://mempool.space), [Blockstream](https://blockstream.info) | The Bitcoin block mixed into every draw |
+| [CoinGecko](https://www.coingecko.com), [open.er-api.com](https://open.er-api.com) | Local currency prices for USDT and CKB |
+| [SimpleWebAuthn](https://simplewebauthn.dev) | Passkey sign in, and the passkey key that locks a buyer's tickets |
+| [noble](https://paulmillr.com/noble/) curves and hashes | Buyer secrets, ticket keys and door codes in the browser |
+| [uqr](https://github.com/unjs/uqr) | The rotating door QR code |
+| TypeScript, Node, esbuild, Vitest, Rust | The app, its build and its tests ([docs/TESTS.md](docs/TESTS.md)) |
+
+Thanks to the teams behind each of these, and to CKBoost and the Nervos community for the hackathon.
+
 ## Layout
 
 | Path | What it is |

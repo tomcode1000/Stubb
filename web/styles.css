@@ -592,3 +592,5 @@ label > .tip { position: absolute; right: 2px; top: 0; }
 .dd-menu button { text-align: left; padding: 10px 12px; border-radius: 8px; border: 0; background: none; font-weight: 500; cursor: pointer; }
 .dd-menu button:hover { background: var(--yellow-wash); }
 .head-signin { font-weight: 600; padding: 10px 6px; }
+.built { margin-top: 14px; }
+.built a { text-decoration: underline; text-underline-offset: 3px; }
