@@ -66,6 +66,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@simplewebauthn/browser": "^13.3.0",
     "@simplewebauthn/server": "^13.3.3"
   }

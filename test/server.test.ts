@@ -15,6 +15,7 @@ import { ccc } from "@ckb-ccc/core";
 import { createApp, doorMessage, SECURITY_HEADERS, type AppDeps } from "../src/server/app.js";
 import type { Passkeys, StoredPasskey } from "../src/server/passkeys.js";
 import { Store } from "../src/server/store.js";
+import { CARD_HEIGHT, CARD_WIDTH, withShareTags } from "../src/server/share.js";
 
 const a = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
 const chainCfg = { token: a(2), swap: a(3), factory: a(4), hub: a(1), blockTimeSec: 0.45, currentBlock: async () => 1_000n };
@@ -486,6 +487,52 @@ class FakePasskeys implements Passkeys {
     return { counter: p.counter + 1 };
   }
 }
+
+describe("API: link previews", () => {
+  it("draws the drop's ticket as a 1200x630 PNG card, cached for a few minutes", async () => {
+    const { drop } = (await newDrop()).body;
+    const res = await fetch(`${base}/api/drops/${drop.id}/share.png`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=300");
+    const png = Buffer.from(await res.arrayBuffer());
+    expect(png.subarray(1, 4).toString()).toBe("PNG");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([CARD_WIDTH, CARD_HEIGHT]);
+    expect((await fetch(`${base}/api/drops/nope/share.png`)).status).toBe(404);
+  });
+
+  it("gives a drop's page its name, details and card", async () => {
+    const { drop } = (await newDrop({ date: "Sat 27 Dec, 9pm", venue: "Landmark Beach, Lagos" })).body;
+    const info = app.share(`/d/${drop.id}`)!;
+    expect(info.title).toBe("Detty Beach Night");
+    expect(info.description).toBe("Sat 27 Dec, 9pm · Landmark Beach, Lagos · 14.77 USDT. Entries open now. Get a ticket or get your money back.");
+    expect(info.image).toBe(`/api/drops/${drop.id}/share.png`);
+    expect(app.share(`/d/${drop.id}/enter`)?.title).toBe("Detty Beach Night");
+    expect(app.share("/d/nope")).toBeUndefined();
+    expect(app.share("/explore")).toBeUndefined();
+  });
+
+  it("a ticket's link shows the drop, nothing about the holder", async () => {
+    const { drop } = (await newDrop()).body;
+    const s = newBuyerSecret();
+    await enter(drop.id, s, "wallet", 1);
+    const info = app.share(`/t/${s.paymentHash}`)!;
+    expect(info.title).toBe("Detty Beach Night");
+    expect(JSON.stringify(info)).not.toContain(s.paymentHash.slice(2));
+    expect(app.share(`/t/0x${"ab".repeat(32)}`)).toBeUndefined();
+  });
+
+  it("puts escaped Open Graph tags in the page shell, with absolute URLs", () => {
+    const shell = `<html><head><title>stubb</title><meta name="description" content="x"></head><body></body></html>`;
+    const html = withShareTags(shell, { title: `Tide "Live" <Night>`, description: "A & B", image: "/api/drops/x/share.png" }, "https://stubb.app", "/d/x");
+    expect(html).toContain(`<title>Tide &quot;Live&quot; &lt;Night&gt; · stubb</title>`);
+    expect(html).toContain(`<meta name="description" content="A &amp; B">`);
+    expect(html).toContain(`<meta property="og:image" content="https://stubb.app/api/drops/x/share.png">`);
+    expect(html).toContain(`<meta property="og:url" content="https://stubb.app/d/x">`);
+    expect(html).toContain(`<meta name="twitter:card" content="summary_large_image">`);
+    expect(html).not.toContain("<Night>");
+  });
+});
 
 describe("API: passkey sign in for buyers and organizers", () => {
   const req = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {

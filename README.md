@@ -1,6 +1,6 @@
 # Stubb
 
-![tests](https://img.shields.io/badge/tests-291%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-295%20passing-brightgreen)
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-6%20of%206-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
@@ -108,6 +108,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | The organizer's Fiber node in the demo | Run by Stubb. In production, organizers connect their own node, or use a hosted account, which would be custodial and labelled as such |
 | Back end (API + background work) | **Real**, runs on the public testnets (`npm run serve`): creates drops, takes entries paid from a wallet or to a deposit address, moves each payment USDT -> Fiber -> claim or refund, draws, mints, admits at the gate. State survives restarts (SQLite) |
 | Web app | **Real**, served by `npm run serve` at http://localhost:8787: landing, explore, drop page, enter and pay (wallet, exchange address, CKB), result, claim, door code, my tickets, verify a draw (recomputed in the browser), docs, and the organizer app (create, manage, payouts, settings, gate scanner). One passkey account for buyers and organizers. The buyer's secret and ticket key are made in their browser; signed in, they are kept in the account encrypted with a key only the passkey can make (Stubb can't read them). Not hosted yet |
+| Link previews | **Real**: a drop's link (and a ticket's, which shows only the drop) carries Open Graph tags and a 1200x630 PNG of its ticket at `/api/drops/:id/share.png`, so WhatsApp, X and Telegram show the ticket. Previews need a public address: they can't reach localhost. Set `STUBB_ORIGIN` to it |
 
 ## Requirements
 
@@ -119,7 +120,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 
 ```bash
 npm install
-npm test                 # 272 TypeScript tests
+npm test                 # 276 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes docs/runs/<date>-<proof>.json
@@ -179,6 +180,8 @@ STUBB_ORGANIZER_RPC=http://127.0.0.1:8302
 STUBB_CKB_RPC=http://127.0.0.1:8114
 ```
 
+The web server (`npm run serve`) also reads `STUBB_ORIGIN`, its public address (default `http://localhost:8787`). Passkeys are tied to it, and link previews use it for the ticket image's URL.
+
 ## Known limitations
 
 - One channel holds at most 64 open entries; bigger drops need more channels (proof 3).
@@ -202,6 +205,7 @@ STUBB_CKB_RPC=http://127.0.0.1:8114
 | [Boltz](https://github.com/BoltzExchange/boltz-core) ERC20Swap | The USDT lock on BSC, so nobody has to trust the hub |
 | [mempool.space](https://mempool.space), [Blockstream](https://blockstream.info) | The Bitcoin block mixed into every draw |
 | [CoinGecko](https://www.coingecko.com), [open.er-api.com](https://open.er-api.com) | Local currency prices for USDT and CKB |
+| [resvg](https://github.com/yisibl/resvg-js) | Drawing the ticket as a PNG for link previews |
 | [SimpleWebAuthn](https://simplewebauthn.dev) | Passkey sign in, and the passkey key that locks a buyer's tickets |
 | [noble](https://paulmillr.com/noble/) curves and hashes | Buyer secrets, ticket keys and door codes in the browser |
 | [uqr](https://github.com/unjs/uqr) | The rotating door QR code |

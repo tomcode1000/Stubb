@@ -35,6 +35,7 @@ import type { EventKind } from "../studio/themes.js";
 import { testnetLockDep, TestnetTickets, txView, type TicketSpec } from "../tickets/ckb-testnet.js";
 import { ckb } from "../fiber/hex.js";
 import { createApp, SECURITY_HEADERS, ticketText } from "./app.js";
+import { withShareTags } from "./share.js";
 import { webauthnPasskeys } from "./passkeys.js";
 import { Store } from "./store.js";
 
@@ -197,7 +198,9 @@ async function main() {
     const path = normalize(join(WEB, decodeURIComponent(new URL(url, "http://x").pathname)));
     const file = path.startsWith(WEB) && existsSync(path) && statSync(path).isFile() ? path : join(WEB, "index.html"); // app routes fall back to the shell
     res.writeHead(200, { ...SECURITY_HEADERS, "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache" });
-    res.end(readFileSync(file));
+    const page = new URL(url, "http://x").pathname;
+    const info = extname(file) === ".html" ? app.share(page) : undefined; // a drop's link shows its ticket when shared
+    res.end(info ? withShareTags(readFileSync(file, "utf8"), info, ORIGIN, page) : readFileSync(file));
   };
 
   createServer((req, res) => (req.url?.startsWith("/api/") ? app.handler(req, res) : serveWeb(req.url ?? "/", res))).listen(PORT, () =>

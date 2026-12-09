@@ -43,6 +43,7 @@ import { ckbPayTerms, MIN_PAY_CAPACITY, quoteCkb, SHANNONS, type CkbPayTerms, ty
 import type { Hub, HubEntry } from "../hub/hub.js";
 import { EVENT_KINDS } from "../studio/themes.js";
 import type { Passkeys } from "./passkeys.js";
+import { shareCard, type ShareInfo } from "./share.js";
 import type { DropMeta, Store } from "./store.js";
 
 const HOUR = 3_600_000;
@@ -178,7 +179,7 @@ export const DOOR_CODE_MAX_AGE_MS = 90_000;
 export const doorMessage = (paymentHash: string, ts: number): Hex => `0x${createHash("sha256").update(`stubb-door:${paymentHash}:${ts}`).digest("hex")}`;
 
 class Raw {
-  constructor(readonly body: string, readonly type: string) {}
+  constructor(readonly body: string | Buffer, readonly type: string, readonly cache?: string) {}
 }
 const PUBKEY = /^0x0[23][0-9a-f]{64}$/;
 
@@ -568,6 +569,10 @@ export function createApp(deps: AppDeps) {
       const { d, meta } = drop(id);
       return svg(meta.ticketKind, ticketText(d, meta), 1, d.seedCommitment.slice(2, 18));
     }
+    if (req.method === "GET" && res === "drops" && id && action === "share.png") {
+      const { d, meta } = drop(id);
+      return new Raw(shareCard(renderTicket({ kind: meta.ticketKind as EventKind, text: ticketText(d, meta), ticketNo: 1, dropId: d.seedCommitment.slice(2, 18) })), "image/png", "public, max-age=300");
+    }
     if (req.method === "GET" && res === "entries" && id && action === "ticket.svg") {
       const { h, e } = holderEntry(id);
       const { d, meta } = drop(h.dropId);
@@ -643,7 +648,7 @@ export function createApp(deps: AppDeps) {
       out = { error: e instanceof Error ? e.message : String(e) };
     }
     if (out instanceof Raw) {
-      res.writeHead(status, { ...headers, "content-type": out.type });
+      res.writeHead(status, { ...headers, "content-type": out.type, ...(out.cache && status === 200 ? { "cache-control": out.cache } : {}) });
       res.end(out.body);
       return;
     }
@@ -663,5 +668,24 @@ export function createApp(deps: AppDeps) {
     }
   }
 
-  return { handler, tick };
+  /** What a page's link preview shows: a drop's link, or a ticket's (which shows the drop, nothing of the holder). */
+  function share(path: string): ShareInfo | undefined {
+    const dropId = path.match(/^\/d\/([^/]+)(?:\/enter)?$/)?.[1] ?? (() => {
+      const hash = path.match(/^\/t\/(0x[0-9a-f]{64})$/)?.[1];
+      return hash ? store.entry(hash)?.dropId : undefined;
+    })();
+    const id = dropId ? decodeURIComponent(dropId) : undefined;
+    const meta = id ? store.meta(id) : undefined;
+    if (!id || !meta) return undefined;
+    const d = engine.get(id);
+    const t = ticketText(d, meta);
+    const when = { open: "Entries open now.", closed: "Entries are closed.", drawn: "The draw is done.", done: "The draw is done.", cancelled: "This drop was cancelled." }[d.phase];
+    return {
+      title: d.name,
+      description: [meta.date, meta.venue, t.PRICE].filter(Boolean).join(" · ") + `. ${when} Get a ticket or get your money back.`,
+      image: `/api/drops/${encodeURIComponent(d.id)}/share.png`,
+    };
+  }
+
+  return { handler, tick, share };
 }
