@@ -1,6 +1,6 @@
 /** The public site: landing, how it works, for organizers, explore, verify a draw, sign in. */
 import { verifyDraw } from "../drop/verify.js";
-import { api, currency, esc, explorer, left, local, money, saveOrganizerKey, usdt, when, type PublicDrop } from "./lib.js";
+import { api, currency, esc, explorer, left, local, me, money, saveOrganizerKey, setVaultKey, syncVault, usdt, VAULT_SALT, when, type PublicDrop } from "./lib.js";
 import { go, root } from "./router.js";
 import { empty, failed, heroTicket, icon, loading, logo, phaseChip, publicPage, star, toast } from "./ui.js";
 
@@ -14,17 +14,17 @@ const when2 = (d: PublicDrop) => esc(d.date ?? when(d.closesAt));
 const stepsRow = () => `<ol class="steps">
   ${[
     ["zap", "Enter the drop", "Pick a drop and confirm your entry."],
-    ["wallet", "Pay in USDT or CKB", "Your money is held, not spent."],
+    ["wallet", "Pay in USDT or CKB", "Your money is held. Not picked? It comes straight back."],
     ["trophy", "Check the result", "A fair draw picks the winners when entries close."],
     ["ticket", "Claim your ticket", "Show it at the door."],
   ].map(([ic, t, s], i) => `<li class="step"><div class="step-top"><b>${i + 1}</b><span class="badge-ic">${icon(ic as never)}</span></div><h4>${t}</h4><p>${s}</p></li>`).join(`<li class="step-arrow" aria-hidden="true">${icon("arrow")}</li>`)}
-</ol><p class="steps-note">${icon("refresh", 16)} Not picked? Your money comes straight back, on its own.</p>`;
+</ol>`;
 
 const benefits = () => `<div class="benefits">
   ${[
     ["shield", "Only 2% per ticket", "vs 8% + ₦100 on other platforms"],
     ["refresh", "Automatic refunds", "No admin. No stress."],
-    ["chart", "Real-time insights", "Know demand and grow smarter."],
+    ["chart", "Live insights", "Know demand and grow smarter."],
     ["zap", "Paid instantly", "When a buyer claims their ticket."],
   ].map(([ic, t, s]) => `<div class="benefit">${icon(ic as never, 22)}<div><b>${t}</b><span>${s}</span></div></div>`).join("")}
 </div>`;
@@ -65,7 +65,7 @@ export async function landing() {
     <div class="hero-copy">
       <h1>Get a ticket or<br><span class="gold">get your money back.</span></h1>
       <p class="lead">Stubb is a fair and transparent ticketing platform where everyone gets a real chance to win.</p>
-      <div class="ctas"><a class="btn yellow lg" href="/explore">Explore Drops ${icon("arrow")}</a><a class="btn outline lg" href="/app/create">Create a Drop</a></div>
+      <div class="ctas"><a class="btn yellow lg" href="/explore">Explore drops ${icon("arrow")}</a><a class="btn outline lg" href="/app/create">Create a drop</a></div>
     </div>
     <div class="hero-art"><div class="arc"></div><div class="ring"></div>${star("spark")}${heroTicket()}</div>
   </div></section>
@@ -95,7 +95,7 @@ export async function landing() {
   </div></section>
 
   <section class="panel"><div class="wrap narrow"><h2 class="center-t">Questions</h2>${faq()}</div></section>
-  <section class="closing"><div class="wrap"><h2>Your next event deserves a fair sell-out.</h2><a class="btn yellow lg" href="/app/create">Create a drop ${icon("arrow")}</a></div></section>`);
+  <section class="closing"><div class="wrap"><h2>Your next event deserves a fair sellout.</h2><a class="btn yellow lg" href="/app/create">Create a drop ${icon("arrow")}</a></div></section>`);
   bindVerify();
   try {
     const drops = await api<PublicDrop[]>("/drops");
@@ -276,20 +276,31 @@ export async function verify(_p: string[], q: URLSearchParams) {
   }
 }
 
-// ---------- sign in (design 08): passkeys, with a drop key as the backup ----------
+// ---------- sign in (design 08): one passkey account for buyers and organizers ----------
+
+/** Asks the passkey for its PRF output too: that becomes the key the ticket vault is locked with. */
+const withPrf = (options: any) => ({ ...options, extensions: { ...options.extensions, prf: { eval: { first: VAULT_SALT } } } });
+/** Takes the PRF output for this tab and strips it, so the server never sees it. */
+async function keepPrf(response: any): Promise<{ got: boolean; enabled: boolean }> {
+  const prf = response.clientExtensionResults?.prf;
+  if (prf) delete response.clientExtensionResults.prf;
+  const first = prf?.results?.first;
+  if (first) await setVaultKey(first instanceof ArrayBuffer ? first : new Uint8Array(first).buffer);
+  return { got: !!first, enabled: !!prf?.enabled || !!first };
+}
 
 export function signIn(_p: string[], q: URLSearchParams) {
-  const next = (q.get("next") ?? "/app").startsWith("/") ? (q.get("next") ?? "/app") : "/app";
+  const asked = q.get("next");
   const mode = q.get("mode") ?? "signin";
-  const shell = (inner: string) => `<header class="site-head"><div class="wrap head-row">${logo()}<div class="head-end"><a class="btn yellow" href="/app/create">Create a drop</a></div></div></header>
+  const shell = (inner: string) => `<header class="site-head"><div class="wrap head-row">${logo()}<div class="head-end"><a class="head-signin" href="/explore">Explore drops</a></div></div></header>
     <main class="signin"><div class="card signin-card">${inner}</div></main>`;
   const devices = `<div class="devices"><span>${icon("faceScan", 26)}</span><span>${icon("fingerprint", 26)}</span><span>${icon("phone", 26)}</span></div>`;
-  const link = (m: string) => `/signin?mode=${m}&next=${encodeURIComponent(next)}`;
+  const link = (m: string) => `/signin?mode=${m}${asked ? `&next=${encodeURIComponent(asked)}` : ""}`;
   if (mode === "key") {
     root().innerHTML = shell(`<h1>Use a drop key</h1><p class="muted">The organizer key you got when you published a drop. It opens that one drop.</p>
-      <form id="kf"><label>Drop link or ID<input name="drop" required value="${esc(q.get("drop") ?? "")}" placeholder="stubb.app/d/detty-beach-night-1a2b3c"></label>
+      <form id="kf"><label>Drop link or ID<input name="drop" required value="${esc(q.get("drop") ?? "")}" placeholder="stubb.app/d/detty-beach-night"></label>
       <label>Organizer key<input name="key" required autocomplete="off" placeholder="Paste your key"></label>
-      <button class="btn yellow block">${icon("key")} Continue with drop key</button></form>
+      <button class="btn yellow block">${icon("key")} Open the drop</button></form>
       <hr><p class="center small"><a class="ul" href="${link("signin")}">Sign in with your passkey instead</a></p>`);
     const f = document.getElementById("kf") as HTMLFormElement;
     f.onsubmit = async (ev) => {
@@ -311,15 +322,15 @@ export function signIn(_p: string[], q: URLSearchParams) {
   }
   const creating = mode === "create";
   root().innerHTML = shell(creating
-    ? `<h1>Create your account</h1><p class="muted">Organizers sign in with a passkey: your face, fingerprint or device PIN.</p>
-      <form id="pf"><label>Organizer name<input name="name" required maxlength="40" placeholder="Tide Events" autocomplete="organization"></label>
+    ? `<h1>Create your account</h1><p class="muted">One account for the tickets you hold and the drops you run.</p>
+      <form id="pf"><label>Your name<input name="name" required maxlength="40" placeholder="Ada or Tide Events" autocomplete="name"></label>
       <button class="btn yellow block">${icon("user")} Create passkey</button></form>${devices}
-      <p class="muted small center">No passwords or seed phrases. Your device confirms it's you.</p>
+      <p class="muted small center">Your face, fingerprint or device PIN. No passwords.</p>
       <hr><p class="center small">Already have an account? <a class="ul" href="${link("signin")}">Sign in</a></p>`
-    : `<h1>Welcome back</h1><p class="muted">Sign in securely with your passkey.</p>
+    : `<h1>Welcome back</h1><p class="muted">See your tickets on any phone and run your drops.</p>
       <form id="pf"><button class="btn yellow block">${icon("user")} Continue with passkey</button></form>${devices}
-      <p class="muted small center">No passwords or seed phrases. Your device confirms it's you.</p>
-      <hr><p class="center small">New to Stubb? <a class="ul" href="${link("create")}">Create an organizer account</a></p>
+      <p class="muted small center">Your face, fingerprint or device PIN. No passwords.</p>
+      <hr><p class="center small">New to Stubb? <a class="ul" href="${link("create")}">Create an account</a></p>
       <p class="center small"><a class="muted" href="${link("key")}">Have a drop key? Use it instead</a></p>`);
   const f = document.getElementById("pf") as HTMLFormElement;
   f.onsubmit = async (ev) => {
@@ -328,18 +339,27 @@ export function signIn(_p: string[], q: URLSearchParams) {
     b.disabled = true;
     try {
       const { startAuthentication, startRegistration } = await import("@simplewebauthn/browser");
+      const login = async () => {
+        const o = await api<{ flow: string; options: any }>("/auth/login/options", { body: {} });
+        const response: any = await startAuthentication({ optionsJSON: withPrf(o.options) });
+        await keepPrf(response);
+        await api("/auth/login/verify", { body: { flow: o.flow, response } });
+      };
       if (creating) {
         const o = await api<{ flow: string; options: any }>("/auth/register/options", { body: { name: String(new FormData(f).get("name")).trim() } });
-        const response = await startRegistration({ optionsJSON: o.options });
+        const response: any = await startRegistration({ optionsJSON: withPrf(o.options) });
+        const prf = await keepPrf(response);
         await api("/auth/register/verify", { body: { flow: o.flow, response } });
+        // Most passkeys only give the PRF output when used, not when made: one more touch locks the tickets in.
+        if (prf.enabled && !prf.got) await login().catch(() => undefined);
         toast("Account created");
       } else {
-        const o = await api<{ flow: string; options: any }>("/auth/login/options", { body: {} });
-        const response = await startAuthentication({ optionsJSON: o.options });
-        await api("/auth/login/verify", { body: { flow: o.flow, response } });
+        await login();
         toast("Signed in");
       }
-      go(next);
+      await syncVault();
+      const m = await me();
+      go(asked?.startsWith("/") ? asked : m?.drops.length ? "/app" : "/tickets");
     } catch (e) {
       const msg = (e as Error).name === "NotAllowedError" ? "The passkey request was cancelled" : (e as Error).message;
       toast(msg, "err");

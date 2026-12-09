@@ -55,6 +55,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS vaults (account_id TEXT PRIMARY KEY, box TEXT NOT NULL, updated_at INTEGER NOT NULL);
     `);
   }
 
@@ -142,6 +143,16 @@ export class Store {
 
   endSession(tokenHash: string): void {
     this.db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
+  }
+
+  /** A buyer's tickets, encrypted in their browser with a key only their passkey makes. Stubb can't read it. */
+  saveVault(accountId: string, box: string, at: number): void {
+    this.db.prepare("INSERT INTO vaults (account_id, box, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET box = excluded.box, updated_at = excluded.updated_at").run(accountId, box, at);
+  }
+
+  vault(accountId: string): { box: string; updatedAt: number } | undefined {
+    const r = this.db.prepare("SELECT box, updated_at FROM vaults WHERE account_id = ?").get(accountId) as { box: string; updated_at: number } | undefined;
+    return r ? { box: r.box, updatedAt: r.updated_at } : undefined;
   }
 
   /** Drops an account published. */

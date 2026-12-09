@@ -487,7 +487,7 @@ class FakePasskeys implements Passkeys {
   }
 }
 
-describe("API: organizer sign-in with passkeys", () => {
+describe("API: passkey sign in for buyers and organizers", () => {
   const req = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const res = await fetch(base + path, { method, headers: { "content-type": "application/json", ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
     return { status: res.status, cookie: res.headers.get("set-cookie") ?? "", body: (await res.json()) as Record<string, any> };
@@ -547,6 +547,20 @@ describe("API: organizer sign-in with passkeys", () => {
     expect((await req("GET", `/api/drops/${id}/manage`, undefined, b)).status).toBe(401);
     expect((await req("POST", `/api/drops/${id}/close`, {}, b)).status).toBe(401);
     expect((await req("GET", `/api/drops/${id}/manage`, undefined, { authorization: `Bearer ${created.body.organizerKey}` })).status).toBe(200); // the drop key still works as a backup
+  });
+
+  it("keeps a signed-in buyer's encrypted tickets, for that account only", async () => {
+    await rebuild({});
+    const a = session((await register("Ada", "pk-1")).cookie);
+    const b = session((await register("Bo", "pk-2")).cookie);
+    expect((await req("GET", "/api/me/vault")).status).toBe(401);
+    expect((await req("GET", "/api/me/vault", undefined, a)).body).toEqual({ box: null });
+    const box = "A".repeat(40) + "_-x";
+    expect((await req("POST", "/api/me/vault", { box }, a)).body.ok).toBe(true);
+    expect((await req("GET", "/api/me/vault", undefined, a)).body).toMatchObject({ box });
+    expect((await req("GET", "/api/me/vault", undefined, b)).body).toEqual({ box: null });
+    expect((await req("POST", "/api/me/vault", { box: "not base64url!" }, a)).status).toBe(400);
+    expect((await req("POST", "/api/me/vault", { box: "A".repeat(300_001) }, a)).status).toBe(413);
   });
 
   it("refuses sign-in when passkeys are not connected", async () => {

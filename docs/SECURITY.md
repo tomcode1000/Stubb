@@ -19,7 +19,8 @@
 | Fake-alert fraudsters | Show a forged bank alert | Payment is confirmed by the organizer's own Fiber node, not by a message | Proof 1 [M1] |
 | Our server goes down | Buyers' money stuck | Money sits in a Fiber hold, ERC20Swap or the CKB lock, never with us; each times out back to the buyer | Proofs 1, 4, 9, 14 [M1, M4] |
 | Ticket holder | Show a screenshot of someone else's ticket at the gate | The door code is signed by the key on the holder's phone and expires after 90 seconds; a ticket is admitted once | [Server tests](../test/server.test.ts) ("admits a holder once") |
-| Anyone | Manage someone else's drop | Organizers sign in with a passkey (WebAuthn: the server keeps only the public key and a use counter; each challenge is answered once within 5 minutes). Only the owner's session, or the drop's backup key, opens it | [Server tests](../test/server.test.ts) ("organizer sign-in with passkeys") |
+| Anyone | Manage someone else's drop | Organizers sign in with a passkey (WebAuthn: the server keeps only the public key and a use counter; each challenge is answered once within 5 minutes). Only the owner's session, or the drop's backup key, opens it | [Server tests](../test/server.test.ts) ("passkey sign in for buyers and organizers") |
+| Stubb, or anyone who steals its database | Read a signed-in buyer's secrets and claim their tickets | The ticket vault is encrypted in the browser (AES-GCM) with a key made from the passkey's PRF output; that output is stripped before anything is sent, so the server holds only the sealed box | [Server tests](../test/server.test.ts) ("passkey sign in for buyers and organizers", vault test) |
 | Door staff | Close entries, run the draw or read the books | Staff get a gate-only link: it admits tickets and shows the count, nothing else, and opens only its own drop. The key sits after "#" in the link, so it isn't sent in server logs or referrers | Server tests ("the gate-only key") |
 | A malicious website | Post to the API from a signed-in organizer's browser | Session cookie is HttpOnly and SameSite=Strict, and every write must be JSON (415 otherwise) | Server tests |
 | Injected script | Read the buyer's secrets or organizer keys from browser storage | Content-Security-Policy allows scripts only from this site; all page text is escaped; no framing (clickjacking) | Server tests ("safety headers") |
@@ -27,7 +28,7 @@
 
 ## 2. Known gaps (we say these out loud)
 
-- Buyers' entry secrets and ticket key live in their browser. Clearing it loses them: refunds still come back on their own, but a won ticket can't be claimed. My tickets offers a backup file; a passkey-wrapped key is the better fix.
+- Buyers' entry secrets and ticket key are made in their browser. Signed in with a passkey that supports the PRF extension (most current phones and Windows Hello), they are kept in the account, encrypted in the browser with a key derived from the passkey; the server stores only the sealed box. Without PRF support, or not signed in, they live only in that browser: refunds still come back on their own, but a won ticket can't be claimed after clearing it, so My tickets offers a backup file.
 - A lost passkey falls back to each drop's backup key; there is no account recovery yet.
 
 - **Fake events.** Stubb guarantees ticket-or-refund, not that the show happens. Mitigations on the

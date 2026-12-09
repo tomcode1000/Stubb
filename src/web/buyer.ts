@@ -1,7 +1,7 @@
 /** The buyer's screens: the drop page, enter and pay, the result, the ticket at the door, and my tickets. */
 import { renderSVG } from "uqr";
 import {
-  api, clock, devicePublicKey, doorCode, download, esc, importEntries, signWithDevice, findEntry, left, local, myEntries, newSecret, saveEntry, shortId, usdt, when,
+  api, clock, doorCode, download, esc, hasVaultKey, importEntries, knownMe, signForTicket, syncVault, ticketPublicKey, findEntry, left, local, myEntries, newSecret, saveEntry, shortId, usdt, when,
   type EntryStatus, type Hex, type MyEntry, type PublicDrop,
 } from "./lib.js";
 import { ticketImg } from "./public.js";
@@ -59,8 +59,8 @@ export async function dropPage([id]: string[], q: URLSearchParams) {
 
 type Method = "wallet" | "address" | "ckb";
 const METHODS: Record<Method, [string, string, string]> = {
-  wallet: ["wallet", "Pay with wallet", "USDT (BEP-20) · MetaMask, Trust Wallet, Binance Wallet"],
-  address: ["copy", "Send from an exchange or another wallet", "USDT (BEP-20) · copy an address, or scan a code"],
+  wallet: ["wallet", "Pay with wallet", "USDT (BEP20) · MetaMask, Trust Wallet, Binance Wallet"],
+  address: ["copy", "Send from an exchange or another wallet", "USDT (BEP20) · copy an address, or scan a code"],
   ckb: ["zap", "Pay with CKB", "From your own CKB wallet (JoyID, Neuron)"],
 };
 
@@ -102,8 +102,8 @@ export async function enterPage([id]: string[], q: URLSearchParams) {
   /** Makes the entry: a fresh secret on this device, the ticket going to this device's key. */
   async function create(refundAddress: string): Promise<{ hash: Hex; res: any }> {
     const s = newSecret();
-    const lock = await api<{ hash: Hex }>("/ckb/lock", { body: { pubkey: devicePublicKey() } });
-    const entry: MyEntry = { paymentHash: s.paymentHash, preimage: s.preimage, dropId: d.id, dropName: d.name, method, amount: d.checkout.total, at: Date.now() };
+    const lock = await api<{ hash: Hex }>("/ckb/lock", { body: { pubkey: ticketPublicKey(s) } });
+    const entry: MyEntry = { paymentHash: s.paymentHash, preimage: s.preimage, key: s.key, dropId: d.id, dropName: d.name, method, amount: d.checkout.total, at: Date.now() };
     saveEntry(entry); // the secret is kept before the entry exists anywhere else
     const res = await api(`/drops/${encodeURIComponent(d.id)}/entries`, { body: { paymentHash: s.paymentHash, buyerLockHash: lock.hash, refundAddress, method, ...(promoter ? { promoter } : {}) } });
     saveEntry({ ...entry, amount: res.amount, ...(res.payBy ? { payBy: res.payBy } : {}), ...(res.address || res.depositAddress ? { payTo: res.address ?? res.depositAddress } : {}) } as MyEntry);
@@ -113,7 +113,7 @@ export async function enterPage([id]: string[], q: URLSearchParams) {
   const refundStep = () => {
     const ckb = method === "ckb";
     root().innerHTML = shell(`<a class="back" href="#" id="b">${icon("back", 16)} Payment method</a><h2>Where should refunds go?</h2>
-      <p class="muted">${ckb ? "A CKB address you control. If you're not picked, your CKB comes back here." : "Any BNB Smart Chain (BEP-20) address you control, such as your exchange deposit address. If you're not picked, your USDT comes back here."}</p>
+      <p class="muted">${ckb ? "A CKB address you control. If you're not picked, your CKB comes back here." : "Any BNB Smart Chain (BEP20) address you control, such as your exchange deposit address. If you're not picked, your USDT comes back here."}</p>
       <form id="rf"><label>${ckb ? "CKB address" : "Refund address"}<input name="a" required autocomplete="off" placeholder="${ckb ? "ckt1…" : "0x…"}"></label>
       ${ckb ? `<p class="hint">${icon("info", 14)} Bought CKB on Binance? Withdraw it to your own CKB wallet (JoyID, Neuron) first, then send from there.</p>` : ""}
       <button class="btn yellow block">Get payment details ${icon("arrow", 16)}</button></form>`);
@@ -140,10 +140,10 @@ export async function enterPage([id]: string[], q: URLSearchParams) {
     const address: string = ckb ? res.address : res.depositAddress;
     const amount = ckb ? `${Number(res.amount).toLocaleString()} CKB` : usdt(res.amount);
     root().innerHTML = shell(`<h2>Send exactly ${esc(amount)}</h2>
-      ${ckb ? `<p class="muted">${esc(amount)} = ${usdt(res.lines.totalUsdt)}, rate ${clock(res.rate.asOf * 1000)}; fixed for this entry.</p>` : `<p class="muted">On BNB Smart Chain (BEP-20) only.</p>`}
+      ${ckb ? `<p class="muted">${esc(amount)} = ${usdt(res.lines.totalUsdt)}, rate ${clock(res.rate.asOf * 1000)}; fixed for this entry.</p>` : `<p class="muted">On BNB Smart Chain (BEP20) only.</p>`}
       <div class="pay-box"><div class="qr">${qr(address)}</div>
         <div class="pay-fields"><div class="field-copy"><span>Amount</span><b>${esc(amount)}</b><button class="icon-btn" data-copy="${esc(ckb ? res.amount : res.amount)}" aria-label="Copy amount">${icon("copy")}</button></div>
-        <div class="field-copy"><span>Network</span><b>${ckb ? "CKB" : "BNB Smart Chain (BEP-20)"}</b></div>
+        <div class="field-copy"><span>Network</span><b>${ckb ? "CKB" : "BNB Smart Chain (BEP20)"}</b></div>
         <div class="field-copy addr"><span>Address</span><code>${esc(address)}</code><button class="icon-btn" data-copy="${esc(address)}" aria-label="Copy address">${icon("copy")}</button></div></div></div>
       <p class="countdown">${icon("clock", 16)} Time to pay: <b id="cd">${left(res.payBy - Date.now())}</b></p>
       <p class="hint">${icon("info", 14)} Send the exact amount. ${ckb ? "A short payment comes straight back with the reason." : "Anything extra comes straight back."} If it arrives late, all of it comes back.</p>
@@ -217,6 +217,7 @@ const bindCopy = () => document.querySelectorAll<HTMLElement>("[data-copy]").for
 // ---------- 19 and 21. result, ticket, door ----------
 
 export async function ticketPage([hash]: string[]) {
+  if (!findEntry(hash!)) await syncVault(); // opened on another phone: the account may have it
   const mine = findEntry(hash!);
   root().innerHTML = publicPage("/tickets", `<section class="phone-page"><div class="phone-col" id="tp">${loading()}</div></section>`);
   const box = () => document.getElementById("tp");
@@ -247,7 +248,7 @@ export async function ticketPage([hash]: string[]) {
     b.disabled = true;
     b.textContent = "Claiming your ticket…";
     try {
-      await api(`/entries/${hash}/claim`, { body: { preimage: mine.preimage, pubkey: devicePublicKey() } });
+      await api(`/entries/${hash}/claim`, { body: { preimage: mine.preimage, pubkey: ticketPublicKey(mine) } });
       toast(`Ticket #${s.ticketNo} is yours`);
     } catch (e) {
       toast((e as Error).message, "err");
@@ -259,8 +260,8 @@ export async function ticketPage([hash]: string[]) {
   async function openDoor() {
     if (!mine) return toast("Open this ticket on the phone you entered with.", "err");
     try {
-      const { message } = await api<{ message: Hex }>(`/entries/${hash}/door`, { body: { pubkey: devicePublicKey() } });
-      await api(`/entries/${hash}/door/sign`, { body: { signature: signWithDevice(message) } });
+      const { message } = await api<{ message: Hex }>(`/entries/${hash}/door`, { body: { pubkey: ticketPublicKey(mine) } });
+      await api(`/entries/${hash}/door/sign`, { body: { signature: signForTicket(message, mine) } });
       door = true;
       last = "";
       await show();
@@ -273,7 +274,7 @@ export async function ticketPage([hash]: string[]) {
   every(4000, () => void show());
   every(5000, () => {
     const el = document.getElementById("door-qr");
-    if (el && door) el.innerHTML = qr(doorCode(hash!));
+    if (el && door) el.innerHTML = qr(doorCode(hash!, mine));
   });
 }
 
@@ -296,8 +297,8 @@ async function view(s: EntryStatus, d: PublicDrop, mine: MyEntry | undefined, ha
   if (s.entry === "paid") {
     if (door) {
       return `<div class="door-mode"><button class="back" id="door-close">${icon("back", 16)}</button><h2>Show at door</h2>
-        <div class="door-frame"><div class="door-qr" id="door-qr">${qr(doorCode(hash))}</div><b>#${s.ticketNo}</b></div>
-        <p class="center">Present this code at the event entrance for check-in.</p><p class="muted small center">It changes every few seconds, so a screenshot won't work.</p></div>`;
+        <div class="door-frame"><div class="door-qr" id="door-qr">${qr(doorCode(hash, mine))}</div><b>#${s.ticketNo}</b></div>
+        <p class="center">Present this code at the event entrance to get in.</p><p class="muted small center">It changes every few seconds, so a screenshot won't work.</p></div>`;
     }
     return `<div class="tp-head">${back}<h2>Ticket details</h2></div>
       <img class="tix full" src="/api/entries/${hash}/ticket.svg" alt="Your ticket for ${esc(d.name)}">
@@ -311,7 +312,7 @@ async function view(s: EntryStatus, d: PublicDrop, mine: MyEntry | undefined, ha
   }
   if (s.entry === "waitlist") {
     return `${back}<div class="result"><div class="res-ic yellow">${icon("clock", 40)}</div><h2>You're on the waitlist</h2><p class="muted">Your ${usdt(amount)} stays held. If a winner doesn't claim, their ticket is yours; if not, it comes straight back.</p></div>
-      ${rows([["Position", `#${s.waitlistPosition ?? "–"}`], ["Event", esc(d.name)]])}<a class="btn yellow block" href="/tickets">View my entries</a>`;
+      ${rows([["Position", s.waitlistPosition ? `#${s.waitlistPosition}` : "Pending"], ["Event", esc(d.name)]])}<a class="btn yellow block" href="/tickets">View my entries</a>`;
   }
   if (s.entry === "held") {
     return `${back}<div class="result"><div class="res-ic green">${icon("check", 40)}</div><h2>Entry confirmed</h2><p class="muted">You're in the draw for ${esc(d.name)}.</p></div>
@@ -342,17 +343,20 @@ async function view(s: EntryStatus, d: PublicDrop, mine: MyEntry | undefined, ha
 
 export async function myTickets(_p: string[], q: URLSearchParams) {
   const tab = q.get("tab") ?? "all";
+  root().innerHTML = publicPage("/tickets", `<section class="panel"><div class="wrap narrow-wide"><h1>My tickets</h1><p class="muted">Your entries and where each one stands.</p><div id="tl">${loading()}</div><p class="keep" id="keep"></p></div></section>`);
+  await syncVault();
   const mine = myEntries();
-  root().innerHTML = publicPage("/tickets", `<section class="panel"><div class="wrap tickets-grid"><div><h1>My tickets</h1><p class="muted">Track all your entries and their status.</p>
-    <div class="backup">${icon("shield", 18)}<span>Your entries live in this browser. Back them up so a cleared browser or a new phone can still claim a ticket.</span>
-      <button class="btn outline sm" id="bk" ${mine.length ? "" : "disabled"}>${icon("download", 14)} Back up</button><label class="btn outline sm">${icon("upload", 14)} Restore<input type="file" accept="application/json" id="rs" hidden></label></div>
-    <div id="tl">${loading()}</div></div>
-    <aside class="card pad legend"><h3>Ticket statuses</h3>${(
-      [["trophy", "yellow", "Won", "You've been selected."], ["checkCircle", "green", "Claimed", "Ticket is yours."], ["ticket", "blue", "Used", "Checked in at the event."], ["clock", "yellow", "Held", "Entry confirmed, awaiting draw."], ["users", "purple", "Waitlist", "You're in line for a ticket."], ["arrow", "gray", "Refunded", "Money returned to you."], ["x", "red", "Expired", "Not claimed in time: money returned."]] as const
-    ).map(([ic, tone, l, n]) => `<div class="leg"><span class="leg-ic ${tone}">${icon(ic, 16)}</span><b>${l}</b><span>${n}</span></div>`).join("")}</aside></div></section>`);
-  document.getElementById("bk")!.onclick = () => download("stubb-my-entries.json", myEntries());
-  (document.getElementById("rs") as HTMLInputElement).onchange = async (ev) => {
-    const file = (ev.target as HTMLInputElement).files?.[0];
+  const signedIn = !!knownMe();
+  const keep = document.getElementById("keep")!;
+  keep.innerHTML = signedIn && hasVaultKey()
+    ? `${icon("lock", 14)} Saved to your account, locked with your passkey.`
+    : signedIn
+      ? `This device's passkey can't lock tickets into your account. <a class="ul" href="#" id="bk">Save a backup file</a> or <label class="ul link">restore one<input type="file" accept="application/json" id="rs" hidden></label>.`
+      : `<a class="ul" href="/signin?next=/tickets">Sign in</a> to keep your tickets in your account and open them on any phone. Or <a class="ul" href="#" id="bk">save a backup file</a>.`;
+  document.getElementById("bk")?.addEventListener("click", (ev) => { ev.preventDefault(); download("stubb-my-entries.json", myEntries()); });
+  const rs = document.getElementById("rs") as HTMLInputElement | null;
+  if (rs) rs.onchange = async () => {
+    const file = rs.files?.[0];
     if (!file) return;
     try {
       toast(`Restored ${importEntries(JSON.parse(await file.text()))} entries`);
@@ -362,19 +366,18 @@ export async function myTickets(_p: string[], q: URLSearchParams) {
     }
   };
   if (!mine.length) {
-    document.getElementById("tl")!.innerHTML = empty("No tickets yet", "Entries you make on this device show up here.", `<a class="btn yellow" href="/explore">Explore drops</a>`);
+    document.getElementById("tl")!.innerHTML = empty("No tickets yet", "Drops you enter show up here.", `<a class="btn yellow" href="/explore">Explore drops</a>`);
     return;
   }
   const rows = await Promise.all(mine.map(async (e) => {
     const s = await api<EntryStatus>(`/entries/${e.paymentHash}`).catch(() => undefined);
     const d = await drop(e.dropId).catch(() => undefined);
-    return { e, s, d, st: ticketStatus(s ?? {}) };
+    return { e, d, st: ticketStatus(s ?? {}) };
   }));
   const active = rows.filter((r) => r.st.active), past = rows.filter((r) => !r.st.active);
   const shown = tab === "active" ? active : tab === "past" ? past : rows;
   shown.sort((a, b) => (a.d?.closesAt ?? 0) - (b.d?.closesAt ?? 0));
   const t = (k: string, label: string, n: number) => `<a class="fchip ${tab === k ? "on" : ""}" href="/tickets?tab=${k}">${label} <span>${n}</span></a>`;
   document.getElementById("tl")!.innerHTML = `<div class="chips-row">${t("all", "All", rows.length)}${t("active", "Active", active.length)}${t("past", "Past", past.length)}</div>
-    <div class="t-list">${shown.map(({ e, d, st }) => `<a class="t-row" href="/t/${e.paymentHash}">${ticketImg(e.dropId)}<div><b>${esc(e.dropName)}</b><span class="muted small">${d ? `${dateOf(d)}${d.venue ? ` · ${esc(d.venue)}` : ""}` : ""}</span><span class="st ${st.tone}">${icon(st.icon, 14)} ${st.label === "Won" ? "Won: claim now" : st.label}</span></div>${icon("arrow")}</a>`).join("") || empty("Nothing here", "No entries in this list.")}</div>`;
+    <div class="t-list">${shown.map(({ e, d, st }) => `<a class="t-row" href="/t/${e.paymentHash}">${ticketImg(e.dropId)}<div><b>${esc(e.dropName)}</b><span class="muted small">${d ? `${dateOf(d)}${d.venue ? `, ${esc(d.venue)}` : ""}` : ""}</span><span class="st ${st.tone}">${icon(st.icon, 14)} ${st.label === "Won" ? "Won: claim now" : st.label}</span></div>${icon("arrow")}</a>`).join("") || empty("Nothing here", "No entries in this list.")}</div>`;
 }
-

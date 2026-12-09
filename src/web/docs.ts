@@ -15,7 +15,7 @@ const A: Article[] = [
       ["entering", "Entering a drop", `<ol><li>Open the drop's link and tap <b>Enter</b>.</li><li>Check the two lines at checkout: the ticket and the 3% ticket guarantee (or "included by the organizer").</li><li>Choose how to pay, then pay the exact amount shown.</li></ol>`],
       ["paying", "Ways to pay", `<table><tr><th>Option</th><th>What you do</th></tr>
         <tr><td>Pay with wallet</td><td>USDT on BNB Smart Chain from MetaMask, Trust Wallet or Binance Wallet. The first time, your wallet asks twice: allow USDT once, then confirm.</td></tr>
-        <tr><td>Send from an exchange</td><td>Say where refunds should go, then send USDT (BEP-20) to the address shown before the countdown ends. Anything extra comes straight back.</td></tr>
+        <tr><td>Send from an exchange</td><td>Say where refunds should go, then send USDT (BEP20) to the address shown before the countdown ends. Anything extra comes straight back.</td></tr>
         <tr><td>Pay with CKB</td><td>Give a CKB address you control for refunds, then send the CKB amount shown. The amount is fixed at the rate when you enter.</td></tr></table>
         <div class="callout">${icon("info", 16)}<span>Bought CKB on Binance? Withdraw it to your own CKB wallet (JoyID, Neuron) first, then send from there.</span></div>`],
       ["phone", "What your phone keeps", `<p>Each entry makes a secret on your phone, and your ticket is sent to a key that lives on your phone too. Claim and show your ticket from the same phone and browser.</p><div class="callout warn">${icon("alert", 16)}<span>If you clear this browser's data you lose them. Refunds still come back on their own, but a won ticket couldn't be claimed.</span></div>`],
@@ -38,7 +38,7 @@ const A: Article[] = [
     slug: "how-the-draw-works", group: "Buyers", title: "How the draw works", summary: "See how winners are chosen.",
     intro: "A draw no one can rig, not even us, and anyone can check.",
     sections: [
-      ["seed", "A seed locked in at the start", `<p>When a drop is created, a secret seed is chosen and its fingerprint (a SHA-256 hash) is published on the drop. The seed can't be swapped later: a different seed has a different fingerprint.</p>`],
+      ["seed", "A seed locked in at the start", `<p>When a drop is created, a secret seed is chosen and its fingerprint (a SHA256 hash) is published on the drop. The seed can't be swapped later: a different seed has a different fingerprint.</p>`],
       ["list", "The entry list, frozen at close", `<p>When entries close, the list of entries is frozen and its fingerprint is recorded. Nobody can add or remove an entry after that.</p>`],
       ["block", "A Bitcoin block no one can predict", `<p>The draw mixes three things: the seed, the hash of a Bitcoin block mined after entries close, and the frozen list. The organizer can't choose the block, and the miners can't know the seed.</p><pre><code>draw seed = sha256(seed | Bitcoin block hash | entry list hash)</code></pre><p>The draw seed picks winners from the sorted list, then the waitlist, in order.</p>`],
       ["deadline", "The deadline", `<div class="callout warn">${icon("alert", 16)}<span>The organizer must reveal the seed within 2 hours of the close. If they don't, the drop is cancelled and everyone is refunded.</span></div>`],
@@ -88,7 +88,7 @@ npm run verify:draw -- path/to/draw-record.json</code></pre>`],
       ["routes", "Routes", `<table><tr><th>Route</th><th>What it does</th></tr>${[
         ["POST /api/drops", "Create a drop; returns the organizer key once"], ["GET /api/drops", "Every drop, public view"], ["GET /api/drops/:id", "One drop, public view"],
         ["POST /api/drops/:id/entries", "Enter: wallet, address or ckb"], ["GET /api/entries/:hash", "An entry's status"], ["POST /api/entries/:hash/claim", "Claim a won ticket with the buyer's secret"],
-        ["POST /api/entries/:hash/door", "Prepare the check-in for the holder to sign"], ["POST /api/drops/:id/close", "Organizer: freeze the entry list"], ["POST /api/drops/:id/draw", "Organizer: draw"],
+        ["POST /api/entries/:hash/door", "Prepare the door check for the holder to sign"], ["POST /api/drops/:id/close", "Organizer: freeze the entry list"], ["POST /api/drops/:id/draw", "Organizer: draw"],
         ["GET /api/drops/:id/manage", "Organizer: entries, log and report"], ["POST /api/drops/:id/checkin", "Organizer: admit a door code"],
       ].map(([r, w]) => `<tr><td><code>${r}</code></td><td>${w}</td></tr>`).join("")}</table><p>Organizer routes need <code>Authorization: Bearer &lt;organizer key&gt;</code>.</p>`],
       ["example", "Example", `<pre><code>curl -X POST /api/drops -H 'content-type: application/json' \\

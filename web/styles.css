@@ -105,7 +105,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .step h4 { font-size: 16px; margin-bottom: 6px; }
 .step p { font-size: 14px; color: var(--muted); margin: 0; }
 .step-arrow { display: grid; place-items: center; color: var(--muted); }
-.steps-note { margin-top: 18px; color: var(--muted); }
 .benefits { display: grid; gap: 12px; }
 .benefit { display: flex; gap: 18px; align-items: center; background: rgba(255, 255, 255, .85); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 22px; }
 .benefit b { display: block; color: var(--ink); font-size: 16px; }
@@ -462,7 +461,6 @@ table { width: 100%; border-collapse: collapse; }
 .door-qr svg { display: block; width: 100%; height: auto; }
 .door-frame b { font-size: 24px; color: var(--ink); }
 .used-card { display: grid; justify-items: center; gap: 6px; text-align: center; background: var(--gray-soft); border-radius: var(--r); padding: 34px 20px; color: #8d8d8d; }
-.tickets-grid { display: grid; grid-template-columns: 1fr 340px; gap: 28px; align-items: start; }
 .t-list { display: grid; gap: 10px; }
 .t-row { display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 16px 10px 10px; }
 .t-row .tix { width: 96px; border-radius: 6px; }
@@ -470,10 +468,6 @@ table { width: 100%; border-collapse: collapse; }
 .t-row b { color: var(--ink); }
 .st { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; font-weight: 700; }
 .st.yellow { color: #8a5a00; } .st.green { color: #18804a; } .st.blue { color: var(--blue); } .st.purple { color: var(--purple); } .st.gray { color: #5a5a5a; } .st.red { color: var(--red); }
-.legend .leg { display: grid; grid-template-columns: 34px 80px 1fr; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
-.legend .leg:last-child { border-bottom: 0; }
-.legend .leg b { color: var(--ink); }
-.legend .leg span:last-child { color: var(--muted); }
 .leg-ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; }
 .leg-ic.yellow { background: var(--yellow-soft); color: #8a5a00; } .leg-ic.green { background: var(--green-soft); color: var(--green); } .leg-ic.blue { background: var(--blue-soft); color: var(--blue); }
 .leg-ic.purple { background: var(--purple-soft); color: var(--purple); } .leg-ic.gray { background: var(--gray-soft); } .leg-ic.red { background: var(--red-soft); color: var(--red); }
@@ -541,7 +535,7 @@ table { width: 100%; border-collapse: collapse; }
   .head-end .btn { height: 40px; padding: 0 16px; font-size: 14px; }
   .cur-pill { height: 40px; padding: 0 10px; }
   .cur-pill .i:first-child { display: none; }
-  .hero-grid, .two, .enter-grid, .tickets-grid, .wiz, .settings-grid { grid-template-columns: 1fr; }
+  .hero-grid, .two, .enter-grid, .wiz, .settings-grid { grid-template-columns: 1fr; }
   .hero-grid { min-height: 0; padding: 40px 0 0; }
   .hero-art { height: 300px; }
   .hero-art .arc { right: -420px; width: 640px; height: 640px; }
@@ -573,8 +567,7 @@ table { width: 100%; border-collapse: collapse; }
   .drop-art { min-height: 220px; }
   .stat3 div { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 12px 6px; }
   .stat3 .i { grid-row: auto; }
-  .legend { order: -1; display: none; }
-  .review .sum { flex-direction: column; align-items: flex-start; }
+    .review .sum { flex-direction: column; align-items: flex-start; }
 }
 .card h2, .enter-right h2 { font-size: 28px; }
 label > .tip { position: absolute; right: 2px; top: 0; }
@@ -589,3 +582,13 @@ label > .tip { position: absolute; right: 2px; top: 0; }
 .av.big { width: 44px; height: 44px; background: var(--yellow); font-size: 14px; }
 .settings-grid > div { display: grid; gap: 14px; align-content: start; }
 .settings-grid .card + .card { margin-top: 0; }
+.narrow-wide { max-width: 900px; }
+.keep { margin-top: 22px; color: var(--muted); font-size: 14px; }
+.keep svg { vertical-align: -2px; }
+.link { cursor: pointer; }
+.acct-pill { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px 0 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-weight: 600; cursor: pointer; }
+.acct-pill .av { width: 34px; height: 34px; background: var(--yellow); font-size: 12px; }
+.dd.right .dd-menu { left: auto; right: 0; }
+.dd-menu button { text-align: left; padding: 10px 12px; border-radius: 8px; border: 0; background: none; font-weight: 500; cursor: pointer; }
+.dd-menu button:hover { background: var(--yellow-wash); }
+.head-signin { font-weight: 600; padding: 10px 6px; }

@@ -1,5 +1,5 @@
 /** Shared pieces: the logo, icons, the public header and footer, the organizer sidebar, chips and system states. */
-import { CURRENCIES, currency, esc, organizerKeys } from "./lib.js";
+import { CURRENCIES, currency, esc, knownMe, organizerKeys } from "./lib.js";
 
 // ---------- brand ----------
 
@@ -94,6 +94,15 @@ export const icon = (name: keyof typeof P, size = 18) =>
 
 const currencyPicker = () => `<label class="cur-pill">${icon("globe")}<select id="cur" aria-label="Currency">${CURRENCIES.map((c) => `<option ${c === currency() ? "selected" : ""}>${c}</option>`).join("")}</select>${icon("down", 14)}</label>`;
 
+/** "Sign in", or the signed-in account's menu. */
+function account(): string {
+  const m = knownMe();
+  if (!m) return `<a class="head-signin" href="/signin">Sign in</a>`;
+  const initials = m.account.name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase();
+  return `<div class="dd right"><button class="acct-pill"><span class="av">${esc(initials)}</span>${esc(m.account.name.split(/\s+/)[0] ?? "")} ${icon("down", 14)}</button>
+    <div class="dd-menu"><a href="/tickets">My tickets</a><a href="/app">Dashboard</a><button data-signout>Sign out</button></div></div>`;
+}
+
 export function header(active = ""): string {
   const a = (href: string, label: string) => `<a href="${href}" class="${active === href ? "on" : ""}">${label}</a>`;
   return `<header class="site-head"><div class="wrap head-row">
@@ -102,12 +111,12 @@ export function header(active = ""): string {
     <nav class="main-nav">
       ${a("/how-it-works", "How it works")}
       <div class="dd"><button class="${active === "/organizers" ? "on" : ""}">For organizers ${icon("down", 16)}</button>
-        <div class="dd-menu"><a href="/organizers">Pricing and fees</a><a href="/app">Dashboard</a><a href="/app/create">Create a drop</a><a href="/signin">Sign in</a></div></div>
+        <div class="dd-menu"><a href="/organizers">Pricing and fees</a><a href="/app">Dashboard</a><a href="/app/create">Create a drop</a></div></div>
       <div class="dd"><button class="${active === "/explore" ? "on" : ""}">Explore ${icon("down", 16)}</button>
         <div class="dd-menu"><a href="/explore">All drops</a><a href="/tickets">My tickets</a><a href="/verify">Verify a draw</a></div></div>
       ${a("/docs", "Docs")}
     </nav>
-    <div class="head-end">${currencyPicker()}<span class="vr"></span><a class="btn yellow" href="/app/create">Create a drop</a></div>
+    <div class="head-end">${currencyPicker()}<span class="vr"></span>${account()}<a class="btn yellow" href="/app/create">Create a drop</a></div>
   </div></header>`;
 }
 

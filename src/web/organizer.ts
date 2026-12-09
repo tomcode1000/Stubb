@@ -139,7 +139,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
       <label class="indent ${d.waitlistOn ? "" : "hide"}" id="wl">Waitlist size<input name="waitlist" type="number" min="0" max="10000" value="${d.waitlist}"></label>
       <label class="switch"><input type="checkbox" name="promotersOn" ${d.promotersOn ? "checked" : ""}><span></span><b>Share promoter links</b></label>
       <p class="hint indent">Give promoters a link to promote your drop.</p>
-      <div class="indent ${d.promotersOn ? "" : "hide"}" id="pr">${(d.promoters.length ? d.promoters : [{ code: "", pct: 5 }]).map((p, i) => `<div class="row2 promo"><label>Link code<input data-p="code" data-i="${i}" value="${esc(p.code)}" placeholder="dj-tobi" pattern="[a-z0-9-]{2,24}"></label><label>Commission %<input data-p="pct" data-i="${i}" type="number" min="0" max="20" step="0.5" value="${p.pct}"></label></div>`).join("")}<button type="button" class="btn outline sm" id="addp">${icon("plus", 14)} Add promoter</button></div>
+      <div class="indent ${d.promotersOn ? "" : "hide"}" id="pr">${(d.promoters.length ? d.promoters : [{ code: "", pct: 5 }]).map((p, i) => `<div class="row2 promo"><label>Link code<input data-p="code" data-i="${i}" value="${esc(p.code)}" placeholder="djtobi" pattern="[a-z0-9-]{2,24}"></label><label>Commission %<input data-p="pct" data-i="${i}" type="number" min="0" max="20" step="0.5" value="${p.pct}"></label></div>`).join("")}<button type="button" class="btn outline sm" id="addp">${icon("plus", 14)} Add promoter</button></div>
       </form><aside class="side-card"><div class="promo-card">${icon("megaphone", 36)}<p>Promoter links help you get more entries from your community.</p></div>
       <div class="cap-card">${icon("info", 16)}<p><b>Up to 64 entries at a time.</b> Each payment channel holds 64 entries while the draw is pending. Entries past that are turned away, so keep tickets well under it for a fair draw.</p></div></aside></div>${next()}`;
   } else {
@@ -151,7 +151,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     body = `${head("Review & publish", "Check your details before going live.")}<div class="wiz review">
       <div class="card pad"><h3>Event summary</h3><div class="sum">${`<img class="tix" src="${previewUrl(d, p?.usdt)}" alt="">`}<div><b>${esc(d.name)}</b>${chip(kindLabel(d.kind), "yellow")}<p class="meta">${icon("calendar", 14)} ${esc(ticketDate(d.date))}</p><p class="meta">${icon("pin", 14)} ${esc(ticketVenue(d))}</p></div></div>
         <div class="kv"><span>Total tickets</span><b>${d.tickets.toLocaleString()}</b></div>
-        <div class="kv"><span>Ticket price</span><b>${money(d.price, d.cur)} <small>${usdt(price)}, rate ${p ? clock(p.asOf) : "–"}</small></b></div>
+        <div class="kv"><span>Ticket price</span><b>${money(d.price, d.cur)} <small>${usdt(price)}, ${p ? `rate ${clock(p.asOf)}` : "rate loading"}</small></b></div>
         <div class="kv"><span>Entries close</span><b>${esc(when(new Date(d.closes).getTime()))}</b></div>
         <div class="kv"><span>Platform fee (2%)</span><b>${usdt(d.tickets * perTicket * 0.02)}</b></div>
         <div class="kv"><span>Ticket guarantee (3%)</span><b><span class="seg"><button data-g="buyer" class="${d.guaranteePaidBy === "buyer" ? "on" : ""}">Buyers pay it</button><button data-g="organizer" class="${d.guaranteePaidBy === "organizer" ? "on" : ""}">I'll cover it</button></span></b></div>
@@ -291,7 +291,7 @@ export async function manageDrop([id]: string[]) {
       <div class="mg-grid">
         <div class="card pad"><h3>Sale progress</h3><div class="bar"><i style="width:${pct}%"></i></div><p class="muted small">${paidN.toLocaleString()} / ${m.tickets.toLocaleString()} tickets paid · ${pct}%</p>
           <div class="hold">${icon("wallet")}<span>Funds in hold<br><b>${usdt(f.held)}</b></span></div></div>
-        <div class="card pad"><h3>Entry list (latest)</h3>${m.entries.length ? `<ul class="entries">${m.entries.slice(-6).reverse().map((e) => `<li><span class="av">${esc(e.id.slice(0, 2).toUpperCase())}</span><code>${esc(e.id)}…</code>${chip(ENTRY_LABEL[e.state] ?? e.state, ENTRY_TONE[e.state] ?? "gray")}${e.checkedIn ? chip("In", "blue") : ""}</li>`).join("")}</ul>` : `<p class="muted small">No entries yet. Share your link.</p>`}</div>
+        <div class="card pad"><h3>Latest entries</h3>${m.entries.length ? `<ul class="entries">${m.entries.slice(-6).reverse().map((e) => `<li><span class="av">${esc(e.id.slice(0, 2).toUpperCase())}</span><code>${esc(e.id)}…</code>${chip(ENTRY_LABEL[e.state] ?? e.state, ENTRY_TONE[e.state] ?? "gray")}${e.checkedIn ? chip("In", "blue") : ""}</li>`).join("")}</ul>` : `<p class="muted small">No entries yet. Share your link.</p>`}</div>
         <div class="card pad"><h3>Settlement summary</h3>
           <div class="kv"><span>Won, not claimed</span><b>${count(["won", "ticket"])}</b></div><div class="kv"><span>Paid</span><b>${count(["paid"])}</b></div>
           <div class="kv"><span>Waiting</span><b>${count(["held", "waitlist"])}</b></div><div class="kv"><span>Refunded</span><b>${count(["lost", "refunded", "expired"])}</b></div>

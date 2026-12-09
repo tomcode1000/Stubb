@@ -93,9 +93,14 @@ export interface MyEntry {
   method: "wallet" | "address" | "ckb";
   amount: string;
   at: number;
+  /** The private key this entry's ticket is sent to (each entry has its own). Older entries used the device key. */
+  key?: Hex;
 }
 export const myEntries = (): MyEntry[] => read<MyEntry[]>("stubb.entries", []);
-export const saveEntry = (e: MyEntry) => write("stubb.entries", [e, ...myEntries().filter((x) => x.paymentHash !== e.paymentHash)]);
+export const saveEntry = (e: MyEntry) => {
+  write("stubb.entries", [e, ...myEntries().filter((x) => x.paymentHash !== e.paymentHash)]);
+  void syncVault();
+};
 export const findEntry = (hash: string) => myEntries().find((e) => e.paymentHash === hash);
 
 /** A drop this device can manage: its organizer key, shown once at publish. */
@@ -120,7 +125,8 @@ export const importOrganizerKeys = (list: unknown): number => {
 export const importEntries = (list: unknown): number => {
   if (!Array.isArray(list)) throw new Error("not a Stubb backup file");
   const ok = list.filter((e): e is MyEntry => /^0x[0-9a-f]{64}$/.test(e?.paymentHash) && /^0x[0-9a-f]{64}$/.test(e?.preimage) && typeof e?.dropId === "string");
-  for (const e of ok.reverse()) saveEntry({ ...e, dropName: String(e.dropName ?? e.dropId), amount: String(e.amount ?? ""), at: Number(e.at) || Date.now() });
+  mergeEntries(ok);
+  void syncVault();
   return ok.length;
 };
 export function download(name: string, data: unknown) {
@@ -134,7 +140,67 @@ export function download(name: string, data: unknown) {
 // ---------- the organizer's account (passkey sign-in; the session is an HttpOnly cookie) ----------
 
 export interface Me { account: { id: string; name: string }; drops: string[] }
-export const me = (): Promise<Me | undefined> => api<Me>("/me").catch(() => undefined);
+let current: Me | undefined;
+/** The signed-in account, asked of the server (the session cookie can't be read by scripts). */
+export const me = async (): Promise<Me | undefined> => (current = await api<Me>("/me").catch(() => undefined));
+/** The account as last seen, for drawing the header without waiting. */
+export const knownMe = () => current;
+export async function signOut() {
+  await api("/auth/logout", { body: {} }).catch(() => undefined);
+  current = undefined;
+  sessionStorage.removeItem("stubb.vk");
+}
+
+// ---------- the ticket vault: entries kept in the account, encrypted with a key only the passkey makes ----------
+
+/** The salt the passkey's PRF turns into this account's vault key. */
+export const VAULT_SALT = new TextEncoder().encode("stubb ticket vault v1");
+const b64u = (b: Uint8Array) => btoa(Array.from(b, (c) => String.fromCharCode(c)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+/** Keeps the vault key for this tab, made from the passkey's PRF output (never sent anywhere). */
+export async function setVaultKey(prfOutput: ArrayBuffer) {
+  sessionStorage.setItem("stubb.vk", b64u(sha256(new Uint8Array(prfOutput))));
+}
+export const hasVaultKey = () => !!sessionStorage.getItem("stubb.vk");
+const vaultKey = async () => {
+  const k = sessionStorage.getItem("stubb.vk");
+  return k ? crypto.subtle.importKey("raw", unb64u(k), "AES-GCM", false, ["encrypt", "decrypt"]) : undefined;
+};
+
+function mergeEntries(list: MyEntry[]): boolean {
+  const have = new Map(myEntries().map((e) => [e.paymentHash, e]));
+  let added = false;
+  for (const e of list) if (!have.has(e.paymentHash)) { have.set(e.paymentHash, e); added = true; }
+  write("stubb.entries", [...have.values()].sort((a, b) => b.at - a.at));
+  return added;
+}
+
+let syncing: Promise<void> | undefined;
+/** Brings the account's entries to this browser and this browser's up to the account. Does nothing without the key. */
+export function syncVault(): Promise<void> {
+  syncing ??= (async () => {
+    const key = await vaultKey();
+    if (!key) return;
+    const remote = await api<{ box: string | null }>("/me/vault").catch(() => undefined);
+    if (!remote) return;
+    let theirs: MyEntry[] = [];
+    if (remote.box) {
+      const raw = unb64u(remote.box);
+      theirs = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12)))) as MyEntry[];
+    }
+    mergeEntries(theirs);
+    const mine = myEntries();
+    if (remote.box && mine.length === theirs.length) return;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(mine))));
+    const box = new Uint8Array(12 + ct.length);
+    box.set(iv);
+    box.set(ct, 12);
+    await api("/me/vault", { body: { box: b64u(box) } });
+  })().catch(() => undefined).finally(() => (syncing = undefined));
+  return syncing;
+}
 /** Every drop this organizer can manage: their account's, and any drop keys kept on this device. */
 export async function myDropIds(): Promise<{ me?: Me; ids: string[] }> {
   const m = await me();
@@ -146,10 +212,10 @@ export async function myDropIds(): Promise<{ me?: Me; ids: string[] }> {
 const hex = (b: Uint8Array): Hex => `0x${bytesToHex(b)}`;
 const bytes = (h: string) => hexToBytes(h.replace(/^0x/, ""));
 
-/** A fresh 32-byte secret and its hash. The hash is the entry; the secret claims the ticket. */
-export function newSecret(): { preimage: Hex; paymentHash: Hex } {
+/** A fresh 32-byte secret and its hash (the hash is the entry; the secret claims the ticket), and the key the ticket goes to. */
+export function newSecret(): { preimage: Hex; paymentHash: Hex; key: Hex } {
   const preimage = randomBytes(32);
-  return { preimage: hex(preimage), paymentHash: hex(sha256(preimage)) };
+  return { preimage: hex(preimage), paymentHash: hex(sha256(preimage)), key: hex(secp256k1.utils.randomSecretKey()) };
 }
 
 /** This device's key: the ticket is sent to its lock, and it signs the check-in at the door. */
@@ -161,11 +227,13 @@ function devicePrivateKey(): Uint8Array {
   }
   return bytes(k);
 }
-export const devicePublicKey = (): Hex => hex(secp256k1.getPublicKey(devicePrivateKey(), true));
+const keyOf = (e?: { key?: Hex }) => (e?.key ? bytes(e.key) : devicePrivateKey());
+/** The public key an entry's ticket is locked to. */
+export const ticketPublicKey = (e?: { key?: Hex }): Hex => hex(secp256k1.getPublicKey(keyOf(e), true));
 
 /** A CKB secp256k1 signature of a 32-byte message: r, s, then the recovery byte. */
-export function signWithDevice(message: Hex): Hex {
-  const sig = secp256k1.sign(bytes(message), devicePrivateKey(), { format: "recovered", prehash: false });
+export function signForTicket(message: Hex, e?: { key?: Hex }): Hex {
+  const sig = secp256k1.sign(bytes(message), keyOf(e), { format: "recovered", prehash: false });
   const out = new Uint8Array(65);
   out.set(sig.subarray(1), 0);
   out.set(sig.subarray(0, 1), 64);
@@ -173,9 +241,9 @@ export function signWithDevice(message: Hex): Hex {
 }
 
 /** The door code the phone shows; it changes every few seconds and the server refuses old ones. */
-export function doorCode(paymentHash: string, ts = Date.now()): string {
+export function doorCode(paymentHash: string, e?: { key?: Hex }, ts = Date.now()): string {
   const message = hex(sha256(utf8ToBytes(`stubb-door:${paymentHash}:${ts}`)));
-  return `stubb1:${paymentHash}:${ts}:${signWithDevice(message)}`;
+  return `stubb1:${paymentHash}:${ts}:${signForTicket(message, e)}`;
 }
 
 // ---------- money and time ----------

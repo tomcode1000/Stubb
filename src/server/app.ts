@@ -19,6 +19,7 @@
  *   POST /api/entries/:hash/door         prepare the check-in for the holder to sign; /door/sign stores it signed
  *   POST /api/auth/register|login/options, /verify   organizer passkeys; POST /api/auth/logout; GET /api/me
  *   GET  /api/drops/:id/gate             gate staff: the drop's name and how many are in
+ *   GET|POST /api/me/vault               a signed-in buyer's tickets, encrypted in their browser (Stubb can't read them)
  * Organizer routes take the owner's session (passkey sign-in) or "Authorization: Bearer <organizer key>";
  * the gate takes those or the drop's gate-only key. `tick` runs the background work.
  *
@@ -129,11 +130,11 @@ const int = (v: unknown, name: string, min: number, max: number): number => {
   return v as number;
 };
 
-async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function body(req: IncomingMessage, max = 16_384): Promise<Record<string, unknown>> {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 16_384) throw new HttpError(413, "request too large");
+    if (raw.length > max) throw new HttpError(413, "request too large");
   }
   if (!raw) return {};
   try {
@@ -371,7 +372,7 @@ export function createApp(deps: AppDeps) {
     try {
       view = deps.gate.view(b.tx);
     } catch {
-      throw new HttpError(400, "tx must be the holder's signed check-in transaction");
+      throw new HttpError(400, "tx must be the holder's signed door transaction");
     }
     const verdict = admit(view, rule, new Set());
     if (!verdict.ok) return { admitted: false, ticketNo, reason: verdict.reason };
@@ -431,7 +432,7 @@ export function createApp(deps: AppDeps) {
       return { message: prepared.message };
     }
     const pending = store.door(paymentHash);
-    if (!pending) throw new HttpError(409, "prepare the check-in first");
+    if (!pending) throw new HttpError(409, "prepare the door check first");
     const signature = str(b.signature, "signature", 132) as Hex;
     if (!deps.holder.verify(pending.message, signature, pending.pubkey)) throw new HttpError(403, "the signature does not match this ticket's key");
     store.saveDoor(paymentHash, { ...pending, signed: deps.holder.signDoor(pending.tx, pending.position, signature) });
@@ -458,7 +459,7 @@ export function createApp(deps: AppDeps) {
   const flows = new Map<string, { challenge: string; expires: number; register?: { accountId: string; name: string } }>();
   const newFlow = (challenge: string, register?: { accountId: string; name: string }) => {
     for (const [k, f] of flows) if (f.expires < now()) flows.delete(k);
-    if (flows.size > 10_000) throw new HttpError(429, "too many sign-ins in progress; try again shortly");
+    if (flows.size > 10_000) throw new HttpError(429, "too many sign ins in progress; try again shortly");
     const flow = randomUUID();
     flows.set(flow, { challenge, expires: now() + 5 * 60_000, ...(register ? { register } : {}) });
     return flow;
@@ -466,7 +467,7 @@ export function createApp(deps: AppDeps) {
   const takeFlow = (b: Record<string, unknown>) => {
     const f = typeof b.flow === "string" ? flows.get(b.flow) : undefined;
     if (typeof b.flow === "string") flows.delete(b.flow); // a challenge is answered once
-    if (!f || f.expires < now()) throw new HttpError(400, "this sign-in expired; start again");
+    if (!f || f.expires < now()) throw new HttpError(400, "this sign in expired; start again");
     return f;
   };
   const startSession = (accountId: string) => {
@@ -475,7 +476,7 @@ export function createApp(deps: AppDeps) {
     return `stubb_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}${deps.secureCookies ? "; Secure" : ""}`;
   };
   const passkeys = () => {
-    if (!deps.passkeys) throw new HttpError(503, "passkey sign-in is not available");
+    if (!deps.passkeys) throw new HttpError(503, "passkey sign in is not available");
     return deps.passkeys;
   };
 
@@ -488,7 +489,7 @@ export function createApp(deps: AppDeps) {
     }
     if (action === "register-verify") {
       const f = takeFlow(b);
-      if (!f.register) throw new HttpError(400, "this sign-in expired; start again");
+      if (!f.register) throw new HttpError(400, "this sign in expired; start again");
       let pk;
       try {
         pk = await passkeys().verifyRegistration(b.response, f.challenge);
@@ -534,7 +535,18 @@ export function createApp(deps: AppDeps) {
       return { ok: true };
     }
     if (req.method === "POST" && res === "auth" && id && action) return auth(`${id}-${action}`, await body(req), setCookie);
-    if (req.method === "GET" && res === "me") {
+    if (res === "me" && id === "vault") {
+      const accountId = accountOf(req);
+      if (!accountId) throw new HttpError(401, "not signed in");
+      if (req.method === "GET") return store.vault(accountId) ?? { box: null };
+      if (req.method === "POST") {
+        const box = (await body(req, 300_000)).box;
+        if (typeof box !== "string" || !/^[A-Za-z0-9_-]{24,280000}$/.test(box)) throw new HttpError(400, "box must be the encrypted vault (base64url)");
+        store.saveVault(accountId, box, now());
+        return { ok: true, updatedAt: now() };
+      }
+    }
+    if (req.method === "GET" && res === "me" && !id) {
       const accountId = accountOf(req);
       const account = accountId ? store.account(accountId) : undefined;
       if (!account) throw new HttpError(401, "not signed in");

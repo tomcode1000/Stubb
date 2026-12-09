@@ -1,13 +1,13 @@
 /** Every page and its path, plus the app-wide handlers (currency switch, retry, offline). */
 import { dropPage, enterPage, myTickets, ticketPage } from "./buyer.js";
 import { docArticle, docsHome } from "./docs.js";
-import { setCurrency, type Currency } from "./lib.js";
+import { me, setCurrency, signOut, type Currency } from "./lib.js";
 import { createDrop, dashboard, gate, manageDrop, payouts, settings } from "./organizer.js";
 import { explore, howItWorks, landing, organizers, signIn, verify } from "./public.js";
-import { notFoundPage, render, root, route, startRouter } from "./router.js";
+import { go, notFoundPage, render, root, route, startRouter } from "./router.js";
 import { notFound, publicPage, toast } from "./ui.js";
 
-export function startApp() {
+export async function startApp() {
   route(/^\/$/, landing);
   route(/^\/how-it-works$/, howItWorks);
   route(/^\/organizers$/, organizers);
@@ -38,8 +38,10 @@ export function startApp() {
   });
   document.addEventListener("click", (ev) => {
     if ((ev.target as Element).closest?.("[data-retry]")) void render();
+    if ((ev.target as Element).closest?.("[data-signout]")) void signOut().then(() => { toast("Signed out"); go("/"); });
   });
   window.addEventListener("offline", () => toast("You're offline. Check your connection and try again.", "err"));
   window.addEventListener("online", () => toast("Back online"));
+  await me(); // so the header knows who is signed in before the first page draws
   startRouter();
 }
