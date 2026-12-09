@@ -8,12 +8,24 @@
  *   POST /api/drops/:id/close            organizer: freeze the entry list
  *   POST /api/drops/:id/draw             organizer: draw with a Bitcoin block from after the close
  *   GET  /api/drops/:id/report           organizer: earnings, promoters, Stubb's fee and guarantee
- *   POST /api/drops/:id/checkin          organizer (gate staff): admit a ticket holder
+ *   POST /api/drops/:id/checkin          organizer (gate staff): admit a ticket holder (door code, or ticketNo + tx)
+ *   GET  /api/drops/:id/manage           organizer: the drop with its entries (anonymised), log and report
+ *   GET  /api/drops                      every drop, public view (Explore)
+ *   GET  /api/drops/:id/ticket.svg       the drop's ticket design; /api/entries/:hash/ticket.svg an entry's own ticket
+ *   GET  /api/preview.svg                a ticket design from query fields (create-drop preview)
+ *   GET  /api/rates/:currency            local currency per USDT, with the rate's time
+ *   POST /api/ckb/lock                   the CKB lock for a buyer's on-device public key (where their ticket goes)
+ *   POST /api/entries/:hash/claim        claim a won ticket with the buyer's secret, to their own lock
+ *   POST /api/entries/:hash/door         prepare the check-in for the holder to sign; /door/sign stores it signed
  * Organizer routes need "Authorization: Bearer <organizer key>". `tick` runs the background work.
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { formatUnits, parseUnits, type Address, type Hex } from "viem";
+import { encodeFunctionData, formatUnits, parseUnits, type Address, type Hex } from "viem";
+import { verifyPreimage } from "../fiber/secret.js";
+import { erc20SwapAbi, testTokenAbi } from "../hub/usdt-leg.js";
+import { renderTicket, type TicketText } from "../studio/ticket.js";
+import type { EventKind } from "../studio/themes.js";
 import { commitSeed } from "../drop/draw.js";
 import { guaranteeFor, type Drop, type DropEngine } from "../drop/engine.js";
 import { INVOICE_EXPIRY_SECONDS } from "../drop/fiber-port.js";
@@ -39,7 +51,22 @@ export interface AppDeps {
   engine: DropEngine;
   hub: Hub;
   store: Store;
-  chain: { token: Address; swap: Address; factory: Address; hub: Address; blockTimeSec: number; currentBlock(): Promise<bigint> };
+  chain: { token: Address; swap: Address; factory: Address; hub: Address; blockTimeSec: number; currentBlock(): Promise<bigint>; chainId?: number };
+  /** Local currency per USDT, for showing prices beside USDT. */
+  rates?: (currency: string) => Promise<{ perUsdt: number; asOf: number }>;
+  /** The buyer's side on CKB: their on-device key holds the ticket. */
+  holder?: {
+    /** The secp256k1 lock for a compressed public key, and its address. */
+    lockFor(pubkey: Hex): Promise<{ hash: Hex; address: string }>;
+    /** Sends a won ticket to the holder's lock with the secret; returns the transaction hash. */
+    claim(ticketRef: string, pubkey: Hex, preimage: Hex): Promise<Hex>;
+    /** The unsigned check-in (melt) for the holder's ticket, and the message their key must sign. */
+    prepareDoor(ticketRef: string, pubkey: Hex): Promise<{ tx: unknown; message: Hex; position: number }>;
+    /** The check-in with the holder's signature in place. */
+    signDoor(tx: unknown, position: number, signature: Hex): unknown;
+    /** Checks a 65-byte CKB secp256k1 signature (r, s, recovery) of a 32-byte message. */
+    verify(message: Hex, signature: Hex, pubkey: Hex): boolean;
+  };
   /** What the organizer receives over Fiber for one ticket, fixed when the drop is published. */
   fiberPriceFor(priceUsdt: bigint): Promise<bigint>;
   /** A Bitcoin block hash mined after the close (the draw's outside randomness). */
@@ -106,6 +133,7 @@ export function publicDrop(d: Drop, meta: DropMeta) {
   const entries = d.entries.filter((e) => e.state !== "invoiced" && e.state !== "unpaid").length;
   return {
     id: d.id, name: d.name, kind: meta.ticketKind, phase: d.phase, tickets: d.tickets, waitlist: d.waitlist,
+    date: meta.date, venue: meta.venue, claimWindowHours: meta.claimWindowMs / HOUR, maxEntries: d.maxEntries,
     priceUsdt: formatUnits(meta.priceUsdt, USDT_DECIMALS),
     checkout: { ticket: formatUnits(pay.ticket, USDT_DECIMALS), guarantee: formatUnits(pay.guarantee, USDT_DECIMALS), total: formatUnits(pay.total, USDT_DECIMALS), guaranteePaidBy: meta.guaranteePaidBy ?? "organizer" },
     entries,
@@ -115,6 +143,25 @@ export function publicDrop(d: Drop, meta: DropMeta) {
     draw: d.draw ? { ...d.draw, verify: `npm run verify:draw` } : undefined,
   };
 }
+
+/** What a ticket prints: the event, the date, the venue and the price. Used for the on-chain design hash too. */
+export function ticketText(d: Drop, meta: DropMeta): TicketText {
+  return {
+    EVENT: d.name,
+    DATE: meta.date ?? new Date(d.closesAt).toUTCString().slice(0, 16),
+    VENUE: meta.venue ?? "On your ticket page",
+    PRICE: `${formatUnits(meta.priceUsdt, 18)} USDT`.slice(0, 16),
+  };
+}
+
+/** The door code a holder's phone shows: fresh every few seconds, signed by the key that holds the ticket. */
+export const DOOR_CODE_MAX_AGE_MS = 90_000;
+export const doorMessage = (paymentHash: string, ts: number): Hex => `0x${createHash("sha256").update(`stubb-door:${paymentHash}:${ts}`).digest("hex")}`;
+
+class Raw {
+  constructor(readonly body: string, readonly type: string) {}
+}
+const PUBKEY = /^0x0[23][0-9a-f]{64}$/;
 
 const json = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x));
 
@@ -196,10 +243,19 @@ export function createApp(deps: AppDeps) {
       method, amount: formatUnits(terms.amount, USDT_DECIMALS),
       lines: { ticket: formatUnits(checkout(meta).ticket, USDT_DECIMALS), guarantee: formatUnits(checkout(meta).guarantee, USDT_DECIMALS) },
       token, network: "BNB Smart Chain (BEP-20)",
-      payBeforeBlock: terms.lockDeadline,
+      payBeforeBlock: terms.lockDeadline, payBy: now() + Math.min(deps.payWindowSec, secondsLeft) * 1000,
       ...(method === "address"
         ? { depositAddress: entry.depositAddress }
-        : { lock: { contract: swap, preimageHash: paymentHash, amount: terms.amount, tokenAddress: token, claimAddress: hub, timelock: terms.timelock } }),
+        : {
+            lock: { contract: swap, preimageHash: paymentHash, amount: terms.amount, tokenAddress: token, claimAddress: hub, timelock: terms.timelock },
+            // The two transactions the buyer's wallet sends (from the refund address): allow the USDT once, then lock it.
+            wallet: {
+              chainId: deps.chain.chainId ?? 97,
+              from: refundAddress,
+              approve: { to: token, data: encodeFunctionData({ abi: testTokenAbi, functionName: "approve", args: [swap, terms.amount] }) },
+              lock: { to: swap, data: encodeFunctionData({ abi: erc20SwapAbi, functionName: "lock", args: [paymentHash, terms.amount, token, hub, terms.timelock] }) },
+            },
+          }),
     };
   }
 
@@ -232,15 +288,24 @@ export function createApp(deps: AppDeps) {
       method: "ckb", amount: formatUnits(amount, 8), network: "CKB",
       lines: { ticket: formatUnits(checkout(meta).ticket, USDT_DECIMALS), guarantee: formatUnits(checkout(meta).guarantee, USDT_DECIMALS), totalUsdt: formatUnits(total, USDT_DECIMALS) },
       rate: { usdPerCkb: rate.price, asOf: rate.asOf },
-      address: ckb.payAddress(terms), payBeforeBlock: terms.payBeforeBlock,
+      address: ckb.payAddress(terms), payBeforeBlock: terms.payBeforeBlock, payBy: now() + Math.min(deps.payWindowSec, secondsLeft) * 1000,
     };
   }
 
   async function status(paymentHash: string) {
     const h = store.entry(paymentHash);
     if (!h) throw new HttpError(404, "no such entry");
-    const e = engine.get(h.dropId).entries.find((x) => x.paymentHash === paymentHash);
-    return { dropId: h.dropId, method: h.method, payment: h.stage, entry: e?.state, ticketNo: e?.ticketNo, ticketRef: e?.ticketRef, depositAddress: h.depositAddress, ...(h.ckb ? { payTo: deps.ckb?.payAddress(h.ckb), amountCkb: formatUnits(h.ckb.amount, 8) } : {}), ...(h.note ? { note: h.note } : {}), txs: h.txs };
+    const d = engine.get(h.dropId);
+    const e = d.entries.find((x) => x.paymentHash === paymentHash);
+    // When the draw ran: winners have the claim window from then.
+    const drawnAt = d.log.find((l) => l.event.startsWith("drawn"))?.at;
+    const claimWindowMs = store.meta(h.dropId)?.claimWindowMs;
+    const waitlistAt = d.draw?.waitlist.indexOf(paymentHash as Hex) ?? -1;
+    return {
+      dropId: h.dropId, method: h.method, payment: h.stage, entry: e?.state, ticketNo: e?.ticketNo, ticketRef: e?.ticketRef, depositAddress: h.depositAddress,
+      ...(drawnAt !== undefined && claimWindowMs ? { claimBy: drawnAt + claimWindowMs } : {}),
+      ...(waitlistAt >= 0 ? { waitlistPosition: waitlistAt + 1 } : {}),
+      ...(e?.ticketRef && store.checkinAt(e.ticketRef) ? { usedAt: store.checkinAt(e.ticketRef) } : {}), ...(h.ckb ? { payTo: deps.ckb?.payAddress(h.ckb), amountCkb: formatUnits(h.ckb.amount, 8) } : {}), ...(h.note ? { note: h.note } : {}), txs: h.txs };
   }
 
   async function checkin(id: string, b: Record<string, unknown>) {
@@ -266,19 +331,118 @@ export function createApp(deps: AppDeps) {
     return { admitted: true, ticketNo, txHash };
   }
 
+  const svg = (kind: string, text: TicketText, ticketNo: number, id: string) => new Raw(renderTicket({ kind: kind as EventKind, text, ticketNo, dropId: id }), "image/svg+xml");
+
+  function manage(id: string) {
+    const { d, meta } = drop(id);
+    const used = store.checkedIn(id);
+    return {
+      ...publicDrop(d, meta), holdMs: d.holdMs, maxEntries: d.maxEntries, seedDeadline: d.seedDeadline, claimWindowMs: meta.claimWindowMs,
+      entries: d.entries.map((e) => ({ id: e.paymentHash.slice(2, 10), state: e.state, ticketNo: e.ticketNo, promoter: e.promoter, round: e.round, checkedIn: !!e.ticketRef && used.has(e.ticketRef) })),
+      log: d.log, report: engine.report(id), checkedIn: used.size,
+    };
+  }
+
+  function holderEntry(paymentHash: string) {
+    const h = store.entry(paymentHash);
+    if (!h) throw new HttpError(404, "no such entry");
+    const e = engine.get(h.dropId).entries.find((x) => x.paymentHash === paymentHash);
+    if (!e) throw new HttpError(404, "no such entry");
+    return { h, e };
+  }
+  const pubkeyOf = (b: Record<string, unknown>) => {
+    const k = str(b.pubkey, "pubkey", 68).toLowerCase() as Hex;
+    if (!PUBKEY.test(k)) throw new HttpError(400, "pubkey must be a compressed secp256k1 public key (0x02… or 0x03…)");
+    return k;
+  };
+  async function ownLock(e: { buyerLockHash: Hex }, pubkey: Hex) {
+    if (!deps.holder) throw new HttpError(503, "tickets are not connected");
+    if ((await deps.holder.lockFor(pubkey)).hash !== e.buyerLockHash) throw new HttpError(403, "this key does not hold this entry");
+  }
+
+  async function claim(paymentHash: string, b: Record<string, unknown>) {
+    const { e } = holderEntry(paymentHash);
+    const preimage = str(b.preimage, "preimage", 66) as Hex;
+    if (!verifyPreimage(preimage, paymentHash)) throw new HttpError(403, "that secret does not match this entry");
+    const pubkey = pubkeyOf(b);
+    await ownLock(e, pubkey);
+    if (e.state !== "ticket" || !e.ticketRef) throw new HttpError(409, e.state === "paid" ? "this ticket is already claimed" : "there is no ticket to claim for this entry yet");
+    return { txHash: await deps.holder!.claim(e.ticketRef, pubkey, preimage) };
+  }
+
+  async function door(paymentHash: string, b: Record<string, unknown>, sign: boolean) {
+    const { h, e } = holderEntry(paymentHash);
+    if (!deps.holder) throw new HttpError(503, "tickets are not connected");
+    if (e.state !== "paid" || !e.ticketRef) throw new HttpError(409, "claim your ticket first");
+    if (!sign) {
+      const pubkey = pubkeyOf(b);
+      await ownLock(e, pubkey);
+      const prepared = await deps.holder.prepareDoor(e.ticketRef, pubkey);
+      store.saveDoor(paymentHash, { pubkey, position: prepared.position, tx: prepared.tx, message: prepared.message });
+      return { message: prepared.message };
+    }
+    const pending = store.door(paymentHash);
+    if (!pending) throw new HttpError(409, "prepare the check-in first");
+    const signature = str(b.signature, "signature", 132) as Hex;
+    if (!deps.holder.verify(pending.message, signature, pending.pubkey)) throw new HttpError(403, "the signature does not match this ticket's key");
+    store.saveDoor(paymentHash, { ...pending, signed: deps.holder.signDoor(pending.tx, pending.position, signature) });
+    return { ready: true, dropId: h.dropId };
+  }
+
+  /** Gate: a door code "stubb1:<paymentHash>:<ms>:<signature>" from the holder's phone. */
+  async function admitCode(id: string, code: string) {
+    const [tag, paymentHash, ts, signature] = code.split(":");
+    if (tag !== "stubb1" || !paymentHash || !HASH.test(paymentHash) || !ts || !signature) return { admitted: false, reason: "this is not a Stubb ticket code" };
+    const h = store.entry(paymentHash);
+    const e = engine.get(id).entries.find((x) => x.paymentHash === paymentHash);
+    if (!h || h.dropId !== id || !e?.ticketNo) return { admitted: false, reason: "this ticket is not for this event" };
+    if (Math.abs(now() - Number(ts)) > DOOR_CODE_MAX_AGE_MS) return { admitted: false, ticketNo: e.ticketNo, reason: "this code is old: ask the holder to open their ticket again (a screenshot will not work)" };
+    const pending = store.door(paymentHash);
+    if (!pending?.signed || !deps.holder) return { admitted: false, ticketNo: e.ticketNo, reason: "the holder has not opened their ticket for the door yet" };
+    if (!deps.holder.verify(doorMessage(paymentHash, Number(ts)), signature as Hex, pending.pubkey)) return { admitted: false, ticketNo: e.ticketNo, reason: "the code is not signed by this ticket's key" };
+    return checkin(id, { ticketNo: e.ticketNo, tx: pending.signed });
+  }
+
   async function route(req: IncomingMessage): Promise<unknown> {
     const url = new URL(req.url ?? "/", "http://x");
     const parts = url.pathname.split("/").filter(Boolean);
     if (parts[0] !== "api") throw new HttpError(404, "not found");
     const [, res, id, action] = parts;
     if (req.method === "POST" && res === "drops" && !id) return create(await body(req));
+    if (req.method === "GET" && res === "drops" && !id) return engine.list().flatMap((d) => { const m = store.meta(d.id); return m ? [publicDrop(d, m)] : []; }).sort((a, b) => b.opensAt - a.opensAt);
+    if (req.method === "GET" && res === "drops" && id && action === "ticket.svg") {
+      const { d, meta } = drop(id);
+      return svg(meta.ticketKind, ticketText(d, meta), 1, d.seedCommitment.slice(2, 18));
+    }
+    if (req.method === "GET" && res === "entries" && id && action === "ticket.svg") {
+      const { h, e } = holderEntry(id);
+      const { d, meta } = drop(h.dropId);
+      return svg(meta.ticketKind, ticketText(d, meta), e.ticketNo ?? 1, id.slice(2, 18)); // the design the ticket record hashes
+    }
+    if (req.method === "GET" && res === "preview.svg") {
+      const q = url.searchParams;
+      const kind = q.get("kind") ?? "party";
+      if (!(EVENT_KINDS as readonly string[]).includes(kind)) throw new HttpError(400, `kind must be one of ${EVENT_KINDS.join(", ")}`);
+      const field = (k: string, fallback: string) => (q.get(k) ?? "").trim() || fallback;
+      return svg(kind, { EVENT: field("name", "Your event").slice(0, 40), DATE: field("date", "Date").slice(0, 32), VENUE: field("venue", "Venue").slice(0, 40), PRICE: field("price", "Price").slice(0, 16) }, 1, "00000000a1b2c3d4");
+    }
+    if (req.method === "GET" && res === "rates" && id) {
+      if (!deps.rates) throw new HttpError(503, "rates are not connected");
+      return deps.rates(id.toUpperCase());
+    }
+    if (req.method === "POST" && res === "ckb" && id === "lock") {
+      if (!deps.holder) throw new HttpError(503, "tickets are not connected");
+      return deps.holder.lockFor(pubkeyOf(await body(req)));
+    }
+    if (req.method === "POST" && res === "entries" && id && action === "claim") return claim(id, await body(req));
+    if (req.method === "POST" && res === "entries" && id && action === "door") return door(id, await body(req), parts[4] === "sign");
     if (req.method === "GET" && res === "drops" && id && !action) {
       const { d, meta } = drop(id);
       return publicDrop(d, meta);
     }
     if (req.method === "POST" && res === "drops" && id && action === "entries") return enter(id, await body(req));
     if (req.method === "GET" && res === "entries" && id) return status(id);
-    if (res === "drops" && id && ["close", "draw", "report", "checkin"].includes(action ?? "")) {
+    if (res === "drops" && id && ["close", "draw", "report", "checkin", "manage"].includes(action ?? "")) {
       organizer(req, id);
       if (req.method === "POST" && action === "close") return { entryListHash: await engine.close(id) };
       if (req.method === "POST" && action === "draw") {
@@ -291,7 +455,11 @@ export function createApp(deps: AppDeps) {
         const guarantee = (meta.guaranteeUsdt ?? 0n) * BigInt(r.ticketsPaid);
         return { ...r, guarantee: { paidBy: meta.guaranteePaidBy ?? "organizer", perTicketUsdt: formatUnits(meta.guaranteeUsdt ?? 0n, USDT_DECIMALS), totalUsdt: formatUnits(guarantee, USDT_DECIMALS) } };
       }
-      if (req.method === "POST" && action === "checkin") return checkin(id, await body(req));
+      if (req.method === "GET" && action === "manage") return manage(id);
+      if (req.method === "POST" && action === "checkin") {
+        const b = await body(req);
+        return typeof b.code === "string" ? admitCode(id, b.code) : checkin(id, b);
+      }
     }
     throw new HttpError(404, "not found");
   }
@@ -305,6 +473,11 @@ export function createApp(deps: AppDeps) {
     } catch (e) {
       status = e instanceof HttpError ? e.status : 400;
       out = { error: e instanceof Error ? e.message : String(e) };
+    }
+    if (out instanceof Raw) {
+      res.writeHead(status, { "content-type": out.type, "cache-control": "no-store" });
+      res.end(out.body);
+      return;
     }
     res.writeHead(status, { "content-type": "application/json" });
     res.end(json(out));

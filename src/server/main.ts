@@ -14,11 +14,12 @@
  *
  * Usage: npm run serve   (needs the testnet nodes running: npm run testnet:nodes)
  */
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname } from "node:path";
+import { dirname, extname, join, normalize, resolve } from "node:path";
+import { meltSpore } from "@ckb-ccc/spore";
 import { ccc } from "@ckb-ccc/core";
-import { createPublicClient, createWalletClient, fallback, formatUnits, http, type Address, type Hex } from "viem";
+import { createPublicClient, createWalletClient, fallback, http, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
 import { bitcoinTip } from "../drop/bitcoin.js";
@@ -28,11 +29,12 @@ import { FiberClient } from "../fiber/rpc.js";
 import { bscUsdt } from "../hub/bsc-usdt.js";
 import { ckbChainPort, payAddress, type CkbChain } from "../hub/ckb-chain.js";
 import type { CkbScript } from "../hub/ckb-leg.js";
-import { usdPerCkb } from "../money/rates.js";
+import { CURRENCIES, RateBook, usdPerCkb, type Currency } from "../money/rates.js";
 import { fiberHub, Hub } from "../hub/hub.js";
 import type { EventKind } from "../studio/themes.js";
 import { testnetLockDep, TestnetTickets, txView, type TicketSpec } from "../tickets/ckb-testnet.js";
-import { createApp } from "./app.js";
+import { ckb } from "../fiber/hex.js";
+import { createApp, ticketText } from "./app.js";
 import { Store } from "./store.js";
 
 const env = (name: string, fallbackValue: string) => process.env[name] ?? fallbackValue;
@@ -83,12 +85,7 @@ async function main() {
     const meta = store.meta(dropId)!;
     return {
       kind: meta.ticketKind as EventKind,
-      text: {
-        EVENT: d.name,
-        DATE: meta.date ?? new Date(d.closesAt).toUTCString().slice(0, 16),
-        VENUE: meta.venue ?? "On your ticket page",
-        PRICE: `${formatUnits(meta.priceUsdt, 18)} USDT`.slice(0, 16),
-      },
+      text: ticketText(d, meta),
       timeoutBlocks: Math.max(10, Math.floor(meta.claimWindowMs / 1000 / ckbSec)),
     };
   });
@@ -97,9 +94,13 @@ async function main() {
     token: contracts.token, hub: hubAccount.address, blockTimeSec: bscBlockSec, marginSec: MARGIN_SEC, ckbBlockTimeSec: ckbSec,
   }, ckbChain && ckbChainPort(ckbChain));
 
+  // The buyer's side: their phone holds a secp256k1 key, and their ticket sits under that key's lock.
+  const holderLock = async (pubkey: Hex) => new ccc.SignerCkbPublicKey(ckbClient, pubkey).getRecommendedAddressObj();
+  const rates = new RateBook();
+
   const app = createApp({
     engine, hub, store,
-    chain: { token: contracts.token, swap: contracts.swap, factory: contracts.depositFactory, hub: hubAccount.address, blockTimeSec: bscBlockSec, currentBlock: () => bsc.getBlockNumber() },
+    chain: { chainId: bscTestnet.id, token: contracts.token, swap: contracts.swap, factory: contracts.depositFactory, hub: hubAccount.address, blockTimeSec: bscBlockSec, currentBlock: () => bsc.getBlockNumber() },
     fiberPriceFor: async (usdt) => (usdt * SHANNONS_PER_USDT) / 10n ** 18n,
     bitcoinBlockHash: async () => (await bitcoinTip()).hash,
     channels: 1, payWindowSec: PAY_WINDOW_SEC, marginSec: MARGIN_SEC,
@@ -116,6 +117,45 @@ async function main() {
         payAddress: (t) => payAddress(ckbChain!, t),
       },
     } : {}),
+    rates: async (cur) => {
+      if (!(CURRENCIES as readonly string[]).includes(cur)) throw new Error(`currency must be one of ${CURRENCIES.join(", ")}`);
+      const r = await rates.get(cur as Currency);
+      return { perUsdt: r.perUsdt, asOf: r.asOf.getTime() };
+    },
+    holder: {
+      async lockFor(pubkey) {
+        const a = await holderLock(pubkey);
+        return { hash: a.script.hash() as Hex, address: a.toString() };
+      },
+      // The claim needs only the secret (no signature), so the server builds and sends it for the buyer.
+      async claim(ref, pubkey, preimage) {
+        return tickets.submit(await tickets.spend(ref, (await holderLock(pubkey)).script, preimage));
+      },
+      // The check-in melts the ticket and pays its CKB to the organizer; the holder's key signs it.
+      async prepareDoor(ref, pubkey) {
+        const signer = new ccc.SignerCkbPublicKey(ckbClient, pubkey);
+        const { tx } = await meltSpore({ signer, id: (await tickets.load(ref)).sporeId, tx: { outputs: [{ lock: organizerLock, capacity: ckb(62) }], outputsData: ["0x"] } });
+        await tx.completeFeeChangeToOutput(signer, 0, 1000);
+        const ready = await signer.prepareTransaction(tx);
+        const info = await ready.getSignHashInfo((await holderLock(pubkey)).script, ckbClient);
+        if (!info) throw new Error("the ticket is not under this key");
+        return { tx: ready, message: info.message as Hex, position: info.position };
+      },
+      signDoor(txLike, position, signature) {
+        const tx = ccc.Transaction.from(txLike as ccc.TransactionLike);
+        const w = tx.getWitnessArgsAt(position) ?? ccc.WitnessArgs.from({});
+        w.lock = signature;
+        tx.setWitnessArgsAt(position, w);
+        return tx;
+      },
+      verify: (message, signature, pubkey) => {
+        try {
+          return ccc.verifyMessageSecp256k1(message, signature, pubkey);
+        } catch {
+          return false;
+        }
+      },
+    },
     gate: {
       rule: (ref) => tickets.checkinRule(ref),
       view: (tx) => txView(ccc.Transaction.from(tx as ccc.TransactionLike)),
@@ -145,7 +185,17 @@ async function main() {
     }
   }, TICK_MS);
 
-  createServer(app.handler).listen(PORT, () =>
+  // The web app (npm run web:build) from web/; everything under /api goes to the API.
+  const WEB = resolve("web");
+  const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".ico": "image/x-icon" };
+  const serveWeb = (url: string, res: import("node:http").ServerResponse) => {
+    const path = normalize(join(WEB, decodeURIComponent(new URL(url, "http://x").pathname)));
+    const file = path.startsWith(WEB) && existsSync(path) && statSync(path).isFile() ? path : join(WEB, "index.html"); // app routes fall back to the shell
+    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache" });
+    res.end(readFileSync(file));
+  };
+
+  createServer((req, res) => (req.url?.startsWith("/api/") ? app.handler(req, res) : serveWeb(req.url ?? "/", res))).listen(PORT, () =>
     console.log(`stubb api on http://localhost:${PORT} | hub ${hubAccount.address} | BSC ${bscBlockSec}s blocks | CKB ${ckbSec.toFixed(1)}s blocks | db ${DB}`),
   );
 }

@@ -45,18 +45,23 @@
     "proof:12": "tsx scripts/proofs/p12-checkin-testnet.ts",
     "evm:build": "node scripts/build-evm.mjs",
     "proof:13": "tsx scripts/proofs/p13-pay-by-address.ts",
-    "serve": "tsx src/server/main.ts",
+    "web:build": "esbuild src/web/main.ts --bundle --minify --format=esm --target=es2022 --outfile=web/app.js",
+    "serve": "npm run web:build && tsx src/server/main.ts",
     "proof:14": "tsx scripts/proofs/p14-ckb-pay-testnet.ts"
   },
   "devDependencies": {
     "@ckb-ccc/core": "^1.24.0",
     "@ckb-ccc/spore": "^1.6.17",
+    "@noble/curves": "^2.4.0",
+    "@noble/hashes": "^2.5.0",
     "@truthixify/fiber-forge": "^0.4.1",
     "@types/node": "^26.6.11",
     "boltz-core": "^5.0.0",
+    "esbuild": "^0.28.2",
     "solc": "0.8.33",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
+    "uqr": "^0.1.3",
     "viem": "^2.58.10",
     "vitest": "^5.1.2"
   }

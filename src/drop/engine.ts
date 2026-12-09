@@ -70,7 +70,7 @@ export interface Drop {
   phase: Phase;
   entries: Entry[];
   /** `waitlist` continues the draw's order past the winners, so `verify:draw` checks it too. */
-  draw?: { seed: Hex; blockHash: Hex; entryListHash: Hex; drawSeed: Hex; winners: Hex[]; waitlist: Hex[] };
+  draw?: { seed: Hex; blockHash: Hex; entryListHash: Hex; drawSeed: Hex; winners: Hex[]; waitlist: Hex[]; /** The frozen entry list, sorted: what anyone needs to recompute the draw. */ entries?: Hex[] };
   log: { at: number; event: string }[];
 }
 
@@ -217,7 +217,7 @@ export class DropEngine {
     const r = runDraw({ seed, commitment: d.seedCommitment, blockHash, entries: held.map((x) => x.paymentHash), winners: d.tickets + d.waitlist });
     const winners = r.winners.slice(0, d.tickets);
     const waitlist = r.winners.slice(d.tickets);
-    d.draw = { seed, blockHash, entryListHash: r.entryListHash, drawSeed: r.drawSeed, winners, waitlist };
+    d.draw = { seed, blockHash, entryListHash: r.entryListHash, drawSeed: r.drawSeed, winners, waitlist, entries: held.map((x) => x.paymentHash).sort() };
     winners.forEach((h, i) => Object.assign(held.find((x) => x.paymentHash === h)!, { state: "won", ticketNo: i + 1, round: 1 }));
     for (const h of waitlist) held.find((x) => x.paymentHash === h)!.state = "waitlist";
     for (const e of held.filter((x) => x.state === "held")) {

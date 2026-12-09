@@ -1,0 +1,308 @@
+/** The public site: landing, how it works, for organizers, explore, verify a draw, sign in. */
+import { verifyDraw } from "../drop/verify.js";
+import { api, currency, esc, explorer, left, local, money, saveOrganizerKey, usdt, when, type PublicDrop } from "./lib.js";
+import { go, root } from "./router.js";
+import { empty, failed, heroTicket, icon, loading, logo, phaseChip, publicPage, star, toast } from "./ui.js";
+
+const KIND_LABEL: Record<string, string> = { party: "Party", owambe: "Owambe", rave: "Rave", concert: "Concert", jazz: "Jazz", conference: "Conference" };
+export const kindLabel = (k: string) => KIND_LABEL[k] ?? k;
+export const ticketImg = (id: string, cls = "") => `<img class="tix ${cls}" src="/api/drops/${encodeURIComponent(id)}/ticket.svg" alt="" loading="lazy">`;
+const when2 = (d: PublicDrop) => esc(d.date ?? when(d.closesAt));
+
+// ---------- landing sections (each mirrors one panel of the design) ----------
+
+const stepsRow = () => `<ol class="steps">
+  ${[
+    ["zap", "Enter the drop", "Pick a drop and confirm your entry."],
+    ["wallet", "Pay in USDT or CKB", "Your money is held, not spent."],
+    ["trophy", "Check the result", "A fair draw picks the winners when entries close."],
+    ["ticket", "Claim your ticket", "Show it at the door."],
+  ].map(([ic, t, s], i) => `<li class="step"><div class="step-top"><b>${i + 1}</b><span class="badge-ic">${icon(ic as never)}</span></div><h4>${t}</h4><p>${s}</p></li>`).join(`<li class="step-arrow" aria-hidden="true">${icon("arrow")}</li>`)}
+</ol><p class="steps-note">${icon("refresh", 16)} Not picked? Your money comes straight back, on its own.</p>`;
+
+const benefits = () => `<div class="benefits">
+  ${[
+    ["shield", "Only 2% per ticket", "vs 8% + ₦100 on other platforms"],
+    ["refresh", "Automatic refunds", "No admin. No stress."],
+    ["chart", "Real-time insights", "Know demand and grow smarter."],
+    ["zap", "Paid instantly", "When a buyer claims their ticket."],
+  ].map(([ic, t, s]) => `<div class="benefit">${icon(ic as never, 22)}<div><b>${t}</b><span>${s}</span></div></div>`).join("")}
+</div>`;
+
+const blackBar = () => `<a class="black-bar" href="/organizers">${logo("/organizers").replace(/<a[^>]*>|<\/a>/g, "")}<span class="vr dark"></span><span>Built for organizers. Designed for fans.</span><b>Learn more ${icon("arrow", 14)}</b></a>`;
+
+const shieldArt = () => `<svg class="shield-art" viewBox="0 0 200 220" aria-hidden="true">
+  <defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD84D"/><stop offset="1" stop-color="#F5A800"/></linearGradient></defs>
+  <path d="M95 8l78 28v62c0 55-38 92-78 108C55 190 17 153 17 98V36z" fill="url(#sg)"/>
+  <path d="M95 22l64 23v53c0 46-31 77-64 91-33-14-64-45-64-91V45z" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="3"/>
+  <path transform="translate(95 100) scale(2.6) translate(-12 -12)" d="M12 1c1.2 7.4 3.6 9.8 11 11-7.4 1.2-9.8 3.6-11 11-1.2-7.4-3.6-9.8-11-11 7.4-1.2 9.8-3.6 11-11z" fill="#141414"/>
+  <circle cx="160" cy="170" r="32" fill="#141414" stroke="#fff" stroke-width="5"/><path d="M146 170l10 10 19-20" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+const verifyForm = (value = "") => `<form class="verify-form" data-verify><span>${icon("search")}</span><input name="q" placeholder="Enter a drop link or ID" value="${esc(value)}" aria-label="Drop link or ID"><button class="btn dark">Verify</button></form>
+<div class="trust-row"><span>${icon("checkCircle")} Transparent draws</span><span>${icon("lock")} Provable results</span><span>${icon("shield")} Fair for everyone</span></div>`;
+
+async function dropCard(d: PublicDrop | undefined): Promise<string> {
+  if (!d) return `<div class="drop-card">${empty("No live drops right now", "Be the first: create a drop in a few minutes.", `<a class="btn yellow" href="/app/create">Create a drop</a>`)}</div>`;
+  return `<a class="drop-card" href="/d/${esc(d.id)}">
+    <div class="drop-card-art">${ticketImg(d.id)}${d.phase === "open" ? `<span class="live">${icon("zap", 14)} Live</span>` : ""}</div>
+    <div class="drop-card-body"><div><h4>${esc(d.name)}</h4><p>${icon("pin", 15)} ${esc(d.venue ?? kindLabel(d.kind))} · ${when2(d)}</p></div>
+    <div class="price"><b>${usdt(d.checkout.ticket)}</b><span>${esc(await local(d.checkout.ticket))}</span></div></div></a>`;
+}
+
+const faq = () => `<div class="faq">${[
+  ["What if I don't win?", "All of it comes straight back, on its own: the ticket price and the guarantee. You don't have to ask."],
+  ["What is the 3% ticket guarantee?", "A small line at checkout that stands behind your ticket: no fake tickets, and a full refund if the event is cancelled. If you don't win, it comes back with everything else. Some organizers cover it for you."],
+  ["How long until I get my money back?", "Entries that aren't picked are refunded right after the draw, usually within minutes, in the same coin you paid with."],
+  ["What if I win but can't go?", "Don't claim it. When the claim window ends your money comes back, and if the drop has a waitlist the next person gets the seat."],
+  ["How do I know the draw is fair?", "Before entries open, the organizer's secret seed is locked in. The draw mixes it with a Bitcoin block mined after entries close and the frozen list of entries, so no one can pick the result. Anyone can recompute the winners on the Verify page."],
+  ["What does it cost organizers?", "2% of each ticket sold. Entries that aren't picked and refunds cost nothing."],
+].map(([q, a]) => `<details><summary>${q}${icon("down")}</summary><p>${a}</p></details>`).join("")}</div>`;
+
+export async function landing() {
+  root().innerHTML = publicPage("/", `
+  <section class="hero"><div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1>Get a ticket or<br><span class="gold">get your money back.</span></h1>
+      <p class="lead">Stubb is a fair and transparent ticketing platform where everyone gets a real chance to win.</p>
+      <div class="ctas"><a class="btn yellow lg" href="/explore">Explore Drops ${icon("arrow")}</a><a class="btn outline lg" href="/app/create">Create a Drop</a></div>
+    </div>
+    <div class="hero-art"><div class="arc"></div><div class="ring"></div>${star("spark")}${heroTicket()}</div>
+  </div></section>
+
+  <section class="problem"><div class="wrap"><p>Sold out in a minute. Bots got there first. Your refund is “processing” three weeks later. <b>We fixed that.</b></p></div></section>
+
+  <section class="panel" id="how"><div class="wrap">
+    <div class="panel-head"><div><h2>Simple. Fair. Secure.</h2><p class="lead">Get a ticket or get your money back. Here's how it works.</p></div><a class="btn yellow" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div>
+    ${stepsRow()}
+  </div></section>
+
+  <section class="panel split"><div class="wrap two">
+    <div><h2>Discover exciting<br>events near you</h2><p class="lead">Find events, join the draw, and get your ticket.</p><a class="btn yellow" href="/explore">Browse drops ${icon("arrow", 16)}</a><p class="interest" id="interest"></p></div>
+    <div id="featured">${loading()}</div>
+  </div></section>
+
+  <section class="panel split"><div class="wrap two">
+    <div><h2>Run your event.<br>Keep more.</h2><p class="lead">Stubb takes care of the hard parts, so you keep more from every sale.</p>
+      <p class="fee-example">500 tickets at ₦20,000: usual platforms keep about <b>₦850,000</b>. Stubb keeps <b>₦200,000</b>.</p>
+      <a class="btn yellow" href="/organizers">View pricing ${icon("arrow", 16)}</a></div>
+    <div>${benefits()}</div>
+  </div><div class="wrap">${blackBar()}</div></section>
+
+  <section class="panel split"><div class="wrap two">
+    <div><h2>Check a draw.<br>Build trust.</h2><p class="lead">A draw no one can rig, not even us. Enter a drop to see the proof.</p>${verifyForm()}</div>
+    <div class="center">${shieldArt()}</div>
+  </div></section>
+
+  <section class="panel"><div class="wrap narrow"><h2 class="center-t">Questions</h2>${faq()}</div></section>
+  <section class="closing"><div class="wrap"><h2>Your next event deserves a fair sell-out.</h2><a class="btn yellow lg" href="/app/create">Create a drop ${icon("arrow")}</a></div></section>`);
+  bindVerify();
+  try {
+    const drops = await api<PublicDrop[]>("/drops");
+    const live = drops.filter((d) => d.phase === "open").sort((a, b) => b.entries - a.entries)[0] ?? drops[0];
+    document.getElementById("featured")!.innerHTML = await dropCard(live);
+    if (live?.entries) document.getElementById("interest")!.innerHTML = `${icon("users", 16)} ${live.entries.toLocaleString()} ${live.entries === 1 ? "person has" : "people have"} entered ${esc(live.name)}`;
+  } catch (e) {
+    document.getElementById("featured")!.innerHTML = failed((e as Error).message);
+  }
+}
+
+function bindVerify() {
+  for (const f of document.querySelectorAll<HTMLFormElement>("[data-verify]")) {
+    f.onsubmit = (ev) => {
+      ev.preventDefault();
+      const q = String(new FormData(f).get("q") ?? "").trim();
+      const id = q.match(/\/d\/([^/?#]+)/)?.[1] ?? q;
+      if (id) go(`/verify?drop=${encodeURIComponent(id)}`);
+    };
+  }
+}
+
+// ---------- how it works ----------
+
+export function moneyFlow() {
+  const node = (ic: string, label: string, tone = "") => `<div class="flow-node ${tone}">${icon(ic as never)}<span>${label}</span></div>`;
+  return `<div class="flow">${node("wallet", "Payment held")}
+    <div class="flow-split"><div class="flow-row">${node("ticket", "Ticket claimed", "y")}<span class="flow-arrow">→</span>${node("checkCircle", "Organizer paid", "g")}</div>
+    <div class="flow-row">${node("x", "Not selected", "r")}<span class="flow-arrow">→</span>${node("refresh", "Automatic refund")}</div></div></div>`;
+}
+
+export function howItWorks() {
+  root().innerHTML = publicPage("/how-it-works", `
+  <section class="page-hero"><div class="wrap two">
+    <div><h1>Simple. Fair. Secure.</h1><p class="lead">Get a ticket or get your money back. Here's how it works.</p><a class="btn yellow" href="/explore">Explore drops ${icon("arrow", 16)}</a></div>
+    <div class="hero-art small">${heroTicket()}</div></div></section>
+  <section class="panel"><div class="wrap">${stepsRow()}</div></section>
+  <section class="panel"><div class="wrap two">
+    <div><h2>Where your money is</h2><p>When you enter, your payment is held, not spent. It waits under a lock that only two things can open.</p>
+      <p>If you win and claim your ticket, the claim itself releases the payment to the organizer, at that moment and not before. If you're not picked, or the event is cancelled, the lock opens back to you and the money returns on its own. Nobody, including Stubb, can take it any other way.</p></div>
+    <div class="card pad">${moneyFlow()}</div></div></section>
+  <section class="panel"><div class="wrap two">
+    <div><h2>How the draw stays fair</h2><p>When a drop is created, a secret seed is locked in and its fingerprint is published on the drop page. It can't be changed later without everyone seeing.</p>
+      <p>When entries close, the list of entries is frozen. The draw then mixes the seed with a Bitcoin block mined after the close, which no one can predict or choose. Same inputs, same winners: anyone can recompute the result and check it.</p>
+      <a class="btn outline" href="/verify">Verify a draw</a></div>
+    <div class="card pad"><ol class="numbered"><li>Seed locked in at the start</li><li>Entry list frozen at close</li><li>A later Bitcoin block mixed in</li><li>Winners anyone can recompute</li></ol></div></div></section>`);
+}
+
+// ---------- for organizers ----------
+
+export async function organizers() {
+  const cur = currency();
+  root().innerHTML = publicPage("/organizers", `
+  <section class="page-hero"><div class="wrap two">
+    <div><h1>Run your event.<br>Keep more.</h1><p class="lead">Stubb takes care of the hard parts, so you keep more from every sale.</p><a class="btn yellow" href="/app/create">Create a drop ${icon("arrow", 16)}</a></div>
+    <div>${benefits()}</div></div><div class="wrap">${blackBar()}</div></section>
+  <section class="panel"><div class="wrap two">
+    <div><h2>What it costs</h2>
+      <p><b>2% on tickets sold.</b> Typical platforms charge 8% plus ₦100 a ticket. Entries that aren't picked and refunds cost you nothing, ever.</p>
+      <p><b>The 3% ticket guarantee.</b> Buyers add it at checkout as its own line, and get it back if they don't win. Or you cover it: buyers pay exactly your price and you keep about 95%.</p>
+      <p><b>Paid when the ticket is claimed.</b> Each winner's claim pays you over fast payments, in RUSD, a dollar stablecoin.</p></div>
+    <form class="card pad calc" id="calc">
+      <h3>Fee calculator</h3>
+      <div class="row2"><label>Tickets<input name="n" type="number" min="1" value="500"></label><label>Price (${cur})<input name="p" type="number" min="1" value="${cur === "NGN" ? 20000 : 20}"></label></div>
+      <label class="switch"><input type="checkbox" name="cover"><span></span>I'll cover the 3% guarantee</label>
+      <div class="calc-out" id="calc-out"></div>
+    </form></div></section>`);
+  const form = document.getElementById("calc") as HTMLFormElement;
+  const update = () => {
+    const f = new FormData(form);
+    const n = Math.max(0, Number(f.get("n"))), p = Math.max(0, Number(f.get("p"))), cover = f.get("cover") === "on";
+    const gross = n * p;
+    const stubb = gross * 0.02 + (cover ? gross * 0.03 : 0);
+    const usual = gross * 0.08 + (cur === "NGN" ? 100 * n : 0);
+    document.getElementById("calc-out")!.innerHTML = `
+      <div class="kv"><span>Buyers pay per ticket</span><b>${money(cover ? p : p * 1.03, cur)}</b></div>
+      <div class="kv"><span>You keep on Stubb</span><b class="good">${money(gross - stubb, cur)}</b></div>
+      <div class="kv"><span>You'd keep on a typical platform</span><b>${money(gross - usual, cur)}</b></div>
+      <div class="kv total"><span>Difference</span><b>${money(usual - stubb, cur)}</b></div>
+      ${cur === "NGN" ? "" : `<p class="muted small">Typical platform: 8% (plus ₦100 a ticket in Nigeria).</p>`}`;
+  };
+  form.oninput = update;
+  update();
+}
+
+// ---------- explore ----------
+
+export async function explore(_p: string[], q: URLSearchParams) {
+  root().innerHTML = publicPage("/explore", `
+  <section class="page-hero"><div class="wrap two">
+    <div><h1>Discover exciting<br>events near you</h1><p class="lead">Find events, join the draw, and get your ticket.</p></div>
+    <div id="featured"></div></div></section>
+  <section class="panel"><div class="wrap">
+    <div class="filters"><label class="search">${icon("search")}<input id="find" placeholder="Search by name or venue" value="${esc(q.get("q") ?? "")}"></label>
+    <div class="chips-row" id="kinds"><button class="fchip on" data-kind="">All</button>${Object.entries(KIND_LABEL).map(([k, v]) => `<button class="fchip" data-kind="${k}">${v}</button>`).join("")}</div></div>
+    <div id="list">${loading()}</div></div></section>`);
+  let drops: PublicDrop[];
+  try {
+    drops = await api<PublicDrop[]>("/drops");
+  } catch (e) {
+    document.getElementById("list")!.innerHTML = failed((e as Error).message);
+    return;
+  }
+  const live = drops.filter((d) => d.phase === "open").sort((a, b) => b.entries - a.entries)[0];
+  document.getElementById("featured")!.innerHTML = await dropCard(live);
+  let kind = "";
+  const draw = async () => {
+    const text = (document.getElementById("find") as HTMLInputElement).value.toLowerCase();
+    const shown = drops.filter((d) => (!kind || d.kind === kind) && (!text || `${d.name} ${d.venue ?? ""}`.toLowerCase().includes(text)));
+    const order = (d: PublicDrop) => ["open", "closed", "drawn", "done", "cancelled"].indexOf(d.phase);
+    shown.sort((a, b) => order(a) - order(b) || a.closesAt - b.closesAt);
+    const rows = await Promise.all(shown.map(async (d) => `<a class="drop-row" href="/d/${esc(d.id)}">${ticketImg(d.id)}
+      <div class="dr-main"><b>${esc(d.name)}</b><span>${icon("calendar", 14)} ${when2(d)} ${d.venue ? `· ${icon("pin", 14)} ${esc(d.venue)}` : ""}</span></div>
+      <div class="dr-nums"><span><b>${d.tickets.toLocaleString()}</b> tickets</span><span><b>${d.entries.toLocaleString()}</b> entered</span><span><b>${esc(d.odds)}</b></span></div>
+      <div class="dr-price"><b>${usdt(d.checkout.ticket)}</b><span>${esc(await local(d.checkout.ticket))}</span></div>
+      <div class="dr-end">${phaseChip(d.phase)}<span class="muted small">${d.phase === "open" ? `Closes in ${left(d.closesAt - Date.now())}` : ""}</span></div></a>`));
+    document.getElementById("list")!.innerHTML = rows.length ? `<div class="drop-list">${rows.join("")}</div>` : empty("No drops yet", "Nothing matches. Try another search, or create the first drop.", `<a class="btn yellow" href="/app/create">Create a drop</a>`);
+  };
+  document.getElementById("find")!.oninput = () => void draw();
+  document.getElementById("kinds")!.onclick = (ev) => {
+    const b = (ev.target as Element).closest<HTMLButtonElement>("[data-kind]");
+    if (!b) return;
+    kind = b.dataset.kind!;
+    document.querySelectorAll(".fchip").forEach((x) => x.classList.toggle("on", x === b));
+    void draw();
+  };
+  await draw();
+}
+
+// ---------- verify a draw ----------
+
+export async function verify(_p: string[], q: URLSearchParams) {
+  const id = q.get("drop") ?? "";
+  root().innerHTML = publicPage("/verify", `
+  <section class="page-hero"><div class="wrap two">
+    <div><h1>Check a draw.<br>Build trust.</h1><p class="lead">Enter a drop link or ID to check its result and see the proof.</p>${verifyForm(id)}</div>
+    <div class="center">${shieldArt()}</div></div></section>
+  <section class="panel"><div class="wrap narrow" id="receipt">${id ? loading("Checking the draw…") : ""}</div></section>
+  <section class="panel"><div class="wrap narrow" id="finished"></div></section>`);
+  bindVerify();
+  try {
+    const drops = await api<PublicDrop[]>("/drops");
+    const done = drops.filter((d) => d.draw);
+    document.getElementById("finished")!.innerHTML = done.length ? `<h3>Finished draws</h3><div class="link-list">${done.map((d) => `<a href="/verify?drop=${esc(d.id)}">${esc(d.name)}<span>${icon("arrow", 16)}</span></a>`).join("")}</div>` : "";
+  } catch { /* the list is a convenience */ }
+  if (!id) return;
+  const out = document.getElementById("receipt")!;
+  try {
+    const d = await api<PublicDrop>(`/drops/${encodeURIComponent(id)}`);
+    if (!d.draw) {
+      out.innerHTML = `<div class="receipt"><h3>${esc(d.name)}</h3><p class="muted">This drop hasn't been drawn yet. ${d.phase === "open" ? `Entries close in ${left(d.closesAt - Date.now())}.` : ""}</p>
+        <div class="kv"><span>Seed fingerprint, locked in at creation</span><code>${esc(d.seedCommitment)}</code></div></div>`;
+      return;
+    }
+    const checks = d.draw.entries
+      ? verifyDraw({ seed_commitment: d.seedCommitment, revealed_seed: d.draw.seed, entry_list_hash: d.draw.entryListHash, entries: d.draw.entries, tickets: d.tickets, bitcoin_block: { height: 0, hash: d.draw.blockHash }, winners: d.draw.winners, waitlist: d.draw.waitlist })
+      : [];
+    const ok = checks.length > 0 && checks.every((c) => c.ok);
+    const label: Record<string, string> = {
+      "seed matches the commitment published at creation": "The seed matches what was promised at the start",
+      "entry list matches the hash frozen at close": "The entry list matches what was frozen at close",
+      "recomputed winners equal the published winners": "The winners recompute exactly",
+      "recomputed waitlist equals the published waitlist, in order": "The waitlist recomputes exactly, in order",
+    };
+    out.innerHTML = `<div class="receipt">
+      <div class="receipt-head ${ok ? "ok" : "bad"}">${icon(ok ? "checkCircle" : "alert", 28)}<div><b>${ok ? "This draw checks out" : checks.length ? "This draw does not check out" : "This draw can't be checked here"}</b><span>${esc(d.name)} · ${d.draw.entries?.length ?? d.entries} entries · ${d.tickets} tickets</span></div></div>
+      ${checks.map((c) => `<div class="check ${c.ok ? "ok" : "bad"}">${icon(c.ok ? "check" : "x")}<span>${label[c.check] ?? esc(c.check)}</span></div>`).join("")}
+      <p class="muted small">Checked in your browser just now, from the drop's public record.</p>
+      <details class="drawer"><summary>The proof ${icon("down")}</summary>
+        <div class="kv"><span>Seed fingerprint</span><code>${esc(d.seedCommitment)}</code></div>
+        <div class="kv"><span>Revealed seed</span><code>${esc(d.draw.seed)}</code></div>
+        <div class="kv"><span>Bitcoin block</span><a href="${explorer.btcBlock(d.draw.blockHash)}" target="_blank" rel="noopener"><code>${esc(d.draw.blockHash)}</code> ${icon("external", 14)}</a></div>
+        <div class="kv"><span>Entry list fingerprint</span><code>${esc(d.draw.entryListHash)}</code></div>
+        <div class="kv"><span>Check it yourself</span><code>npm run verify:draw</code></div>
+      </details></div>`;
+  } catch (e) {
+    out.innerHTML = failed((e as Error).message);
+  }
+}
+
+// ---------- sign in (organizer key) ----------
+
+export function signIn(_p: string[], q: URLSearchParams) {
+  root().innerHTML = `<header class="site-head"><div class="wrap head-row">${logo()}<div class="head-end"><a class="btn yellow" href="/app/create">Create a drop</a></div></div></header>
+  <main class="signin"><form class="card signin-card" id="signin">
+    <h1>Welcome back</h1><p class="muted">Sign in with the organizer key you got when you published your drop.</p>
+    <label>Drop link or ID<input name="drop" required value="${esc(q.get("drop") ?? "")}" placeholder="stubb.app/d/detty-beach-night-1a2b3c"></label>
+    <label>Organizer key<input name="key" required autocomplete="off" placeholder="Paste your key"></label>
+    <button class="btn yellow block">${icon("key")} Continue with organizer key</button>
+    <p class="muted small center">No passwords or seed phrases. Your key stays on this device.</p>
+    <hr><p class="center small">New to Stubb? <a class="ul" href="/docs/organizer-guide">Read the organizer guide.</a></p>
+  </form></main>`;
+  const f = document.getElementById("signin") as HTMLFormElement;
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const data = new FormData(f);
+    const raw = String(data.get("drop")).trim();
+    const id = raw.match(/\/d\/([^/?#]+)/)?.[1] ?? raw;
+    const key = String(data.get("key")).trim();
+    try {
+      const m = await api<PublicDrop>(`/drops/${encodeURIComponent(id)}/manage`, { key });
+      saveOrganizerKey({ dropId: m.id, name: m.name, key, at: Date.now() });
+      toast("Signed in");
+      go(`/app/drops/${encodeURIComponent(m.id)}`);
+    } catch (e) {
+      toast((e as Error).message === "organizer key required" ? "That key doesn't open this drop" : (e as Error).message, "err");
+    }
+  };
+}
+

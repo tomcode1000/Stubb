@@ -28,6 +28,14 @@ export interface DropMeta {
   createdAt: number;
 }
 
+export interface DoorCheckin {
+  pubkey: `0x${string}`;
+  position: number;
+  tx: unknown;
+  message: `0x${string}`;
+  signed?: unknown;
+}
+
 export class Store {
   private readonly db: DatabaseSync;
 
@@ -37,6 +45,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS drops (id TEXT PRIMARY KEY, drop_json TEXT NOT NULL, meta_json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS hub_entries (payment_hash TEXT PRIMARY KEY, drop_id TEXT NOT NULL, json TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS hub_entries_drop ON hub_entries (drop_id);
+      CREATE TABLE IF NOT EXISTS door (payment_hash TEXT PRIMARY KEY, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS checkins (ticket_ref TEXT PRIMARY KEY, drop_id TEXT NOT NULL, tx_hash TEXT NOT NULL, at INTEGER NOT NULL);
     `);
   }
@@ -69,9 +78,25 @@ export class Store {
     return (this.db.prepare("SELECT json FROM hub_entries").all() as { json: string }[]).map((r) => decode<HubEntry>(r.json)).filter((e) => e.stage === "awaiting" || e.stage === "fiber-paid");
   }
 
+  /** A holder's check-in, prepared for them to sign and then signed (kept until the gate scans their code). */
+  saveDoor(paymentHash: string, d: DoorCheckin): void {
+    this.db.prepare("INSERT INTO door (payment_hash, json) VALUES (?, ?) ON CONFLICT(payment_hash) DO UPDATE SET json = excluded.json").run(paymentHash, encode(d));
+  }
+
+  door(paymentHash: string): DoorCheckin | undefined {
+    const r = this.db.prepare("SELECT json FROM door WHERE payment_hash = ?").get(paymentHash) as { json: string } | undefined;
+    return r ? decode<DoorCheckin>(r.json) : undefined;
+  }
+
   /** Records a ticket used at the gate. Returns false if it was already used. */
   checkIn(dropId: string, ticketRef: string, txHash: string, at: number): boolean {
     return this.db.prepare("INSERT OR IGNORE INTO checkins (ticket_ref, drop_id, tx_hash, at) VALUES (?, ?, ?, ?)").run(ticketRef, dropId, txHash, at).changes === 1;
+  }
+
+  /** When a ticket was used at the gate, if it was. */
+  checkinAt(ticketRef: string): number | undefined {
+    const r = this.db.prepare("SELECT at FROM checkins WHERE ticket_ref = ?").get(ticketRef) as { at: number } | undefined;
+    return r?.at;
   }
 
   checkedIn(dropId: string): Set<string> {

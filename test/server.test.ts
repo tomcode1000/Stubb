@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -10,7 +11,8 @@ import { Hub, type CkbPort, type HubFiberPort, type UsdtPort } from "../src/hub/
 import { ckbPayArgs, type CkbPayTerms } from "../src/hub/ckb-leg.js";
 import { swapKey } from "../src/hub/usdt-leg.js";
 import type { CheckinRule, TxView } from "../src/gate/checkin.js";
-import { createApp } from "../src/server/app.js";
+import { ccc } from "@ckb-ccc/core";
+import { createApp, doorMessage, type AppDeps } from "../src/server/app.js";
 import { Store } from "../src/server/store.js";
 
 const a = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
@@ -63,6 +65,23 @@ class FakeGate {
   }
   async submit(tx: unknown) { this.sent.push(tx); return lockHash(0xdd); }
 }
+/** The buyer's on-device key and its lock, with real secp256k1 signatures; the chain calls are recorded. */
+class FakeHolder {
+  claimed: string[] = [];
+  lockHash = (pubkey: Hex) => `0x${createHash("sha256").update(pubkey).digest("hex")}` as Hex;
+  async lockFor(pubkey: Hex) { return { hash: this.lockHash(pubkey), address: `ckt1-${pubkey.slice(4, 12)}` }; }
+  async claim(ref: string, _pubkey: Hex, preimage: Hex) { this.claimed.push(ref); tickets.claims.set(ref, preimage); return lockHash(0xee); }
+  async prepareDoor() { return { tx: melt("36299950000"), message: lockHash(0x77), position: 0 }; }
+  signDoor(tx: unknown) { return tx; }
+  verify(message: Hex, signature: Hex, pubkey: Hex) {
+    try { return ccc.verifyMessageSecp256k1(message, signature, pubkey); } catch { return false; }
+  }
+}
+const deviceKey = () => {
+  const priv = ccc.hexFrom(randomBytes(32));
+  return { priv, pub: new ccc.SignerCkbPrivateKey(new ccc.ClientPublicTestnet(), priv).publicKey as Hex, sign: (m: Hex) => ccc.signMessageSecp256k1(m, priv) as Hex };
+};
+
 const melt = (capacity: string) => ({ inputs: [{ txHash: lockHash(0xaa), index: 0 }], outputs: [{ lockHash: lockHash(0xcc), capacity }] });
 
 class FakeUsdt implements UsdtPort {
@@ -97,13 +116,15 @@ const HUB_LOCK = lockHash(0x4b);
 let gate: FakeGate;
 let ckb: FakeCkb;
 let fiberPrices: bigint[];
+let holder: FakeHolder;
+let extra: Partial<AppDeps> = {};
 let t: number, fiber: FakeFiber, tickets: FakeTickets, usdt: FakeUsdt, store: Store, server: Server, base: string, app: ReturnType<typeof createApp>;
 
 function build(existing?: Store) {
   store = existing ?? new Store(":memory:");
   const engine = new DropEngine(fiber, tickets, () => t); // createApp loads saved drops into it
   const hub = new Hub(usdt, fiber, { token: chainCfg.token, hub: chainCfg.hub, blockTimeSec: 0.45, marginSec: 1_800, ckbBlockTimeSec: 8 }, ckb);
-  app = createApp({ engine, hub, store, chain: chainCfg, fiberPriceFor: async (p) => (fiberPrices.push(p), p / 10n ** 10n), bitcoinBlockHash: async () => BLOCK, channels: 1, payWindowSec: 900, marginSec: 1_800, now: () => t, gate,
+  app = createApp({ engine, hub, store, chain: chainCfg, fiberPriceFor: async (p) => (fiberPrices.push(p), p / 10n ** 10n), bitcoinBlockHash: async () => BLOCK, channels: 1, payWindowSec: 900, marginSec: 1_800, now: () => t, gate, holder, rates: async (cur) => ({ perUsdt: cur === "NGN" ? 1500 : 1, asOf: 1_700_000_000_000 }),
     ckb: {
       hubLockHash: HUB_LOCK, blockTimeSec: 8, tipBlock: async () => ckb.tip,
       usdPerCkb: async () => ({ price: 0.005, asOf: 1_700_000_000 }),
@@ -112,7 +133,7 @@ function build(existing?: Store) {
         return { script: { codeHash: lockHash(0x9b), hashType: "type" as const, args: "0x01" as Hex }, hash: addr === "ckt1hub" ? HUB_LOCK : lockHash(addr.length) };
       },
       payAddress: (pt: CkbPayTerms) => `ckt1-pay-${ckbPayArgs(pt).slice(2, 10)}`,
-    } });
+    }, ...extra });
 }
 
 async function listen() {
@@ -137,6 +158,8 @@ beforeEach(async () => {
   gate = new FakeGate();
   ckb = new FakeCkb();
   fiberPrices = [];
+  holder = new FakeHolder();
+  extra = {};
   build();
   await listen();
 });
@@ -185,6 +208,13 @@ describe("API: entering", () => {
     expect(r.body.lock.amount).toBe("15220000000000000000");
     expect(r.body.lock).toMatchObject({ contract: chainCfg.swap, claimAddress: chainCfg.hub });
   });
+  it("says when the buyer must pay by: the pay window, or the close if sooner", async () => {
+    const { drop } = (await newDrop({ entryWindowMinutes: 10 })).body;
+    expect((await enter(drop.id, newBuyerSecret(), "address", 1)).body.payBy).toBe(t + 600_000);
+    const long = (await newDrop()).body.drop;
+    expect((await enter(long.id, newBuyerSecret(), "wallet", 2)).body.payBy).toBe(t + 900_000);
+  });
+
   it("pay by address: returns a deposit address", async () => {
     const { drop } = (await newDrop()).body;
     const r = await enter(drop.id, newBuyerSecret(), "address", 1);
@@ -336,5 +366,107 @@ describe("API: paying in CKB", () => {
     await app.tick();
     expect(ckb.refunded).toEqual([s.paymentHash]);
     expect((await call("GET", `/api/entries/${s.paymentHash}`)).body).toMatchObject({ payment: "refunded", note: expect.stringMatching(/payment returned/) });
+  });
+});
+
+/** Runs a one-ticket drop to the draw with one buyer whose ticket goes to their device key. */
+async function wonTicket() {
+  const { drop, organizerKey } = (await newDrop({ tickets: 1 })).body;
+  const s = newBuyerSecret();
+  const key = deviceKey();
+  const lock = (await call("POST", "/api/ckb/lock", { pubkey: key.pub })).body;
+  await call("POST", `/api/drops/${drop.id}/entries`, { paymentHash: s.paymentHash, buyerLockHash: lock.hash, refundAddress: a(101), method: "wallet" });
+  usdt.locked.add(swapKey(store.entry(s.paymentHash)!.terms!));
+  await app.tick();
+  await app.tick();
+  t += 61 * 60_000;
+  await call("POST", `/api/drops/${drop.id}/close`, {}, organizerKey);
+  await call("POST", `/api/drops/${drop.id}/draw`, {}, organizerKey);
+  await app.tick(); // ticket minted to the buyer's lock
+  return { drop, organizerKey, s, key };
+}
+
+describe("API: the buyer's device key, claim and the door", () => {
+  it("gives the lock for a device key and refuses anything that is not a compressed public key", async () => {
+    const key = deviceKey();
+    expect((await call("POST", "/api/ckb/lock", { pubkey: key.pub })).body).toEqual({ hash: holder.lockHash(key.pub), address: expect.stringMatching(/^ckt1/) });
+    expect((await call("POST", "/api/ckb/lock", { pubkey: "0x04" + "11".repeat(64) })).status).toBe(400);
+    expect((await call("POST", "/api/ckb/lock", {})).status).toBe(400);
+  });
+
+  it("claims a won ticket only with the right secret and the key that entered", async () => {
+    const { s, key } = await wonTicket();
+    const claim = (body: Record<string, unknown>) => call("POST", `/api/entries/${s.paymentHash}/claim`, body);
+    expect((await claim({ preimage: newBuyerSecret().preimage, pubkey: key.pub })).status).toBe(403);
+    expect((await claim({ preimage: s.preimage, pubkey: deviceKey().pub })).body.error).toMatch(/does not hold/);
+    expect((await claim({ preimage: s.preimage, pubkey: key.pub })).body).toEqual({ txHash: lockHash(0xee) });
+    await app.tick(); // the engine sees the claim
+    expect((await call("GET", `/api/entries/${s.paymentHash}`)).body.entry).toBe("paid");
+    expect((await claim({ preimage: s.preimage, pubkey: key.pub })).body.error).toMatch(/already claimed/);
+    expect((await call("POST", `/api/entries/${lockHash(5)}/claim`, { preimage: s.preimage, pubkey: key.pub })).status).toBe(404);
+  });
+
+  it("admits a holder once from a fresh door code signed by their key, and refuses copies, old codes and other keys", async () => {
+    const { drop, organizerKey, s, key } = await wonTicket();
+    const door = (body: Record<string, unknown>, sign = false) => call("POST", `/api/entries/${s.paymentHash}/door${sign ? "/sign" : ""}`, body);
+    expect((await door({ pubkey: key.pub })).body.error).toMatch(/claim your ticket first/);
+    await call("POST", `/api/entries/${s.paymentHash}/claim`, { preimage: s.preimage, pubkey: key.pub });
+    await app.tick();
+
+    const scan = (code: string) => call("POST", `/api/drops/${drop.id}/checkin`, { code }, organizerKey);
+    const code = (ts: number, sign = key.sign) => `stubb1:${s.paymentHash}:${ts}:${sign(doorMessage(s.paymentHash, ts))}`;
+    expect((await scan(code(t))).body.reason).toMatch(/not opened their ticket/);
+
+    expect((await door({ pubkey: deviceKey().pub })).status).toBe(403);
+    const { message } = (await door({ pubkey: key.pub })).body;
+    expect((await door({ signature: deviceKey().sign(message) }, true)).status).toBe(403);
+    expect((await door({ signature: key.sign(message) }, true)).body).toEqual({ ready: true, dropId: drop.id });
+
+    expect((await scan("hello")).body.reason).toMatch(/not a Stubb ticket/);
+    expect((await scan(code(t - 91_000))).body.reason).toMatch(/old/);
+    expect((await scan(code(t, deviceKey().sign))).body.reason).toMatch(/not signed by this ticket's key/);
+    expect((await call("POST", `/api/drops/${drop.id}/checkin`, { code: code(t) }, "wrong")).status).toBe(401);
+    expect(gate.sent).toHaveLength(0);
+    expect((await scan(code(t))).body).toMatchObject({ admitted: true, ticketNo: 1 });
+    expect((await call("GET", `/api/entries/${s.paymentHash}`)).body).toMatchObject({ usedAt: t, claimBy: t + 24 * 3_600_000 });
+    expect((await scan(code(t + 1000))).body).toMatchObject({ admitted: false, reason: expect.stringMatching(/already used/) });
+    expect(gate.sent).toHaveLength(1);
+
+    const other = (await newDrop()).body;
+    expect((await call("POST", `/api/drops/${other.drop.id}/checkin`, { code: code(t) }, other.organizerKey)).body.reason).toMatch(/not for this event/);
+    const m = (await call("GET", `/api/drops/${drop.id}/manage`, undefined, organizerKey)).body;
+    expect(m).toMatchObject({ checkedIn: 1, entries: [{ id: s.paymentHash.slice(2, 10), state: "paid", ticketNo: 1, checkedIn: true }] });
+    expect((await call("GET", `/api/drops/${drop.id}/manage`)).status).toBe(401);
+  });
+});
+
+describe("API: pages' data", () => {
+  it("lists drops newest first, without secrets", async () => {
+    await newDrop({ name: "First" });
+    t += 1000;
+    await newDrop({ name: "Second" });
+    const list = (await call("GET", "/api/drops")).body as unknown as Array<Record<string, unknown>>;
+    expect(list.map((d) => d.name)).toEqual(["Second", "First"]);
+    expect(JSON.stringify(list)).not.toMatch(/seed"|organizerKey/);
+  });
+
+  it("serves the ticket design as SVG, and a preview from form fields", async () => {
+    const { drop } = (await newDrop()).body;
+    const res = await fetch(`${base}/api/drops/${drop.id}/ticket.svg`);
+    expect(res.headers.get("content-type")).toBe("image/svg+xml");
+    expect(await res.text()).toMatch(/^<svg[\s\S]*Detty Beach Night/);
+    const p = await fetch(`${base}/api/preview.svg?kind=concert&name=Afro%20Night&price=20%20USDT`);
+    expect(await p.text()).toContain("Afro Night");
+    expect((await fetch(`${base}/api/preview.svg?kind=nope`)).status).toBe(400);
+  });
+
+  it("gives local currency rates, and says when rates are not connected", async () => {
+    expect((await call("GET", "/api/rates/ngn")).body).toEqual({ perUsdt: 1500, asOf: 1_700_000_000_000 });
+    await new Promise<void>((r) => server.close(() => r()));
+    extra = { rates: undefined, holder: undefined };
+    build();
+    await listen();
+    expect((await call("GET", "/api/rates/ngn")).status).toBe(503);
+    expect((await call("POST", "/api/ckb/lock", { pubkey: deviceKey().pub })).status).toBe(503);
   });
 });

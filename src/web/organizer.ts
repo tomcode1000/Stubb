@@ -1,0 +1,417 @@
+/** The organizer app: dashboard, create a drop, drop management, payouts, settings, and the gate scanner. */
+import {
+  CURRENCIES, api, clock, currency, esc, importOrganizerKeys, keyFor, left, money, organizerKeys, rate, removeOrganizerKey, saveOrganizerKey, setCurrency, usdt, when,
+  type Currency, type PublicDrop,
+} from "./lib.js";
+import { kindLabel, ticketImg } from "./public.js";
+import { every, go, onLeave, render, root } from "./router.js";
+import { appPage, backLink, chip, copy, empty, failed, icon, loading, phaseChip, toast } from "./ui.js";
+type ManageView = Omit<PublicDrop, "entries"> & {
+  seedDeadline: number;
+  entries: { id: string; state: string; ticketNo?: number; promoter?: string; checkedIn: boolean }[];
+  log: { at: number; event: string }[];
+  report: { ticketsPaid: number; gross: string; stubbFee: string; promoters: { code: string; ticketsPaid: number; commission: string }[]; organizerNet: string };
+  checkedIn: number;
+};
+
+const manage = (id: string) => api<ManageView>(`/drops/${encodeURIComponent(id)}/manage`, { key: keyFor(id) });
+const HELD = new Set(["held", "won", "waitlist", "ticket"]);
+
+/** USDT figures for one drop: held now, paid to the organizer, and kept after Stubb's 2% and promoters. */
+function figures(m: ManageView) {
+  const total = Number(m.checkout.total), price = Number(m.checkout.ticket);
+  const perTicket = m.checkout.guaranteePaidBy === "organizer" ? price - Math.ceil(price * 3) / 100 : price;
+  const held = m.entries.filter((e) => HELD.has(e.state)).length * total;
+  const paid = m.report.ticketsPaid * perTicket;
+  const gross = Number(m.report.gross);
+  const kept = gross > 0 ? (paid * Number(m.report.organizerNet)) / gross : 0;
+  return { held, paid, kept, perTicket };
+}
+
+async function moneyTile(ic: string, label: string, usdtAmount: number) {
+  const cur = currency();
+  let big = usdt(usdtAmount), small = "";
+  try {
+    if (cur !== "USD") {
+      big = money(usdtAmount * (await rate(cur)).perUsdt, cur);
+      small = usdt(usdtAmount);
+    }
+  } catch { /* USDT only */ }
+  return `<div class="tile">${icon(ic as never, 20)}<span>${label}</span><b>${big}</b>${small ? `<small>${small}</small>` : ""}</div>`;
+}
+
+const needKeys = (title: string) => empty(title, "Drops you publish on this device, or sign in to with their organizer key, show up here.", `<div class="row-btns"><a class="btn yellow" href="/app/create">Create a drop</a><a class="btn outline" href="/signin">Sign in with a key</a></div>`);
+
+// ---------- 9. dashboard (and the Drops list) ----------
+
+export async function dashboard(_p: string[], _q: URLSearchParams, listOnly = false) {
+  const active = listOnly ? "/app/drops" : "/app";
+  root().innerHTML = appPage(active, `<div class="app-head"><h1>${listOnly ? "Drops" : "Dashboard"}</h1><a class="btn yellow" href="/app/create">${icon("plus", 16)} Create drop</a></div><div id="dash">${loading()}</div>`);
+  const keys = organizerKeys();
+  const out = document.getElementById("dash")!;
+  if (!keys.length) return void (out.innerHTML = needKeys("No drops yet"));
+  const all = await Promise.all(keys.map(async (k) => ({ k, m: await manage(k.dropId).catch((e: Error) => e) })));
+  const ok = all.filter((x): x is { k: (typeof keys)[number]; m: ManageView } => !(x.m instanceof Error));
+  const sum = ok.reduce((a, { m }) => { const f = figures(m); return { sold: a.sold + m.report.ticketsPaid, held: a.held + f.held, paid: a.paid + f.paid, kept: a.kept + f.kept }; }, { sold: 0, held: 0, paid: 0, kept: 0 });
+
+  // The most urgent thing to do, if anything.
+  const now = Date.now();
+  const next = ok.map(({ m }) =>
+    m.phase === "open" && now >= m.closesAt ? { m, text: `Close entries for <b>${esc(m.name)}</b>: the entry window has ended` }
+    : m.phase === "closed" ? { m, text: `Reveal the seed and draw <b>${esc(m.name)}</b> in ${left(m.seedDeadline - now)}` }
+    : m.phase === "open" ? { m, text: `Entries for <b>${esc(m.name)}</b> close in ${left(m.closesAt - now)}` }
+    : undefined).filter(Boolean)[0];
+
+  const rows = await Promise.all(all.map(async ({ k, m }) => m instanceof Error
+    ? `<tr><td><div class="t-cell"><b>${esc(k.name)}</b></div></td><td colspan="3" class="muted">${esc(m.message)}</td><td><a class="icon-btn" href="/app/settings" aria-label="Settings">${icon("dots")}</a></td></tr>`
+    : `<tr><td><a class="t-cell" href="/app/drops/${esc(m.id)}">${ticketImg(m.id, "thumb")}<b>${esc(m.name)}</b></a></td><td>${phaseChip(m.phase)}</td><td>${m.report.ticketsPaid.toLocaleString()} / ${m.tickets.toLocaleString()}</td><td>${usdt(figures(m).held)}</td><td><a class="icon-btn" href="/app/drops/${esc(m.id)}" aria-label="Manage ${esc(m.name)}">${icon("dots")}</a></td></tr>`));
+  out.innerHTML = `${listOnly ? "" : `<div class="tiles"><div class="tile">${icon("ticket", 20)}<span>Tickets sold</span><b>${sum.sold.toLocaleString()}</b></div>
+      ${await moneyTile("wallet", "Money held", sum.held)}${await moneyTile("zap", "Money paid out", sum.paid)}${await moneyTile("chart", "Earned after fees", sum.kept)}</div>
+    ${next ? `<div class="next">${icon("clock")}<span>${next.text}</span><a class="btn yellow sm" href="/app/drops/${esc(next.m.id)}">View drop ${icon("arrow", 14)}</a></div>` : ""}
+    <h2 class="h-sec">Your drops</h2>`}
+    <div class="card table-card"><table><thead><tr><th>Title</th><th>Status</th><th>Tickets sold</th><th>Money held</th><th>Actions</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+}
+
+// ---------- 10–13. create a drop ----------
+
+interface Draft {
+  name: string; kind: string; date: string; venue: string; city: string;
+  tickets: number; cur: Currency; price: number; closes: string; claimHours: number;
+  waitlistOn: boolean; waitlist: number; promotersOn: boolean; promoters: { code: string; pct: number }[];
+  guaranteePaidBy: "buyer" | "organizer";
+}
+const inDays = (d: number) => { const t = new Date(Date.now() + d * 86_400_000); t.setMinutes(0, 0, 0); return new Date(t.getTime() - t.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
+const fresh = (): Draft => ({ name: "", kind: "party", date: inDays(14), venue: "", city: "", tickets: 50, cur: currency(), price: 0, closes: inDays(2), claimHours: 24, waitlistOn: false, waitlist: 5, promotersOn: false, promoters: [], guaranteePaidBy: "buyer" });
+const loadDraft = (): Draft => { try { return { ...fresh(), ...JSON.parse(sessionStorage.getItem("stubb.draft") ?? "{}") }; } catch { return fresh(); } };
+const saveDraft = (d: Draft) => sessionStorage.setItem("stubb.draft", JSON.stringify(d));
+const ticketDate = (v: string) => (v ? new Date(v).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) : "Date");
+const ticketVenue = (d: Draft) => [d.venue.trim(), d.city.trim()].filter(Boolean).join(", ");
+const KINDS = ["party", "owambe", "rave", "concert", "jazz", "conference"];
+
+async function priceUsdt(d: Draft): Promise<{ usdt: string; asOf: number } | undefined> {
+  if (!(d.price > 0)) return undefined;
+  const r = await rate(d.cur);
+  return { usdt: (Math.ceil((d.price / r.perUsdt) * 100 - 1e-6) / 100).toFixed(2), asOf: r.asOf };
+}
+const previewUrl = (d: Draft, price?: string) => `/api/preview.svg?${new URLSearchParams({ kind: d.kind, name: d.name || "Your event", date: ticketDate(d.date), venue: ticketVenue(d) || "Venue", price: price ? `${price} USDT` : "Price" })}`;
+
+export async function createDrop(_p: string[], q: URLSearchParams) {
+  const step = Math.min(4, Math.max(1, Number(q.get("step") ?? 1)));
+  const d = loadDraft();
+  const bar = `<div class="stepbar">${[1, 2, 3, 4].map((i) => `<i class="${i <= step ? "on" : ""}"></i>`).join("")}<span>Step ${step} of 4</span></div>`;
+  const head = (title: string, sub: string) => `${backLink(step === 1 ? "/app" : `/app/create?step=${step - 1}`)}<h1>${title}</h1><p class="muted">${sub}</p>${bar}`;
+  const count = (name: keyof Draft, max: number) => `<small class="count" data-for="${name}">${String(d[name] ?? "").length}/${max}</small>`;
+  const next = (label = "Next step") => `<div class="wiz-foot"><button class="btn yellow" id="next">${label} ${icon("arrow", 16)}</button></div>`;
+  const preview = (price?: string) => `<div class="preview-panel"><span class="muted small">Live preview</span><img id="pv" class="tix" src="${previewUrl(d, price)}" alt="Ticket preview"></div>`;
+  let body = "";
+
+  if (step === 1) {
+    body = `${head("Event details", "Tell us about your event.")}<div class="wiz"><form class="wiz-form" id="f">
+      <label>Event name *<input name="name" maxlength="40" required value="${esc(d.name)}" placeholder="Detty Beach Night">${count("name", 40)}</label>
+      <div class="row3"><label>Category *<select name="kind">${KINDS.map((k) => `<option value="${k}" ${k === d.kind ? "selected" : ""}>${kindLabel(k)}</option>`).join("")}</select></label>
+      <label>Event date *<input name="date" type="datetime-local" required value="${esc(d.date)}"></label>
+      <label>Venue *<input name="venue" required maxlength="28" value="${esc(d.venue)}" placeholder="Landmark Beach"></label></div>
+      <label>City *<input name="city" required maxlength="20" value="${esc(d.city)}" placeholder="Lagos"></label>
+      <p class="hint">${icon("info", 14)} Your ticket prints the name, date, venue and city, so each has a length limit.</p></form>
+      ${preview()}</div>${next()}`;
+  } else if (step === 2) {
+    body = `${head("Design your ticket", "Choose a style for your ticket.")}<div class="wiz"><div class="themes">${KINDS.map((k) => `<button class="theme ${k === d.kind ? "on" : ""}" data-kind="${k}"><img src="${previewUrl({ ...d, kind: k })}" alt=""><span>${kindLabel(k)}${k === d.kind ? icon("checkCircle", 16) : ""}</span></button>`).join("")}</div>
+      ${preview()}</div>${next()}`;
+  } else if (step === 3) {
+    body = `${head("Sale settings", "Set up your ticket sales.")}<div class="wiz"><form class="wiz-form" id="f">
+      <div class="row2"><label>Total tickets *<input name="tickets" type="number" min="1" max="10000" required value="${d.tickets}"></label>
+      <label>Entries close <span class="tip" title="When the entry window ends and the draw can run.">${icon("info", 14)}</span><input name="closes" type="datetime-local" required value="${esc(d.closes)}"></label></div>
+      <div class="row2"><label>Ticket price *<span class="price-in"><select name="cur">${CURRENCIES.map((c) => `<option ${c === d.cur ? "selected" : ""}>${c}</option>`).join("")}</select><input name="price" type="number" min="0" step="any" required value="${d.price || ""}" placeholder="20000"></span><small id="usdt" class="muted"></small></label>
+      <label>Claim window <span class="tip" title="How long winners have to claim their ticket.">${icon("info", 14)}</span><select name="claimHours">${[6, 12, 24, 48, 72].map((h) => `<option value="${h}" ${h === d.claimHours ? "selected" : ""}>${h} hours after the draw</option>`).join("")}</select></label></div>
+      <label class="switch"><input type="checkbox" name="waitlistOn" ${d.waitlistOn ? "checked" : ""}><span></span><b>Enable waitlist</b></label>
+      <p class="hint indent">If a winner doesn't claim, the next person in the draw gets the seat.</p>
+      <label class="indent ${d.waitlistOn ? "" : "hide"}" id="wl">Waitlist size<input name="waitlist" type="number" min="0" max="10000" value="${d.waitlist}"></label>
+      <label class="switch"><input type="checkbox" name="promotersOn" ${d.promotersOn ? "checked" : ""}><span></span><b>Share promoter links</b></label>
+      <p class="hint indent">Give promoters a link to promote your drop.</p>
+      <div class="indent ${d.promotersOn ? "" : "hide"}" id="pr">${(d.promoters.length ? d.promoters : [{ code: "", pct: 5 }]).map((p, i) => `<div class="row2 promo"><label>Link code<input data-p="code" data-i="${i}" value="${esc(p.code)}" placeholder="dj-tobi" pattern="[a-z0-9-]{2,24}"></label><label>Commission %<input data-p="pct" data-i="${i}" type="number" min="0" max="20" step="0.5" value="${p.pct}"></label></div>`).join("")}<button type="button" class="btn outline sm" id="addp">${icon("plus", 14)} Add promoter</button></div>
+      </form><aside class="side-card"><div class="promo-card">${icon("megaphone", 36)}<p>Promoter links help you get more entries from your community.</p></div>
+      <div class="cap-card">${icon("info", 16)}<p><b>Up to 64 entries at a time.</b> Each payment channel holds 64 entries while the draw is pending. Entries past that are turned away, so keep tickets well under it for a fair draw.</p></div></aside></div>${next()}`;
+  } else {
+    const p = await priceUsdt(d).catch(() => undefined);
+    const price = Number(p?.usdt ?? 0);
+    const guarantee = Math.ceil(price * 3) / 100;
+    const perTicket = d.guaranteePaidBy === "organizer" ? price - guarantee : price;
+    const youGet = d.tickets * perTicket * 0.98;
+    body = `${head("Review & publish", "Check your details before going live.")}<div class="wiz review">
+      <div class="card pad"><h3>Event summary</h3><div class="sum">${`<img class="tix" src="${previewUrl(d, p?.usdt)}" alt="">`}<div><b>${esc(d.name)}</b>${chip(kindLabel(d.kind), "yellow")}<p class="meta">${icon("calendar", 14)} ${esc(ticketDate(d.date))}</p><p class="meta">${icon("pin", 14)} ${esc(ticketVenue(d))}</p></div></div>
+        <div class="kv"><span>Total tickets</span><b>${d.tickets.toLocaleString()}</b></div>
+        <div class="kv"><span>Ticket price</span><b>${money(d.price, d.cur)} <small>${usdt(price)}, rate ${p ? clock(p.asOf) : "–"}</small></b></div>
+        <div class="kv"><span>Entries close</span><b>${esc(when(new Date(d.closes).getTime()))}</b></div>
+        <div class="kv"><span>Platform fee (2%)</span><b>${usdt(d.tickets * perTicket * 0.02)}</b></div>
+        <div class="kv"><span>Ticket guarantee (3%)</span><b><span class="seg"><button data-g="buyer" class="${d.guaranteePaidBy === "buyer" ? "on" : ""}">Buyers pay it</button><button data-g="organizer" class="${d.guaranteePaidBy === "organizer" ? "on" : ""}">I'll cover it</button></span></b></div>
+        <p class="muted small">${d.guaranteePaidBy === "buyer" ? `Buyers pay ${usdt(price + guarantee)}: ${usdt(price)} + ${usdt(guarantee)} guarantee, all returned if they don't win.` : `Buyers pay exactly ${usdt(price)}; you receive ${usdt(perTicket)} a ticket.`}</p>
+        <div class="kv total"><span>You'll receive if every ticket sells</span><b>${usdt(youGet)}</b></div></div>
+      <aside><div class="card pad commit">${icon("shieldCheck", 34)}<div><b>Security commitment</b><p class="muted small">A fair draw anyone can check. A secret seed is locked in when you publish; you reveal it after entries close, by ${esc(when(new Date(d.closes).getTime() + 2 * 3_600_000))}.</p></div></div>
+        <div class="card pad"><span class="muted small">Seed commitment</span><code>Locked in when you publish</code></div>
+        <button class="btn yellow block lg" id="publish">${icon("rocket")} Publish drop</button></aside></div>`;
+  }
+  root().innerHTML = appPage("/app/create", `<div class="wizard">${body}</div>`);
+
+  const f = document.getElementById("f") as HTMLFormElement | null;
+  const pv = document.getElementById("pv") as HTMLImageElement | null;
+  const read = () => {
+    if (!f) return;
+    for (const el of Array.from(f.elements) as HTMLInputElement[]) {
+      if (!el.name) continue;
+      const k = el.name as keyof Draft;
+      (d as unknown as Record<string, unknown>)[k] = el.type === "checkbox" ? el.checked : el.type === "number" || k === "claimHours" ? Number(el.value) : el.value;
+    }
+    const ps = Array.from(f.querySelectorAll<HTMLInputElement>("[data-p]"));
+    if (ps.length) d.promoters = ps.filter((x) => x.dataset.p === "code").map((x) => ({ code: x.value.trim().toLowerCase(), pct: Number(ps.find((y) => y.dataset.p === "pct" && y.dataset.i === x.dataset.i)?.value ?? 0) }));
+    saveDraft(d);
+  };
+  let pvTimer = 0;
+  const refresh = async () => {
+    f?.querySelectorAll<HTMLElement>(".count").forEach((c) => (c.textContent = `${String(d[c.dataset.for as keyof Draft] ?? "").length}/40`));
+    document.getElementById("wl")?.classList.toggle("hide", !d.waitlistOn);
+    document.getElementById("pr")?.classList.toggle("hide", !d.promotersOn);
+    const u = document.getElementById("usdt");
+    if (u) {
+      try {
+        const p = await priceUsdt(d);
+        u.textContent = p ? `= ${usdt(p.usdt)}, rate ${clock(p.asOf)}. Fixed at publish, so every buyer pays the same.` : "";
+      } catch {
+        u.textContent = "Rate unavailable right now: try USD.";
+      }
+    }
+    clearTimeout(pvTimer);
+    pvTimer = window.setTimeout(() => pv && (pv.src = previewUrl(d)), 250);
+  };
+  if (f) {
+    f.oninput = () => { read(); void refresh(); };
+    void refresh();
+  }
+  document.getElementById("addp")?.addEventListener("click", () => { read(); d.promoters.push({ code: "", pct: 5 }); saveDraft(d); void render(); });
+  document.querySelectorAll<HTMLButtonElement>("[data-kind]").forEach((b) => (b.onclick = () => { d.kind = b.dataset.kind!; saveDraft(d); void render(); }));
+  document.querySelectorAll<HTMLButtonElement>("[data-g]").forEach((b) => (b.onclick = () => { d.guaranteePaidBy = b.dataset.g as Draft["guaranteePaidBy"]; saveDraft(d); void render(); }));
+  document.getElementById("next")?.addEventListener("click", () => {
+    read();
+    if (f && !f.reportValidity()) return;
+    if (step === 1 && ticketVenue(d).length > 40) return toast("Venue and city together must fit 40 characters", "err");
+    if (step === 3) {
+      const mins = Math.round((new Date(d.closes).getTime() - Date.now()) / 60_000);
+      if (mins < 2 || mins > 14 * 24 * 60) return toast("Entries must close between 2 minutes and 14 days from now", "err");
+      if (!(d.price > 0)) return toast("Set a ticket price", "err");
+    }
+    go(`/app/create?step=${step + 1}`);
+  });
+  document.getElementById("publish")?.addEventListener("click", async (ev) => {
+    const b = ev.currentTarget as HTMLButtonElement;
+    b.disabled = true;
+    try {
+      const p = await priceUsdt(d);
+      if (!p) throw new Error("Set a ticket price first");
+      const promoters = d.promotersOn ? Object.fromEntries(d.promoters.filter((x) => x.code).map((x) => [x.code, Math.round(x.pct * 100)])) : {};
+      const res = await api<{ drop: PublicDrop; organizerKey: string }>("/drops", { body: {
+        name: d.name.trim(), kind: d.kind, priceUsdt: p.usdt, tickets: d.tickets, guaranteePaidBy: d.guaranteePaidBy,
+        entryWindowMinutes: Math.round((new Date(d.closes).getTime() - Date.now()) / 60_000), claimWindowHours: d.claimHours,
+        waitlist: d.waitlistOn ? d.waitlist : 0, promoters, date: ticketDate(d.date), venue: ticketVenue(d),
+      } });
+      saveOrganizerKey({ dropId: res.drop.id, name: res.drop.name, key: res.organizerKey, at: Date.now() });
+      sessionStorage.removeItem("stubb.draft");
+      published(res.drop, res.organizerKey);
+    } catch (e) {
+      toast((e as Error).message, "err");
+      b.disabled = false;
+    }
+  });
+}
+
+function published(dp: PublicDrop, key: string) {
+  const link = `${location.origin}/d/${dp.id}`;
+  root().innerHTML = appPage("/app/create", `<div class="wizard center-col"><div class="state"><div class="res-ic green">${icon("check", 40)}</div><h1>Your drop is live</h1><p class="muted">${esc(dp.name)} is open for entries until ${esc(when(dp.closesAt))}.</p></div>
+    <div class="card pad"><div class="kv"><span>Share link</span><code>${esc(link)}</code><button class="icon-btn" data-copy="${esc(link)}" aria-label="Copy link">${icon("copy")}</button></div>
+      <div class="kv"><span>Organizer key</span><code>${esc(key)}</code><button class="icon-btn" data-copy="${esc(key)}" aria-label="Copy key">${icon("copy")}</button></div>
+      <div class="notice warn">${icon("alert")} This key is the only way to manage this drop. It's saved on this device; keep a copy somewhere safe too (Settings can export it).</div>
+      <div class="kv"><span>Seed commitment</span><code>${esc(dp.seedCommitment)}</code></div></div>
+    <div class="row-btns"><a class="btn yellow" href="/app/drops/${esc(dp.id)}">Manage drop</a><a class="btn outline" href="/d/${esc(dp.id)}">View public page ${icon("external", 14)}</a></div></div>`);
+  document.querySelectorAll<HTMLElement>("[data-copy]").forEach((b) => (b.onclick = () => void copy(b.dataset.copy!)));
+}
+
+// ---------- 14. drop management ----------
+
+const ENTRY_TONE: Record<string, Parameters<typeof chip>[1]> = { held: "yellow", won: "yellow", ticket: "yellow", paid: "green", waitlist: "purple", lost: "gray", refunded: "gray", expired: "red", unpaid: "gray", invoiced: "gray" };
+const ENTRY_LABEL: Record<string, string> = { invoiced: "Paying", held: "Held", won: "Won", ticket: "Won", paid: "Paid", waitlist: "Waitlist", lost: "Refunded", refunded: "Refunded", expired: "Expired", unpaid: "Not paid" };
+
+export async function manageDrop([id]: string[]) {
+  root().innerHTML = appPage("/app/drops", loading());
+  const key = keyFor(id!);
+  if (!key) return void (root().innerHTML = appPage("/app/drops", needKeys("This drop isn't on this device")));
+  const show = async () => {
+    let m: ManageView;
+    try {
+      m = await manage(id!);
+    } catch (e) {
+      root().innerHTML = appPage("/app/drops", failed((e as Error).message));
+      return;
+    }
+    const f = figures(m), now = Date.now();
+    const count = (states: string[]) => m.entries.filter((e) => states.includes(e.state)).length;
+    const paidN = m.report.ticketsPaid;
+    const pct = m.tickets ? Math.round((paidN / m.tickets) * 100) : 0;
+    const canClose = m.phase === "open" && now >= m.closesAt;
+    const scroll = (document.querySelector(".app-main") as HTMLElement | null)?.scrollTop ?? 0;
+    root().innerHTML = appPage("/app/drops", `
+      <div class="mg-head">${backLink("/app/drops")}<div class="mg-title"><h1>${esc(m.name)}</h1>${phaseChip(m.phase)}</div>
+        <p class="meta">${icon("calendar", 15)} ${esc(m.date ?? when(m.closesAt))}${m.venue ? ` <span class="dot">•</span> ${icon("pin", 15)} ${esc(m.venue)}` : ""}</p>
+        <a class="btn outline sm" href="/d/${esc(m.id)}" target="_blank" rel="noopener">View public page ${icon("external", 14)}</a></div>
+      ${m.phase === "closed" && m.seedDeadline - now < 3_600_000 ? `<div class="notice warn">${icon("alert")} Draw before ${esc(clock(m.seedDeadline))}: if the seed isn't revealed by then, the drop is cancelled and everyone is refunded.</div>` : ""}
+      <div class="mg-top"><div class="tiles four">
+        <div class="tile">${icon("clock", 20)}<b>${m.phase === "open" ? left(m.closesAt - now) : "Closed"}</b><span>${m.phase === "open" ? "Ends in" : "Entries"}</span></div>
+        <div class="tile">${icon("users", 20)}<b>${m.entries.filter((e) => e.state !== "invoiced" && e.state !== "unpaid").length.toLocaleString()}</b><span>Entries</span></div>
+        <div class="tile">${icon("ticket", 20)}<b>${m.tickets.toLocaleString()}</b><span>Tickets</span></div>
+        <div class="tile">${icon("chart", 20)}<b>${esc(m.odds.replace("every entry wins", "Everyone"))}</b><span>Odds</span></div></div>
+        <div class="mg-actions">
+          <button class="btn outline block" id="close" ${canClose ? "" : "disabled"}>Close entries</button>
+          <button class="btn yellow block" id="draw" ${m.phase === "closed" ? "" : "disabled"}>Reveal seed &amp; draw</button>
+          ${m.phase === "drawn" || m.phase === "done" ? `<a class="btn dark block" href="/gate/${esc(m.id)}">${icon("scan", 16)} Gate scanner</a>` : `<p class="muted small">${m.phase === "open" ? (canClose ? "The entry window has ended." : `You can close entries at ${esc(when(m.closesAt))}.`) : ""}</p>`}</div></div>
+      <div class="mg-grid">
+        <div class="card pad"><h3>Sale progress</h3><div class="bar"><i style="width:${pct}%"></i></div><p class="muted small">${paidN.toLocaleString()} / ${m.tickets.toLocaleString()} tickets paid · ${pct}%</p>
+          <div class="hold">${icon("wallet")}<span>Funds in hold<br><b>${usdt(f.held)}</b></span></div></div>
+        <div class="card pad"><h3>Entry list (latest)</h3>${m.entries.length ? `<ul class="entries">${m.entries.slice(-6).reverse().map((e) => `<li><span class="av">${esc(e.id.slice(0, 2).toUpperCase())}</span><code>${esc(e.id)}…</code>${chip(ENTRY_LABEL[e.state] ?? e.state, ENTRY_TONE[e.state] ?? "gray")}${e.checkedIn ? chip("In", "blue") : ""}</li>`).join("")}</ul>` : `<p class="muted small">No entries yet. Share your link.</p>`}</div>
+        <div class="card pad"><h3>Settlement summary</h3>
+          <div class="kv"><span>Won, not claimed</span><b>${count(["won", "ticket"])}</b></div><div class="kv"><span>Paid</span><b>${count(["paid"])}</b></div>
+          <div class="kv"><span>Waiting</span><b>${count(["held", "waitlist"])}</b></div><div class="kv"><span>Refunded</span><b>${count(["lost", "refunded", "expired"])}</b></div>
+          <div class="kv"><span>Checked in</span><b>${m.checkedIn}</b></div></div></div>
+      <div class="mg-grid two">
+        <div class="card pad"><h3>Earnings</h3>
+          <div class="kv"><span>Tickets paid</span><b>${paidN}</b></div><div class="kv"><span>Total sales</span><b>${usdt(f.paid)}</b></div>
+          <div class="kv"><span>Stubb fee (2%)</span><b>${usdt(f.paid * 0.02)}</b></div>
+          ${m.report.promoters.map((p) => `<div class="kv"><span>${esc(p.code)} (${p.ticketsPaid} tickets)</span><b>${usdt(Number(p.commission) && Number(m.report.gross) ? (f.paid * Number(p.commission)) / Number(m.report.gross) : 0)}</b></div>`).join("")}
+          <div class="kv total"><span>What you keep</span><b>${usdt(f.kept)}</b></div></div>
+        <div class="card pad"><h3>Promoter links</h3>${m.promoters.length ? m.promoters.map((p) => { const link = `${location.origin}/d/${m.id}?p=${p}`; return `<div class="kv"><span>${esc(p)}</span><button class="btn outline sm" data-copy="${esc(link)}">${icon("copy", 14)} Copy link</button></div>`; }).join("") : `<p class="muted small">No promoter links on this drop.</p>`}
+          <h3 class="mt">Waitlist</h3><p class="muted small">${m.waitlist ? `${m.waitlist} seats on the waitlist${m.draw ? `; ${m.draw.waitlist.length} people waiting` : ""}.` : "No waitlist on this drop."}</p></div></div>
+      <div class="card pad"><div class="row-between"><h3>Audit log</h3><a class="ul small" href="/verify?drop=${esc(m.id)}">Verify the draw</a></div>
+        <ul class="log">${m.log.slice().reverse().map((l) => `<li><i></i><time>${esc(clock(l.at))}</time><span>${esc(l.event)}</span></li>`).join("")}</ul></div>`);
+    (document.querySelector(".app-main") as HTMLElement | null)?.scrollTo(0, scroll);
+    document.querySelectorAll<HTMLElement>("[data-copy]").forEach((b) => (b.onclick = () => void copy(b.dataset.copy!, "Link copied")));
+    const act = (btnId: string, path: string, done: string) => document.getElementById(btnId)?.addEventListener("click", async (ev) => {
+      (ev.currentTarget as HTMLButtonElement).disabled = true;
+      try {
+        await api(`/drops/${encodeURIComponent(m.id)}/${path}`, { method: "POST", body: {}, key });
+        toast(done);
+      } catch (e) {
+        toast((e as Error).message, "err");
+      }
+      await show();
+    });
+    act("close", "close", "Entries closed. The entry list is frozen.");
+    act("draw", "draw", "Drawn. Winners' tickets are being made.");
+  };
+  await show();
+  every(6000, () => void show());
+}
+
+// ---------- 15. payouts ----------
+
+export async function payouts() {
+  root().innerHTML = appPage("/app/payouts", `<div class="app-head"><div><h1>Payouts</h1><p class="muted">Each winner's claim pays you over fast payments, in RUSD (testnet: CKB), at that moment.</p></div></div><div id="po">${loading()}</div>`);
+  const keys = organizerKeys();
+  const out = document.getElementById("po")!;
+  if (!keys.length) return void (out.innerHTML = needKeys("No payouts yet"));
+  const ms = (await Promise.all(keys.map((k) => manage(k.dropId).catch(() => undefined)))).filter((m): m is ManageView => !!m);
+  const t = ms.reduce((a, m) => { const f = figures(m); return { paid: a.paid + f.paid, held: a.held + f.held, kept: a.kept + f.kept }; }, { paid: 0, held: 0, kept: 0 });
+  const events = ms.flatMap((m) => m.log.filter((l) => /claimed and paid/.test(l.event)).map((l) => ({ m, l }))).sort((a, b) => b.l.at - a.l.at).slice(0, 12);
+  out.innerHTML = `<div class="tiles three">${await moneyTile("checkCircle", "Total paid out", t.paid)}${await moneyTile("lock", "Money held in open drops", t.held)}${await moneyTile("chart", "Yours after fees", t.kept)}</div>
+    <div class="card pad"><h3>Payment capacity</h3><p class="muted small">Each payment channel holds up to 64 entries while a draw is pending.</p>
+      <div class="cap-grid">${ms.map((m) => { const n = m.entries.filter((e) => e.state !== "unpaid").length; const full = n >= m.maxEntries; return `<div class="cap">${icon("zap", 18)}<b>${esc(m.name)}</b><span>${n} / ${m.maxEntries}</span>${chip(m.phase === "open" ? (full ? "Full" : "Available") : "Closed", full ? "red" : m.phase === "open" ? "green" : "gray", true)}</div>`; }).join("")}</div></div>
+    <div class="card pad"><h3>Recent payouts</h3>${events.length ? `<ul class="tx-list">${events.map(({ m, l }) => `<li><span class="tx-ic">${icon("arrow", 16)}</span><div><b>${esc(l.event.replace(/^ticket (\d+) claimed and paid$/, "Ticket #$1 claimed"))}</b><span class="muted small">${esc(m.name)} · ${esc(when(l.at))}</span></div><b class="good">+ ${usdt(figures(m).perTicket)}</b></li>`).join("")}</ul>` : `<p class="muted small">Payouts appear here as winners claim their tickets.</p>`}</div>`;
+}
+
+// ---------- 16. settings ----------
+
+export function settings() {
+  const keys = organizerKeys();
+  root().innerHTML = appPage("/app/settings", `<div class="app-head"><h1>Settings</h1></div>
+    <div class="settings-grid"><div class="card pad"><h3>Organizer keys on this device</h3><p class="muted small">Each drop has its own key. Anyone with a key can manage that drop.</p>
+      ${keys.length ? `<ul class="keys">${keys.map((k) => `<li><div><b>${esc(k.name)}</b><span class="muted small">${esc(k.dropId)} · added ${esc(when(k.at))}</span></div><button class="btn outline sm" data-copy="${esc(k.key)}">${icon("copy", 14)} Copy key</button><button class="icon-btn" data-remove="${esc(k.dropId)}" aria-label="Remove ${esc(k.name)}">${icon("trash")}</button></li>`).join("")}</ul>` : `<p class="muted">No keys yet.</p>`}
+      <div class="row-btns"><button class="btn yellow sm" id="export" ${keys.length ? "" : "disabled"}>${icon("download", 14)} Export keys</button><label class="btn outline sm">${icon("upload", 14)} Import keys<input type="file" accept="application/json" id="import" hidden></label><a class="btn outline sm" href="/signin">${icon("key", 14)} Add a key</a></div></div>
+      <div><div class="card pad"><h3>Currency</h3><p class="muted small">Prices show in USDT with this currency beside them.</p><select id="cur2">${CURRENCIES.map((c) => `<option ${c === currency() ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+      <div class="notice soft">${icon("lock")}<div><b>Your keys stay on this device</b><br>They're only sent to Stubb to prove it's you when you manage a drop. Export a copy before clearing your browser.</div></div></div></div>`);
+  document.querySelectorAll<HTMLElement>("[data-copy]").forEach((b) => (b.onclick = () => void copy(b.dataset.copy!, "Key copied")));
+  document.querySelectorAll<HTMLElement>("[data-remove]").forEach((b) => (b.onclick = () => {
+    if (!confirm("Remove this key from this device? Without a copy you can't manage the drop.")) return;
+    removeOrganizerKey(b.dataset.remove!);
+    settings();
+  }));
+  document.getElementById("export")?.addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(organizerKeys(), null, 2)], { type: "application/json" }));
+    a.download = "stubb-organizer-keys.json";
+    a.click();
+  });
+  (document.getElementById("import") as HTMLInputElement).onchange = async (ev) => {
+    const file = (ev.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      toast(`Imported ${importOrganizerKeys(JSON.parse(await file.text()))} keys`);
+      settings();
+    } catch (e) {
+      toast((e as Error).message, "err");
+    }
+  };
+  (document.getElementById("cur2") as HTMLSelectElement).onchange = (ev) => { setCurrency((ev.target as HTMLSelectElement).value as Currency); toast("Currency saved"); };
+}
+
+// ---------- 22. gate scanner ----------
+
+export async function gate([id]: string[]) {
+  const key = keyFor(id!);
+  if (!key) return void (root().innerHTML = appPage("/app/drops", needKeys("Sign in to scan tickets for this drop")));
+  let name = "", admitted = 0, busy = false;
+  root().innerHTML = `<div class="gate"><header class="gate-head"><a class="back light" href="/app/drops/${esc(id!)}">${icon("back", 18)}</a><span class="gate-logo">${icon("ticket", 16)} <b id="gname">Gate</b></span><span class="gate-count" id="gcount">0 in</span></header>
+    <div class="cam"><video id="cam" playsinline muted></video><div class="corners"></div><p class="cam-msg" id="cmsg">Starting the camera…</p></div>
+    <form class="gate-manual" id="manual"><input name="code" placeholder="Or paste a ticket code" autocomplete="off" aria-label="Ticket code"><button class="btn yellow">Check</button></form>
+    <div class="gate-result hide" id="res"></div></div>`;
+  const refresh = async () => { try { const m = await manage(id!); name = m.name; admitted = m.checkedIn; document.getElementById("gname")!.textContent = m.name; document.getElementById("gcount")!.textContent = `${admitted} in`; } catch { /* keep scanning */ } };
+  await refresh();
+  const res = document.getElementById("res")!;
+  const check = async (code: string) => {
+    if (busy) return;
+    busy = true;
+    try {
+      const r = await api<{ admitted: boolean; ticketNo?: number; reason?: string }>(`/drops/${encodeURIComponent(id!)}/checkin`, { body: { code }, key });
+      const used = !r.admitted && /already used/.test(r.reason ?? "");
+      res.className = `gate-result ${r.admitted ? "valid" : used ? "used" : "invalid"}`;
+      res.innerHTML = `<div class="gr-ic">${icon(r.admitted ? "check" : used ? "alert" : "x", 48)}</div><h2>${r.admitted ? "Valid ticket" : used ? "Already used" : "Invalid ticket"}</h2>
+        <p>${r.admitted ? `${esc(name)}<br>#${r.ticketNo} · 1 entry` : esc(r.reason ?? "This ticket is not valid.")}</p><button class="btn ${r.admitted ? "yellow" : "outline"}" id="again">${r.admitted ? "Next guest" : "Try again"}</button>`;
+      if (r.admitted) await refresh();
+    } catch (e) {
+      res.className = "gate-result invalid";
+      res.innerHTML = `<div class="gr-ic">${icon("x", 48)}</div><h2>Invalid ticket</h2><p>${esc((e as Error).message)}</p><button class="btn outline" id="again">Try again</button>`;
+    }
+    document.getElementById("again")!.onclick = () => { res.className = "gate-result hide"; busy = false; };
+  };
+  (document.getElementById("manual") as HTMLFormElement).onsubmit = (ev) => {
+    ev.preventDefault();
+    const v = String(new FormData(ev.target as HTMLFormElement).get("code") ?? "").trim();
+    if (v) void check(v);
+  };
+  const msg = document.getElementById("cmsg")!;
+  const Detector = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => { detect(v: HTMLVideoElement): Promise<{ rawValue: string }[]> } }).BarcodeDetector;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    onLeave(() => stream.getTracks().forEach((t) => t.stop()));
+    const video = document.getElementById("cam") as HTMLVideoElement;
+    video.srcObject = stream;
+    await video.play();
+    if (!Detector) {
+      msg.textContent = "This browser can't read codes from the camera. Paste the code below, or use Chrome on Android.";
+      return;
+    }
+    msg.textContent = "Point at the guest's ticket code";
+    const det = new Detector({ formats: ["qr_code"] });
+    every(350, async () => {
+      if (busy || video.readyState < 2) return;
+      const [hit] = await det.detect(video).catch(() => []);
+      if (hit?.rawValue.startsWith("stubb1:")) void check(hit.rawValue);
+    });
+  } catch {
+    msg.textContent = "No camera access. Paste the ticket code below.";
+  }
+}

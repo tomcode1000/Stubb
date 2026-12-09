@@ -1,6 +1,6 @@
 # Stubb
 
-![tests](https://img.shields.io/badge/tests-273%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-280%20passing-brightgreen)
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-6%20of%206-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
@@ -107,7 +107,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | Fiber leg of the USDT payment | **Real, public Fiber testnet.** A whole drop paid in USDT ran end to end with Fiber on testnet and Spore tickets on CKB testnet (proof 11); the same drop on the local devnet is proof 10 |
 | The organizer's Fiber node in the demo | Run by Stubb. In production, organizers connect their own node, or use a hosted account, which would be custodial and labelled as such |
 | Back end (API + background work) | **Real**, runs on the public testnets (`npm run serve`): creates drops, takes entries paid from a wallet or to a deposit address, moves each payment USDT -> Fiber -> claim or refund, draws, mints, admits at the gate. State survives restarts (SQLite) |
-| Drop app, hosted page | Screens in design; not hosted yet |
+| Web app | **Real**, served by `npm run serve` at http://localhost:8787: landing, explore, drop page, enter and pay (wallet, exchange address, CKB), result, claim, door code, my tickets, verify a draw (recomputed in the browser), docs, and the organizer app (create, manage, payouts, settings, gate scanner). The buyer's secret and ticket key stay in their browser. Not hosted yet |
 
 ## Requirements
 
@@ -119,7 +119,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 
 ```bash
 npm install
-npm test                 # 254 TypeScript tests
+npm test                 # 261 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes docs/runs/<date>-<proof>.json
@@ -153,7 +153,7 @@ npm run proof:12         # check-in destroys the ticket and returns its CKB to t
 npm run proof:13         # pay by address: deposit locks, overpay / underpay / pay twice all returned (about 2 minutes)
 npm run ticket:cost      # CKB held by one ticket: full design on chain vs the small record
 npm run proof:14         # pay in CKB: short payment, loser, winner and 3 attacks on CKB testnet (about 15 minutes)
-npm run serve            # the back end on the testnets: API on :8787, background work every 5 s
+npm run serve            # builds the web app, then serves it and the API on :8787 (testnets), background work every 5 s
 npm run bsc:refund-stuck # refunds open USDT locks whose Fiber payment failed (e.g. after a crash)
 ```
 

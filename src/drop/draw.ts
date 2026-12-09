@@ -14,23 +14,27 @@
  * exactly those entries. If the organizer never reveals, the drop is cancelled and every entry refunded,
  * so withholding a bad result gains them nothing. (docs/MATH.md, section 4.)
  */
-import { createHash } from "node:crypto";
+import { sha256 as nobleSha256 } from "@noble/hashes/sha2.js";
 import type { Hex } from "../fiber/hex.js";
+
+// Plain Uint8Array and @noble/hashes, not node:crypto, so the same code recomputes a draw in a browser.
 
 const HASH_RE = /^0x[0-9a-f]{64}$/;
 
-function bytes(hex: string, name: string): Buffer {
+function bytes(hex: string, name: string): Uint8Array {
   if (!HASH_RE.test(hex)) throw new TypeError(`${name} must be a lowercase 32-byte 0x hex string`);
-  return Buffer.from(hex.slice(2), "hex");
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) out[i] = parseInt(hex.slice(2 + i * 2, 4 + i * 2), 16);
+  return out;
 }
 
-function sha256(...parts: Buffer[]): Buffer {
-  const h = createHash("sha256");
+function sha256(...parts: Uint8Array[]): Uint8Array {
+  const h = nobleSha256.create();
   for (const p of parts) h.update(p);
   return h.digest();
 }
 
-const hex = (b: Buffer): Hex => `0x${b.toString("hex")}`;
+const hex = (b: Uint8Array): Hex => `0x${Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("")}`;
 
 export function commitSeed(seed: Hex): Hex {
   return hex(sha256(bytes(seed, "seed")));
@@ -46,12 +50,13 @@ export function entryListHash(entries: Hex[]): Hex {
 /** A stream of unbiased random integers below n, derived from a 32-byte seed. */
 export class SeedStream {
   private counter = 0n;
-  constructor(private readonly seed: Buffer) {}
+  constructor(private readonly seed: Uint8Array) {}
 
   private next64(): bigint {
-    const c = Buffer.alloc(8);
-    c.writeBigUInt64BE(this.counter++);
-    return sha256(this.seed, c).readBigUInt64BE(0);
+    const c = new Uint8Array(8);
+    new DataView(c.buffer).setBigUint64(0, this.counter++);
+    const h = sha256(this.seed, c);
+    return new DataView(h.buffer, h.byteOffset, 8).getBigUint64(0);
   }
 
   /** Rejection sampling: discard values in the top partial range so every result is equally likely. */

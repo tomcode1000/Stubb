@@ -21,3 +21,4 @@ data/
 
 # Local ticket preview page
 docs/studio/index.html
+web/app.js
