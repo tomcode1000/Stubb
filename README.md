@@ -1,6 +1,6 @@
 # Stubb
 
-![tests](https://img.shields.io/badge/tests-280%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-287%20passing-brightgreen)
 ![devnet proofs](https://img.shields.io/badge/devnet%20proofs-6%20of%206-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
@@ -119,7 +119,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 
 ```bash
 npm install
-npm test                 # 261 TypeScript tests
+npm test                 # 268 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes docs/runs/<date>-<proof>.json

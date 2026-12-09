@@ -18,9 +18,17 @@
 | Bots / scalpers | Resell won tickets at a profit | **Not stopped by the draw.** Auction mode (after the core) removes most of the margin | [EVAL.md](EVAL.md), [R7] |
 | Fake-alert fraudsters | Show a forged bank alert | Payment is confirmed by the organizer's own Fiber node, not by a message | Proof 1 [M1] |
 | Our server goes down | Buyers' money stuck | Money sits in a Fiber hold, ERC20Swap or the CKB lock, never with us; each times out back to the buyer | Proofs 1, 4, 9, 14 [M1, M4] |
-| Ticket holder | Show a screenshot of someone else's ticket at the gate | Gate challenge signed by the ticket owner's key | **Planned** (core, not built) |
+| Ticket holder | Show a screenshot of someone else's ticket at the gate | The door code is signed by the key on the holder's phone and expires after 90 seconds; a ticket is admitted once | [Server tests](../test/server.test.ts) ("admits a holder once") |
+| Anyone | Manage someone else's drop | Organizers sign in with a passkey (WebAuthn: the server keeps only the public key and a use counter; each challenge is answered once within 5 minutes). Only the owner's session, or the drop's backup key, opens it | [Server tests](../test/server.test.ts) ("organizer sign-in with passkeys") |
+| Door staff | Close entries, run the draw or read the books | Staff get a gate-only link: it admits tickets and shows the count, nothing else, and opens only its own drop. The key sits after "#" in the link, so it isn't sent in server logs or referrers | Server tests ("the gate-only key") |
+| A malicious website | Post to the API from a signed-in organizer's browser | Session cookie is HttpOnly and SameSite=Strict, and every write must be JSON (415 otherwise) | Server tests |
+| Injected script | Read the buyer's secrets or organizer keys from browser storage | Content-Security-Policy allows scripts only from this site; all page text is escaped; no framing (clickjacking) | Server tests ("safety headers") |
+| Flooders | Exhaust the server | Each address is limited per minute (600 requests, 60 writes) | Server tests ("rate limits") |
 
 ## 2. Known gaps (we say these out loud)
+
+- Buyers' entry secrets and ticket key live in their browser. Clearing it loses them: refunds still come back on their own, but a won ticket can't be claimed. My tickets offers a backup file; a passkey-wrapped key is the better fix.
+- A lost passkey falls back to each drop's backup key; there is no account recovery yet.
 
 - **Fake events.** Stubb guarantees ticket-or-refund, not that the show happens. Mitigations on the
   roadmap: organizer history and a verified badge.

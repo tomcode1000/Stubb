@@ -116,6 +116,31 @@ export const importOrganizerKeys = (list: unknown): number => {
   return ok.length;
 };
 
+/** Backs up and restores this device's entries (their secrets claim the tickets). */
+export const importEntries = (list: unknown): number => {
+  if (!Array.isArray(list)) throw new Error("not a Stubb backup file");
+  const ok = list.filter((e): e is MyEntry => /^0x[0-9a-f]{64}$/.test(e?.paymentHash) && /^0x[0-9a-f]{64}$/.test(e?.preimage) && typeof e?.dropId === "string");
+  for (const e of ok.reverse()) saveEntry({ ...e, dropName: String(e.dropName ?? e.dropId), amount: String(e.amount ?? ""), at: Number(e.at) || Date.now() });
+  return ok.length;
+};
+export function download(name: string, data: unknown) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------- the organizer's account (passkey sign-in; the session is an HttpOnly cookie) ----------
+
+export interface Me { account: { id: string; name: string }; drops: string[] }
+export const me = (): Promise<Me | undefined> => api<Me>("/me").catch(() => undefined);
+/** Every drop this organizer can manage: their account's, and any drop keys kept on this device. */
+export async function myDropIds(): Promise<{ me?: Me; ids: string[] }> {
+  const m = await me();
+  return { ...(m ? { me: m } : {}), ids: [...new Set([...(m?.drops ?? []), ...organizerKeys().map((k) => k.dropId)])] };
+}
+
 // ---------- the buyer's secret and device key ----------
 
 const hex = (b: Uint8Array): Hex => `0x${bytesToHex(b)}`;

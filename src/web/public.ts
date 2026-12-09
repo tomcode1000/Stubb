@@ -276,33 +276,74 @@ export async function verify(_p: string[], q: URLSearchParams) {
   }
 }
 
-// ---------- sign in (organizer key) ----------
+// ---------- sign in (design 08): passkeys, with a drop key as the backup ----------
 
 export function signIn(_p: string[], q: URLSearchParams) {
-  root().innerHTML = `<header class="site-head"><div class="wrap head-row">${logo()}<div class="head-end"><a class="btn yellow" href="/app/create">Create a drop</a></div></div></header>
-  <main class="signin"><form class="card signin-card" id="signin">
-    <h1>Welcome back</h1><p class="muted">Sign in with the organizer key you got when you published your drop.</p>
-    <label>Drop link or ID<input name="drop" required value="${esc(q.get("drop") ?? "")}" placeholder="stubb.app/d/detty-beach-night-1a2b3c"></label>
-    <label>Organizer key<input name="key" required autocomplete="off" placeholder="Paste your key"></label>
-    <button class="btn yellow block">${icon("key")} Continue with organizer key</button>
-    <p class="muted small center">No passwords or seed phrases. Your key stays on this device.</p>
-    <hr><p class="center small">New to Stubb? <a class="ul" href="/docs/organizer-guide">Read the organizer guide.</a></p>
-  </form></main>`;
-  const f = document.getElementById("signin") as HTMLFormElement;
+  const next = (q.get("next") ?? "/app").startsWith("/") ? (q.get("next") ?? "/app") : "/app";
+  const mode = q.get("mode") ?? "signin";
+  const shell = (inner: string) => `<header class="site-head"><div class="wrap head-row">${logo()}<div class="head-end"><a class="btn yellow" href="/app/create">Create a drop</a></div></div></header>
+    <main class="signin"><div class="card signin-card">${inner}</div></main>`;
+  const devices = `<div class="devices"><span>${icon("faceScan", 26)}</span><span>${icon("fingerprint", 26)}</span><span>${icon("phone", 26)}</span></div>`;
+  const link = (m: string) => `/signin?mode=${m}&next=${encodeURIComponent(next)}`;
+  if (mode === "key") {
+    root().innerHTML = shell(`<h1>Use a drop key</h1><p class="muted">The organizer key you got when you published a drop. It opens that one drop.</p>
+      <form id="kf"><label>Drop link or ID<input name="drop" required value="${esc(q.get("drop") ?? "")}" placeholder="stubb.app/d/detty-beach-night-1a2b3c"></label>
+      <label>Organizer key<input name="key" required autocomplete="off" placeholder="Paste your key"></label>
+      <button class="btn yellow block">${icon("key")} Continue with drop key</button></form>
+      <hr><p class="center small"><a class="ul" href="${link("signin")}">Sign in with your passkey instead</a></p>`);
+    const f = document.getElementById("kf") as HTMLFormElement;
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const data = new FormData(f);
+      const raw = String(data.get("drop")).trim();
+      const id = raw.match(/\/d\/([^/?#]+)/)?.[1] ?? raw;
+      const key = String(data.get("key")).trim();
+      try {
+        const m = await api<PublicDrop>(`/drops/${encodeURIComponent(id)}/manage`, { key });
+        saveOrganizerKey({ dropId: m.id, name: m.name, key, at: Date.now() });
+        toast("Drop added to this device");
+        go(`/app/drops/${encodeURIComponent(m.id)}`);
+      } catch (e) {
+        toast((e as Error).message === "organizer key required" ? "That key doesn't open this drop" : (e as Error).message, "err");
+      }
+    };
+    return;
+  }
+  const creating = mode === "create";
+  root().innerHTML = shell(creating
+    ? `<h1>Create your account</h1><p class="muted">Organizers sign in with a passkey: your face, fingerprint or device PIN.</p>
+      <form id="pf"><label>Organizer name<input name="name" required maxlength="40" placeholder="Tide Events" autocomplete="organization"></label>
+      <button class="btn yellow block">${icon("user")} Create passkey</button></form>${devices}
+      <p class="muted small center">No passwords or seed phrases. Your device confirms it's you.</p>
+      <hr><p class="center small">Already have an account? <a class="ul" href="${link("signin")}">Sign in</a></p>`
+    : `<h1>Welcome back</h1><p class="muted">Sign in securely with your passkey.</p>
+      <form id="pf"><button class="btn yellow block">${icon("user")} Continue with passkey</button></form>${devices}
+      <p class="muted small center">No passwords or seed phrases. Your device confirms it's you.</p>
+      <hr><p class="center small">New to Stubb? <a class="ul" href="${link("create")}">Create an organizer account</a></p>
+      <p class="center small"><a class="muted" href="${link("key")}">Have a drop key? Use it instead</a></p>`);
+  const f = document.getElementById("pf") as HTMLFormElement;
   f.onsubmit = async (ev) => {
     ev.preventDefault();
-    const data = new FormData(f);
-    const raw = String(data.get("drop")).trim();
-    const id = raw.match(/\/d\/([^/?#]+)/)?.[1] ?? raw;
-    const key = String(data.get("key")).trim();
+    const b = f.querySelector("button")!;
+    b.disabled = true;
     try {
-      const m = await api<PublicDrop>(`/drops/${encodeURIComponent(id)}/manage`, { key });
-      saveOrganizerKey({ dropId: m.id, name: m.name, key, at: Date.now() });
-      toast("Signed in");
-      go(`/app/drops/${encodeURIComponent(m.id)}`);
+      const { startAuthentication, startRegistration } = await import("@simplewebauthn/browser");
+      if (creating) {
+        const o = await api<{ flow: string; options: any }>("/auth/register/options", { body: { name: String(new FormData(f).get("name")).trim() } });
+        const response = await startRegistration({ optionsJSON: o.options });
+        await api("/auth/register/verify", { body: { flow: o.flow, response } });
+        toast("Account created");
+      } else {
+        const o = await api<{ flow: string; options: any }>("/auth/login/options", { body: {} });
+        const response = await startAuthentication({ optionsJSON: o.options });
+        await api("/auth/login/verify", { body: { flow: o.flow, response } });
+        toast("Signed in");
+      }
+      go(next);
     } catch (e) {
-      toast((e as Error).message === "organizer key required" ? "That key doesn't open this drop" : (e as Error).message, "err");
+      const msg = (e as Error).name === "NotAllowedError" ? "The passkey request was cancelled" : (e as Error).message;
+      toast(msg, "err");
+      b.disabled = false;
     }
   };
 }
-

@@ -1,6 +1,6 @@
 /** The organizer app: dashboard, create a drop, drop management, payouts, settings, and the gate scanner. */
 import {
-  CURRENCIES, api, clock, currency, esc, importOrganizerKeys, keyFor, left, money, organizerKeys, rate, removeOrganizerKey, saveOrganizerKey, setCurrency, usdt, when,
+  CURRENCIES, api, clock, currency, download, esc, importOrganizerKeys, keyFor, left, me, money, myDropIds, organizerKeys, rate, removeOrganizerKey, saveOrganizerKey, setCurrency, usdt, when,
   type Currency, type PublicDrop,
 } from "./lib.js";
 import { kindLabel, ticketImg } from "./public.js";
@@ -12,6 +12,7 @@ type ManageView = Omit<PublicDrop, "entries"> & {
   log: { at: number; event: string }[];
   report: { ticketsPaid: number; gross: string; stubbFee: string; promoters: { code: string; ticketsPaid: number; commission: string }[]; organizerNet: string };
   checkedIn: number;
+  gateKey: string;
 };
 
 const manage = (id: string) => api<ManageView>(`/drops/${encodeURIComponent(id)}/manage`, { key: keyFor(id) });
@@ -40,18 +41,28 @@ async function moneyTile(ic: string, label: string, usdtAmount: number) {
   return `<div class="tile">${icon(ic as never, 20)}<span>${label}</span><b>${big}</b>${small ? `<small>${small}</small>` : ""}</div>`;
 }
 
-const needKeys = (title: string) => empty(title, "Drops you publish on this device, or sign in to with their organizer key, show up here.", `<div class="row-btns"><a class="btn yellow" href="/app/create">Create a drop</a><a class="btn outline" href="/signin">Sign in with a key</a></div>`);
+const needKeys = (title: string) => empty(title, "Sign in to see your drops, or create your first one.", `<div class="row-btns"><a class="btn yellow" href="/signin?next=${encodeURIComponent(location.pathname)}">Sign in</a><a class="btn outline" href="/app/create">Create a drop</a></div>`);
+/** Sends visitors who aren't signed in (and hold no drop keys) to sign in first. */
+async function signedInIds(): Promise<string[] | undefined> {
+  const { me: m, ids } = await myDropIds();
+  if (!m && !ids.length) {
+    go(`/signin?next=${encodeURIComponent(location.pathname + location.search)}`, true);
+    return undefined;
+  }
+  return ids;
+}
 
 // ---------- 9. dashboard (and the Drops list) ----------
 
 export async function dashboard(_p: string[], _q: URLSearchParams, listOnly = false) {
   const active = listOnly ? "/app/drops" : "/app";
   root().innerHTML = appPage(active, `<div class="app-head"><h1>${listOnly ? "Drops" : "Dashboard"}</h1><a class="btn yellow" href="/app/create">${icon("plus", 16)} Create drop</a></div><div id="dash">${loading()}</div>`);
-  const keys = organizerKeys();
+  const ids = await signedInIds();
+  if (!ids) return;
   const out = document.getElementById("dash")!;
-  if (!keys.length) return void (out.innerHTML = needKeys("No drops yet"));
-  const all = await Promise.all(keys.map(async (k) => ({ k, m: await manage(k.dropId).catch((e: Error) => e) })));
-  const ok = all.filter((x): x is { k: (typeof keys)[number]; m: ManageView } => !(x.m instanceof Error));
+  if (!ids.length) return void (out.innerHTML = empty("No drops yet", "Create your first drop: it takes a few minutes.", `<a class="btn yellow" href="/app/create">Create a drop</a>`));
+  const all = await Promise.all(ids.map(async (id) => ({ k: { dropId: id, name: organizerKeys().find((x) => x.dropId === id)?.name ?? id }, m: await manage(id).catch((e: Error) => e) })));
+  const ok = all.filter((x): x is { k: { dropId: string; name: string }; m: ManageView } => !(x.m instanceof Error));
   const sum = ok.reduce((a, { m }) => { const f = figures(m); return { sold: a.sold + m.report.ticketsPaid, held: a.held + f.held, paid: a.paid + f.paid, kept: a.kept + f.kept }; }, { sold: 0, held: 0, paid: 0, kept: 0 });
 
   // The most urgent thing to do, if anything.
@@ -202,19 +213,23 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
   });
   document.getElementById("publish")?.addEventListener("click", async (ev) => {
     const b = ev.currentTarget as HTMLButtonElement;
+    if (!(await me())) {
+      toast("Sign in to publish: your draft is kept");
+      return go(`/signin?next=${encodeURIComponent("/app/create?step=4")}`);
+    }
     b.disabled = true;
     try {
       const p = await priceUsdt(d);
       if (!p) throw new Error("Set a ticket price first");
       const promoters = d.promotersOn ? Object.fromEntries(d.promoters.filter((x) => x.code).map((x) => [x.code, Math.round(x.pct * 100)])) : {};
-      const res = await api<{ drop: PublicDrop; organizerKey: string }>("/drops", { body: {
+      const res = await api<{ drop: PublicDrop; organizerKey: string; gateKey: string }>("/drops", { body: {
         name: d.name.trim(), kind: d.kind, priceUsdt: p.usdt, tickets: d.tickets, guaranteePaidBy: d.guaranteePaidBy,
         entryWindowMinutes: Math.round((new Date(d.closes).getTime() - Date.now()) / 60_000), claimWindowHours: d.claimHours,
         waitlist: d.waitlistOn ? d.waitlist : 0, promoters, date: ticketDate(d.date), venue: ticketVenue(d),
       } });
       saveOrganizerKey({ dropId: res.drop.id, name: res.drop.name, key: res.organizerKey, at: Date.now() });
       sessionStorage.removeItem("stubb.draft");
-      published(res.drop, res.organizerKey);
+      published(res.drop, res.organizerKey, res.gateKey);
     } catch (e) {
       toast((e as Error).message, "err");
       b.disabled = false;
@@ -222,12 +237,16 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
   });
 }
 
-function published(dp: PublicDrop, key: string) {
+const gateLink = (id: string, gateKey: string) => `${location.origin}/gate/${encodeURIComponent(id)}#k=${gateKey}`;
+
+function published(dp: PublicDrop, key: string, gk: string) {
   const link = `${location.origin}/d/${dp.id}`;
   root().innerHTML = appPage("/app/create", `<div class="wizard center-col"><div class="state"><div class="res-ic green">${icon("check", 40)}</div><h1>Your drop is live</h1><p class="muted">${esc(dp.name)} is open for entries until ${esc(when(dp.closesAt))}.</p></div>
     <div class="card pad"><div class="kv"><span>Share link</span><code>${esc(link)}</code><button class="icon-btn" data-copy="${esc(link)}" aria-label="Copy link">${icon("copy")}</button></div>
-      <div class="kv"><span>Organizer key</span><code>${esc(key)}</code><button class="icon-btn" data-copy="${esc(key)}" aria-label="Copy key">${icon("copy")}</button></div>
-      <div class="notice warn">${icon("alert")} This key is the only way to manage this drop. It's saved on this device; keep a copy somewhere safe too (Settings can export it).</div>
+      <div class="kv"><span>Gate staff link</span><code>${esc(gateLink(dp.id, gk))}</code><button class="icon-btn" data-copy="${esc(gateLink(dp.id, gk))}" aria-label="Copy gate link">${icon("copy")}</button></div>
+      <p class="muted small">Door staff can admit tickets with this link and do nothing else.</p>
+      <div class="kv"><span>Backup drop key</span><code>${esc(key)}</code><button class="icon-btn" data-copy="${esc(key)}" aria-label="Copy key">${icon("copy")}</button></div>
+      <div class="notice warn">${icon("alert")} Your account manages this drop. Keep this backup key somewhere safe: it opens this drop if you lose your passkey. Never give it to door staff.</div>
       <div class="kv"><span>Seed commitment</span><code>${esc(dp.seedCommitment)}</code></div></div>
     <div class="row-btns"><a class="btn yellow" href="/app/drops/${esc(dp.id)}">Manage drop</a><a class="btn outline" href="/d/${esc(dp.id)}">View public page ${icon("external", 14)}</a></div></div>`);
   document.querySelectorAll<HTMLElement>("[data-copy]").forEach((b) => (b.onclick = () => void copy(b.dataset.copy!)));
@@ -241,13 +260,12 @@ const ENTRY_LABEL: Record<string, string> = { invoiced: "Paying", held: "Held", 
 export async function manageDrop([id]: string[]) {
   root().innerHTML = appPage("/app/drops", loading());
   const key = keyFor(id!);
-  if (!key) return void (root().innerHTML = appPage("/app/drops", needKeys("This drop isn't on this device")));
   const show = async () => {
     let m: ManageView;
     try {
       m = await manage(id!);
     } catch (e) {
-      root().innerHTML = appPage("/app/drops", failed((e as Error).message));
+      root().innerHTML = appPage("/app/drops", (e as { status?: number }).status === 401 ? needKeys("Sign in to manage this drop") : failed((e as Error).message));
       return;
     }
     const f = figures(m), now = Date.now();
@@ -285,6 +303,7 @@ export async function manageDrop([id]: string[]) {
           ${m.report.promoters.map((p) => `<div class="kv"><span>${esc(p.code)} (${p.ticketsPaid} tickets)</span><b>${usdt(Number(p.commission) && Number(m.report.gross) ? (f.paid * Number(p.commission)) / Number(m.report.gross) : 0)}</b></div>`).join("")}
           <div class="kv total"><span>What you keep</span><b>${usdt(f.kept)}</b></div></div>
         <div class="card pad"><h3>Promoter links</h3>${m.promoters.length ? m.promoters.map((p) => { const link = `${location.origin}/d/${m.id}?p=${p}`; return `<div class="kv"><span>${esc(p)}</span><button class="btn outline sm" data-copy="${esc(link)}">${icon("copy", 14)} Copy link</button></div>`; }).join("") : `<p class="muted small">No promoter links on this drop.</p>`}
+          <h3 class="mt">Gate staff link</h3><p class="muted small">Door staff can admit tickets with it and do nothing else.</p><button class="btn outline sm" data-copy="${esc(gateLink(m.id, m.gateKey))}">${icon("copy", 14)} Copy gate link</button>
           <h3 class="mt">Waitlist</h3><p class="muted small">${m.waitlist ? `${m.waitlist} seats on the waitlist${m.draw ? `; ${m.draw.waitlist.length} people waiting` : ""}.` : "No waitlist on this drop."}</p></div></div>
       <div class="card pad"><div class="row-between"><h3>Audit log</h3><a class="ul small" href="/verify?drop=${esc(m.id)}">Verify the draw</a></div>
         <ul class="log">${m.log.slice().reverse().map((l) => `<li><i></i><time>${esc(clock(l.at))}</time><span>${esc(l.event)}</span></li>`).join("")}</ul></div>`);
@@ -293,7 +312,7 @@ export async function manageDrop([id]: string[]) {
     const act = (btnId: string, path: string, done: string) => document.getElementById(btnId)?.addEventListener("click", async (ev) => {
       (ev.currentTarget as HTMLButtonElement).disabled = true;
       try {
-        await api(`/drops/${encodeURIComponent(m.id)}/${path}`, { method: "POST", body: {}, key });
+        await api(`/drops/${encodeURIComponent(m.id)}/${path}`, { method: "POST", body: {}, ...(key ? { key } : {}) });
         toast(done);
       } catch (e) {
         toast((e as Error).message, "err");
@@ -311,10 +330,11 @@ export async function manageDrop([id]: string[]) {
 
 export async function payouts() {
   root().innerHTML = appPage("/app/payouts", `<div class="app-head"><div><h1>Payouts</h1><p class="muted">Each winner's claim pays you over fast payments, in RUSD (testnet: CKB), at that moment.</p></div></div><div id="po">${loading()}</div>`);
-  const keys = organizerKeys();
+  const ids = await signedInIds();
+  if (!ids) return;
   const out = document.getElementById("po")!;
-  if (!keys.length) return void (out.innerHTML = needKeys("No payouts yet"));
-  const ms = (await Promise.all(keys.map((k) => manage(k.dropId).catch(() => undefined)))).filter((m): m is ManageView => !!m);
+  const ms = (await Promise.all(ids.map((id) => manage(id).catch(() => undefined)))).filter((m): m is ManageView => !!m);
+  if (!ms.length) return void (out.innerHTML = empty("No payouts yet", "Payouts appear here as winners claim their tickets.", `<a class="btn yellow" href="/app/create">Create a drop</a>`));
   const t = ms.reduce((a, m) => { const f = figures(m); return { paid: a.paid + f.paid, held: a.held + f.held, kept: a.kept + f.kept }; }, { paid: 0, held: 0, kept: 0 });
   const events = ms.flatMap((m) => m.log.filter((l) => /claimed and paid/.test(l.event)).map((l) => ({ m, l }))).sort((a, b) => b.l.at - a.l.at).slice(0, 12);
   out.innerHTML = `<div class="tiles three">${await moneyTile("checkCircle", "Total paid out", t.paid)}${await moneyTile("lock", "Money held in open drops", t.held)}${await moneyTile("chart", "Yours after fees", t.kept)}</div>
@@ -325,32 +345,36 @@ export async function payouts() {
 
 // ---------- 16. settings ----------
 
-export function settings() {
+export async function settings() {
   const keys = organizerKeys();
+  const account = (await me())?.account;
   root().innerHTML = appPage("/app/settings", `<div class="app-head"><h1>Settings</h1></div>
-    <div class="settings-grid"><div class="card pad"><h3>Organizer keys on this device</h3><p class="muted small">Each drop has its own key. Anyone with a key can manage that drop.</p>
+    <div class="settings-grid"><div><div class="card pad"><h3>Organizer account</h3>${account
+      ? `<div class="acct"><span class="av big">${esc(account.name.slice(0, 2).toUpperCase())}</span><div><b>${esc(account.name)}</b><span class="muted small">Signed in with a passkey on this device</span></div><button class="btn outline sm" id="out">${icon("logout", 14)} Sign out</button></div>`
+      : `<p class="muted">You're not signed in.</p><a class="btn yellow sm" href="/signin?next=/app/settings">Sign in</a>`}</div>
+    <div class="card pad"><h3>Backup drop keys on this device</h3><p class="muted small">Each drop also has its own key, a backup if you lose your passkey. Anyone with a key can manage that drop.</p>
       ${keys.length ? `<ul class="keys">${keys.map((k) => `<li><div><b>${esc(k.name)}</b><span class="muted small">${esc(k.dropId)} · added ${esc(when(k.at))}</span></div><button class="btn outline sm" data-copy="${esc(k.key)}">${icon("copy", 14)} Copy key</button><button class="icon-btn" data-remove="${esc(k.dropId)}" aria-label="Remove ${esc(k.name)}">${icon("trash")}</button></li>`).join("")}</ul>` : `<p class="muted">No keys yet.</p>`}
-      <div class="row-btns"><button class="btn yellow sm" id="export" ${keys.length ? "" : "disabled"}>${icon("download", 14)} Export keys</button><label class="btn outline sm">${icon("upload", 14)} Import keys<input type="file" accept="application/json" id="import" hidden></label><a class="btn outline sm" href="/signin">${icon("key", 14)} Add a key</a></div></div>
+      <div class="row-btns"><button class="btn yellow sm" id="export" ${keys.length ? "" : "disabled"}>${icon("download", 14)} Export keys</button><label class="btn outline sm">${icon("upload", 14)} Import keys<input type="file" accept="application/json" id="import" hidden></label><a class="btn outline sm" href="/signin?mode=key">${icon("key", 14)} Add a key</a></div></div></div>
       <div><div class="card pad"><h3>Currency</h3><p class="muted small">Prices show in USDT with this currency beside them.</p><select id="cur2">${CURRENCIES.map((c) => `<option ${c === currency() ? "selected" : ""}>${c}</option>`).join("")}</select></div>
       <div class="notice soft">${icon("lock")}<div><b>Your keys stay on this device</b><br>They're only sent to Stubb to prove it's you when you manage a drop. Export a copy before clearing your browser.</div></div></div></div>`);
   document.querySelectorAll<HTMLElement>("[data-copy]").forEach((b) => (b.onclick = () => void copy(b.dataset.copy!, "Key copied")));
   document.querySelectorAll<HTMLElement>("[data-remove]").forEach((b) => (b.onclick = () => {
     if (!confirm("Remove this key from this device? Without a copy you can't manage the drop.")) return;
     removeOrganizerKey(b.dataset.remove!);
-    settings();
+    void settings();
   }));
-  document.getElementById("export")?.addEventListener("click", () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(organizerKeys(), null, 2)], { type: "application/json" }));
-    a.download = "stubb-organizer-keys.json";
-    a.click();
+  document.getElementById("export")?.addEventListener("click", () => download("stubb-organizer-keys.json", organizerKeys()));
+  document.getElementById("out")?.addEventListener("click", async () => {
+    await api("/auth/logout", { body: {} });
+    toast("Signed out");
+    go("/");
   });
   (document.getElementById("import") as HTMLInputElement).onchange = async (ev) => {
     const file = (ev.target as HTMLInputElement).files?.[0];
     if (!file) return;
     try {
       toast(`Imported ${importOrganizerKeys(JSON.parse(await file.text()))} keys`);
-      settings();
+      void settings();
     } catch (e) {
       toast((e as Error).message, "err");
     }
@@ -361,21 +385,31 @@ export function settings() {
 // ---------- 22. gate scanner ----------
 
 export async function gate([id]: string[]) {
-  const key = keyFor(id!);
-  if (!key) return void (root().innerHTML = appPage("/app/drops", needKeys("Sign in to scan tickets for this drop")));
+  // Door staff open a link with the gate-only key after "#k=" (a fragment is never sent to the server or in referrers).
+  const fromLink = new URLSearchParams(location.hash.slice(1)).get("k");
+  if (fromLink) {
+    sessionStorage.setItem(`stubb.gate.${id}`, fromLink);
+    history.replaceState(null, "", location.pathname);
+  }
+  const key = sessionStorage.getItem(`stubb.gate.${id}`) ?? keyFor(id!);
   let name = "", admitted = 0, busy = false;
   root().innerHTML = `<div class="gate"><header class="gate-head"><a class="back light" href="/app/drops/${esc(id!)}">${icon("back", 18)}</a><span class="gate-logo">${icon("ticket", 16)} <b id="gname">Gate</b></span><span class="gate-count" id="gcount">0 in</span></header>
     <div class="cam"><video id="cam" playsinline muted></video><div class="corners"></div><p class="cam-msg" id="cmsg">Starting the camera…</p></div>
     <form class="gate-manual" id="manual"><input name="code" placeholder="Or paste a ticket code" autocomplete="off" aria-label="Ticket code"><button class="btn yellow">Check</button></form>
     <div class="gate-result hide" id="res"></div></div>`;
-  const refresh = async () => { try { const m = await manage(id!); name = m.name; admitted = m.checkedIn; document.getElementById("gname")!.textContent = m.name; document.getElementById("gcount")!.textContent = `${admitted} in`; } catch { /* keep scanning */ } };
+  const auth = key ? { key } : {};
+  const refresh = async () => { try { const m = await api<{ name: string; checkedIn: number }>(`/drops/${encodeURIComponent(id!)}/gate`, auth); name = m.name; admitted = m.checkedIn; document.getElementById("gname")!.textContent = m.name; document.getElementById("gcount")!.textContent = `${admitted} in`; } catch { /* keep scanning */ } };
   await refresh();
+  if (!name) {
+    root().innerHTML = appPage("/app/drops", empty("This scanner isn't unlocked", "Open the gate staff link the organizer shared, or sign in as the organizer.", `<a class="btn yellow" href="/signin?next=${encodeURIComponent(location.pathname)}">Sign in</a>`));
+    return;
+  }
   const res = document.getElementById("res")!;
   const check = async (code: string) => {
     if (busy) return;
     busy = true;
     try {
-      const r = await api<{ admitted: boolean; ticketNo?: number; reason?: string }>(`/drops/${encodeURIComponent(id!)}/checkin`, { body: { code }, key });
+      const r = await api<{ admitted: boolean; ticketNo?: number; reason?: string }>(`/drops/${encodeURIComponent(id!)}/checkin`, { body: { code }, ...auth });
       const used = !r.admitted && /already used/.test(r.reason ?? "");
       res.className = `gate-result ${r.admitted ? "valid" : used ? "used" : "invalid"}`;
       res.innerHTML = `<div class="gr-ic">${icon(r.admitted ? "check" : used ? "alert" : "x", 48)}</div><h2>${r.admitted ? "Valid ticket" : used ? "Already used" : "Invalid ticket"}</h2>

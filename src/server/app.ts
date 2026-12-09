@@ -17,9 +17,16 @@
  *   POST /api/ckb/lock                   the CKB lock for a buyer's on-device public key (where their ticket goes)
  *   POST /api/entries/:hash/claim        claim a won ticket with the buyer's secret, to their own lock
  *   POST /api/entries/:hash/door         prepare the check-in for the holder to sign; /door/sign stores it signed
- * Organizer routes need "Authorization: Bearer <organizer key>". `tick` runs the background work.
+ *   POST /api/auth/register|login/options, /verify   organizer passkeys; POST /api/auth/logout; GET /api/me
+ *   GET  /api/drops/:id/gate             gate staff: the drop's name and how many are in
+ * Organizer routes take the owner's session (passkey sign-in) or "Authorization: Bearer <organizer key>";
+ * the gate takes those or the drop's gate-only key. `tick` runs the background work.
+ *
+ * Safety: every write must be JSON (a cross-site form can't post here), session cookies are HttpOnly and
+ * SameSite=Strict, each address is rate limited, and every response carries headers that stop framing,
+ * sniffing and scripts from anywhere but this site (the buyer's secrets live in this site's storage).
  */
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { encodeFunctionData, formatUnits, parseUnits, type Address, type Hex } from "viem";
 import { verifyPreimage } from "../fiber/secret.js";
@@ -34,6 +41,7 @@ import { admit, type CheckinRule, type TxView } from "../gate/checkin.js";
 import { ckbPayTerms, MIN_PAY_CAPACITY, quoteCkb, SHANNONS, type CkbPayTerms, type CkbScript } from "../hub/ckb-leg.js";
 import type { Hub, HubEntry } from "../hub/hub.js";
 import { EVENT_KINDS } from "../studio/themes.js";
+import type { Passkeys } from "./passkeys.js";
 import type { DropMeta, Store } from "./store.js";
 
 const HOUR = 3_600_000;
@@ -75,6 +83,16 @@ export interface AppDeps {
   payWindowSec: number;
   marginSec: number;
   now?: () => number;
+  /** Organizer sign-in. Absent: only organizer keys work. */
+  passkeys?: Passkeys;
+  /** Publishing needs a signed-in organizer. */
+  requireSignIn?: boolean;
+  /** Session cookies only over HTTPS (set when hosted). */
+  secureCookies?: boolean;
+  /** Requests per address per minute: all, and writes. */
+  rateLimit?: { perMinute: number; writesPerMinute: number };
+  /** Behind a reverse proxy: rate limit by the client address it reports. */
+  trustProxy?: boolean;
   /** Paying in CKB. Absent: the "ckb" method is refused. */
   ckb?: {
     hubLockHash: Hex;
@@ -163,6 +181,21 @@ class Raw {
 }
 const PUBKEY = /^0x0[23][0-9a-f]{64}$/;
 
+/** Headers on every response: no framing, no sniffing, no referrer, and scripts only from this site. */
+export const SECURITY_HEADERS: Record<string, string> = {
+  "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  "x-frame-options": "DENY",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "permissions-policy": "camera=(self), geolocation=(), microphone=()",
+  "cross-origin-opener-policy": "same-origin",
+};
+
+const SESSION_MS = 7 * 24 * HOUR;
+const cookie = (req: IncomingMessage, name: string) => (req.headers.cookie ?? "").split(/;\s*/).find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
+const ip = (req: IncomingMessage, trustProxy?: boolean) =>
+  (trustProxy ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0]?.trim() : "") || req.socket.remoteAddress || "?";
+
 const json = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x));
 
 export function createApp(deps: AppDeps) {
@@ -175,14 +208,30 @@ export function createApp(deps: AppDeps) {
     if (!meta) throw new HttpError(404, "no such drop");
     return { d: engine.get(id), meta };
   };
-  const organizer = (req: IncomingMessage, id: string) => {
+  const same = (x: string, y: string) => { const a = Buffer.from(x), b = Buffer.from(y); return a.length === b.length && timingSafeEqual(a, b); };
+  const bearer = (req: IncomingMessage) => (req.headers.authorization ?? "").replace(/^Bearer /, "");
+  /** The signed-in organizer account, from the session cookie. */
+  const accountOf = (req: IncomingMessage) => { const t = cookie(req, "stubb_session"); return t ? store.session(sha(t), now()) : undefined; };
+  /** A drop's gate-only key: lets door staff admit tickets and nothing else. */
+  const gateKey = (id: string) => createHmac("sha256", store.secret()).update(`gate:${id}`).digest("base64url").slice(0, 32);
+  const isOrganizer = (req: IncomingMessage, id: string) => {
     const { meta } = drop(id);
-    const key = (req.headers.authorization ?? "").replace(/^Bearer /, "");
-    const a = Buffer.from(sha(key)), b = Buffer.from(meta.organizerKeyHash);
-    if (!key || a.length !== b.length || !timingSafeEqual(a, b)) throw new HttpError(401, "organizer key required");
+    const owner = accountOf(req);
+    if (owner && meta.ownerId === owner) return true;
+    const key = bearer(req);
+    return !!key && same(sha(key), meta.organizerKeyHash);
+  };
+  const organizer = (req: IncomingMessage, id: string) => {
+    if (!isOrganizer(req, id)) throw new HttpError(401, "organizer key required");
+  };
+  const gateStaff = (req: IncomingMessage, id: string) => {
+    if (isOrganizer(req, id)) return;
+    const key = bearer(req);
+    if (!key || !same(key, gateKey(id))) throw new HttpError(401, "gate key required");
   };
 
-  async function create(b: Record<string, unknown>) {
+  async function create(b: Record<string, unknown>, ownerId?: string) {
+    if (deps.requireSignIn && !ownerId) throw new HttpError(401, "sign in to publish a drop");
     const name = str(b.name, "name", 40);
     const kind = str(b.kind, "kind", 20);
     if (!(EVENT_KINDS as readonly string[]).includes(kind)) throw new HttpError(400, `kind must be one of ${EVENT_KINDS.join(", ")}`);
@@ -211,9 +260,9 @@ export function createApp(deps: AppDeps) {
     });
     const date = b.date === undefined ? undefined : str(b.date, "date", 32);
     const venue = b.venue === undefined ? undefined : str(b.venue, "venue", 40);
-    const meta: DropMeta = { seed, organizerKeyHash: sha(organizerKey), priceUsdt, guaranteeUsdt, guaranteePaidBy, ticketKind: kind, claimWindowMs, ...(date ? { date } : {}), ...(venue ? { venue } : {}), createdAt: now() };
+    const meta: DropMeta = { seed, organizerKeyHash: sha(organizerKey), priceUsdt, guaranteeUsdt, guaranteePaidBy, ticketKind: kind, claimWindowMs, ...(date ? { date } : {}), ...(venue ? { venue } : {}), ...(ownerId ? { ownerId } : {}), createdAt: now() };
     store.saveDrop(d, meta);
-    return { drop: publicDrop(d, meta), organizerKey };
+    return { drop: publicDrop(d, meta), organizerKey, gateKey: gateKey(id) };
   }
 
   async function enter(id: string, b: Record<string, unknown>) {
@@ -339,7 +388,7 @@ export function createApp(deps: AppDeps) {
     return {
       ...publicDrop(d, meta), holdMs: d.holdMs, maxEntries: d.maxEntries, seedDeadline: d.seedDeadline, claimWindowMs: meta.claimWindowMs,
       entries: d.entries.map((e) => ({ id: e.paymentHash.slice(2, 10), state: e.state, ticketNo: e.ticketNo, promoter: e.promoter, round: e.round, checkedIn: !!e.ticketRef && used.has(e.ticketRef) })),
-      log: d.log, report: engine.report(id), checkedIn: used.size,
+      log: d.log, report: engine.report(id), checkedIn: used.size, gateKey: gateKey(id),
     };
   }
 
@@ -403,12 +452,105 @@ export function createApp(deps: AppDeps) {
     return checkin(id, { ticketNo: e.ticketNo, tx: pending.signed });
   }
 
-  async function route(req: IncomingMessage): Promise<unknown> {
+  // ---------- organizer passkeys ----------
+
+  /** Open sign-in ceremonies: one challenge each, for five minutes. */
+  const flows = new Map<string, { challenge: string; expires: number; register?: { accountId: string; name: string } }>();
+  const newFlow = (challenge: string, register?: { accountId: string; name: string }) => {
+    for (const [k, f] of flows) if (f.expires < now()) flows.delete(k);
+    if (flows.size > 10_000) throw new HttpError(429, "too many sign-ins in progress; try again shortly");
+    const flow = randomUUID();
+    flows.set(flow, { challenge, expires: now() + 5 * 60_000, ...(register ? { register } : {}) });
+    return flow;
+  };
+  const takeFlow = (b: Record<string, unknown>) => {
+    const f = typeof b.flow === "string" ? flows.get(b.flow) : undefined;
+    if (typeof b.flow === "string") flows.delete(b.flow); // a challenge is answered once
+    if (!f || f.expires < now()) throw new HttpError(400, "this sign-in expired; start again");
+    return f;
+  };
+  const startSession = (accountId: string) => {
+    const token = randomBytes(32).toString("base64url");
+    store.saveSession(sha(token), accountId, now() + SESSION_MS);
+    return `stubb_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}${deps.secureCookies ? "; Secure" : ""}`;
+  };
+  const passkeys = () => {
+    if (!deps.passkeys) throw new HttpError(503, "passkey sign-in is not available");
+    return deps.passkeys;
+  };
+
+  async function auth(action: string, b: Record<string, unknown>, setCookie: (c: string) => void) {
+    if (action === "register-options") {
+      const name = str(b.name, "name", 40);
+      const accountId = randomUUID();
+      const { options, challenge } = await passkeys().registrationOptions({ id: accountId, name });
+      return { flow: newFlow(challenge, { accountId, name }), options };
+    }
+    if (action === "register-verify") {
+      const f = takeFlow(b);
+      if (!f.register) throw new HttpError(400, "this sign-in expired; start again");
+      let pk;
+      try {
+        pk = await passkeys().verifyRegistration(b.response, f.challenge);
+      } catch (e) {
+        throw new HttpError(400, e instanceof Error ? e.message : "the passkey could not be verified");
+      }
+      store.createAccount(f.register.accountId, f.register.name, now());
+      store.savePasskey({ ...pk, accountId: f.register.accountId });
+      setCookie(startSession(f.register.accountId));
+      return { account: store.account(f.register.accountId) };
+    }
+    if (action === "login-options") {
+      const { options, challenge } = await passkeys().authenticationOptions();
+      return { flow: newFlow(challenge), options };
+    }
+    if (action === "login-verify") {
+      const f = takeFlow(b);
+      const id = (b.response as { id?: unknown } | undefined)?.id;
+      const pk = typeof id === "string" ? store.passkey(id) : undefined;
+      if (!pk) throw new HttpError(401, "this passkey isn't registered with Stubb");
+      let counter: number;
+      try {
+        counter = (await passkeys().verifyAuthentication(b.response, f.challenge, pk)).counter;
+      } catch (e) {
+        throw new HttpError(401, e instanceof Error ? e.message : "the passkey could not be verified");
+      }
+      store.savePasskey({ ...pk, counter });
+      setCookie(startSession(pk.accountId));
+      return { account: store.account(pk.accountId) };
+    }
+    throw new HttpError(404, "not found");
+  }
+
+  async function route(req: IncomingMessage, setCookie: (c: string) => void): Promise<unknown> {
     const url = new URL(req.url ?? "/", "http://x");
     const parts = url.pathname.split("/").filter(Boolean);
     if (parts[0] !== "api") throw new HttpError(404, "not found");
     const [, res, id, action] = parts;
-    if (req.method === "POST" && res === "drops" && !id) return create(await body(req));
+    if (req.method === "POST" && res === "auth" && id === "logout") {
+      const t = cookie(req, "stubb_session");
+      if (t) store.endSession(sha(t));
+      setCookie(`stubb_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${deps.secureCookies ? "; Secure" : ""}`);
+      return { ok: true };
+    }
+    if (req.method === "POST" && res === "auth" && id && action) return auth(`${id}-${action}`, await body(req), setCookie);
+    if (req.method === "GET" && res === "me") {
+      const accountId = accountOf(req);
+      const account = accountId ? store.account(accountId) : undefined;
+      if (!account) throw new HttpError(401, "not signed in");
+      return { account, drops: store.dropsOwnedBy(account.id) };
+    }
+    if (req.method === "POST" && res === "drops" && !id) return create(await body(req), accountOf(req));
+    if (req.method === "GET" && res === "drops" && id && action === "gate") {
+      gateStaff(req, id);
+      const { d } = drop(id);
+      return { id, name: d.name, phase: d.phase, checkedIn: store.checkedIn(id).size };
+    }
+    if (req.method === "POST" && res === "drops" && id && action === "checkin") {
+      gateStaff(req, id);
+      const b = await body(req);
+      return typeof b.code === "string" ? admitCode(id, b.code) : checkin(id, b);
+    }
     if (req.method === "GET" && res === "drops" && !id) return engine.list().flatMap((d) => { const m = store.meta(d.id); return m ? [publicDrop(d, m)] : []; }).sort((a, b) => b.opensAt - a.opensAt);
     if (req.method === "GET" && res === "drops" && id && action === "ticket.svg") {
       const { d, meta } = drop(id);
@@ -442,7 +584,7 @@ export function createApp(deps: AppDeps) {
     }
     if (req.method === "POST" && res === "drops" && id && action === "entries") return enter(id, await body(req));
     if (req.method === "GET" && res === "entries" && id) return status(id);
-    if (res === "drops" && id && ["close", "draw", "report", "checkin", "manage"].includes(action ?? "")) {
+    if (res === "drops" && id && ["close", "draw", "report", "manage"].includes(action ?? "")) {
       organizer(req, id);
       if (req.method === "POST" && action === "close") return { entryListHash: await engine.close(id) };
       if (req.method === "POST" && action === "draw") {
@@ -456,18 +598,32 @@ export function createApp(deps: AppDeps) {
         return { ...r, guarantee: { paidBy: meta.guaranteePaidBy ?? "organizer", perTicketUsdt: formatUnits(meta.guaranteeUsdt ?? 0n, USDT_DECIMALS), totalUsdt: formatUnits(guarantee, USDT_DECIMALS) } };
       }
       if (req.method === "GET" && action === "manage") return manage(id);
-      if (req.method === "POST" && action === "checkin") {
-        const b = await body(req);
-        return typeof b.code === "string" ? admitCode(id, b.code) : checkin(id, b);
-      }
     }
     throw new HttpError(404, "not found");
   }
 
+  // Fixed one-minute windows per address.
+  const limits = deps.rateLimit ?? { perMinute: 600, writesPerMinute: 60 };
+  let window = 0;
+  const hits = new Map<string, { all: number; writes: number }>();
+  const limited = (req: IncomingMessage) => {
+    const w = Math.floor(now() / 60_000);
+    if (w !== window) { window = w; hits.clear(); }
+    const h = hits.get(ip(req, deps.trustProxy)) ?? { all: 0, writes: 0 };
+    h.all++;
+    if (req.method !== "GET") h.writes++;
+    hits.set(ip(req, deps.trustProxy), h);
+    return h.all > limits.perMinute || (req.method !== "GET" && h.writes > limits.writesPerMinute);
+  };
+
   const handler = async (req: IncomingMessage, res: ServerResponse) => {
     let status = 200, out: unknown;
+    const headers: Record<string, string> = { ...SECURITY_HEADERS, "cache-control": "no-store" };
     try {
-      out = await route(req);
+      if (limited(req)) throw new HttpError(429, "too many requests; wait a minute and try again");
+      // Writes must be JSON: a page on another site can't send that without the browser asking first.
+      if (req.method !== "GET" && !/^application\/json\b/.test(req.headers["content-type"] ?? "")) throw new HttpError(415, "send JSON (content-type: application/json)");
+      out = await route(req, (c) => (headers["set-cookie"] = c));
       const id = new URL(req.url ?? "/", "http://x").pathname.split("/")[3];
       if (id && store.meta(id)) store.saveDrop(engine.get(id));
     } catch (e) {
@@ -475,11 +631,11 @@ export function createApp(deps: AppDeps) {
       out = { error: e instanceof Error ? e.message : String(e) };
     }
     if (out instanceof Raw) {
-      res.writeHead(status, { "content-type": out.type, "cache-control": "no-store" });
+      res.writeHead(status, { ...headers, "content-type": out.type });
       res.end(out.body);
       return;
     }
-    res.writeHead(status, { "content-type": "application/json" });
+    res.writeHead(status, { ...headers, "content-type": "application/json" });
     res.end(json(out));
   };
 

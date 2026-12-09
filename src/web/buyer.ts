@@ -1,7 +1,7 @@
 /** The buyer's screens: the drop page, enter and pay, the result, the ticket at the door, and my tickets. */
 import { renderSVG } from "uqr";
 import {
-  api, clock, devicePublicKey, doorCode, esc, signWithDevice, findEntry, left, local, myEntries, newSecret, saveEntry, shortId, usdt, when,
+  api, clock, devicePublicKey, doorCode, download, esc, importEntries, signWithDevice, findEntry, left, local, myEntries, newSecret, saveEntry, shortId, usdt, when,
   type EntryStatus, type Hex, type MyEntry, type PublicDrop,
 } from "./lib.js";
 import { ticketImg } from "./public.js";
@@ -343,10 +343,24 @@ async function view(s: EntryStatus, d: PublicDrop, mine: MyEntry | undefined, ha
 export async function myTickets(_p: string[], q: URLSearchParams) {
   const tab = q.get("tab") ?? "all";
   const mine = myEntries();
-  root().innerHTML = publicPage("/tickets", `<section class="panel"><div class="wrap tickets-grid"><div><h1>My tickets</h1><p class="muted">Track all your entries and their status.</p><div id="tl">${loading()}</div></div>
+  root().innerHTML = publicPage("/tickets", `<section class="panel"><div class="wrap tickets-grid"><div><h1>My tickets</h1><p class="muted">Track all your entries and their status.</p>
+    <div class="backup">${icon("shield", 18)}<span>Your entries live in this browser. Back them up so a cleared browser or a new phone can still claim a ticket.</span>
+      <button class="btn outline sm" id="bk" ${mine.length ? "" : "disabled"}>${icon("download", 14)} Back up</button><label class="btn outline sm">${icon("upload", 14)} Restore<input type="file" accept="application/json" id="rs" hidden></label></div>
+    <div id="tl">${loading()}</div></div>
     <aside class="card pad legend"><h3>Ticket statuses</h3>${(
       [["trophy", "yellow", "Won", "You've been selected."], ["checkCircle", "green", "Claimed", "Ticket is yours."], ["ticket", "blue", "Used", "Checked in at the event."], ["clock", "yellow", "Held", "Entry confirmed, awaiting draw."], ["users", "purple", "Waitlist", "You're in line for a ticket."], ["arrow", "gray", "Refunded", "Money returned to you."], ["x", "red", "Expired", "Not claimed in time: money returned."]] as const
     ).map(([ic, tone, l, n]) => `<div class="leg"><span class="leg-ic ${tone}">${icon(ic, 16)}</span><b>${l}</b><span>${n}</span></div>`).join("")}</aside></div></section>`);
+  document.getElementById("bk")!.onclick = () => download("stubb-my-entries.json", myEntries());
+  (document.getElementById("rs") as HTMLInputElement).onchange = async (ev) => {
+    const file = (ev.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      toast(`Restored ${importEntries(JSON.parse(await file.text()))} entries`);
+      void myTickets(_p, q);
+    } catch (e) {
+      toast((e as Error).message, "err");
+    }
+  };
   if (!mine.length) {
     document.getElementById("tl")!.innerHTML = empty("No tickets yet", "Entries you make on this device show up here.", `<a class="btn yellow" href="/explore">Explore drops</a>`);
     return;

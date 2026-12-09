@@ -34,7 +34,8 @@ import { fiberHub, Hub } from "../hub/hub.js";
 import type { EventKind } from "../studio/themes.js";
 import { testnetLockDep, TestnetTickets, txView, type TicketSpec } from "../tickets/ckb-testnet.js";
 import { ckb } from "../fiber/hex.js";
-import { createApp, ticketText } from "./app.js";
+import { createApp, SECURITY_HEADERS, ticketText } from "./app.js";
+import { webauthnPasskeys } from "./passkeys.js";
 import { Store } from "./store.js";
 
 const env = (name: string, fallbackValue: string) => process.env[name] ?? fallbackValue;
@@ -43,6 +44,8 @@ const DB = env("STUBB_DB", "data/stubb.sqlite");
 const TICK_MS = Number(env("STUBB_TICK_MS", "5000"));
 const SHANNONS_PER_USDT = BigInt(env("STUBB_FIBER_SHANNONS_PER_USDT", "40000000"));
 const PAY_WINDOW_SEC = 900;
+/** Where the site is served from: passkeys are bound to this origin. */
+const ORIGIN = env("STUBB_ORIGIN", `http://localhost:${PORT}`);
 const MARGIN_SEC = 1_800;
 const key = (file: string) => readFileSync(file, "utf8").trim();
 
@@ -104,6 +107,8 @@ async function main() {
     fiberPriceFor: async (usdt) => (usdt * SHANNONS_PER_USDT) / 10n ** 18n,
     bitcoinBlockHash: async () => (await bitcoinTip()).hash,
     channels: 1, payWindowSec: PAY_WINDOW_SEC, marginSec: MARGIN_SEC,
+    passkeys: webauthnPasskeys({ id: new URL(ORIGIN).hostname, origin: ORIGIN }),
+    requireSignIn: true, secureCookies: ORIGIN.startsWith("https://"), trustProxy: process.env.STUBB_TRUST_PROXY === "1",
     ...(ckbChain ? {
       ckb: {
         hubLockHash: ckbChain.hubLock.hash() as Hex,
@@ -191,7 +196,7 @@ async function main() {
   const serveWeb = (url: string, res: import("node:http").ServerResponse) => {
     const path = normalize(join(WEB, decodeURIComponent(new URL(url, "http://x").pathname)));
     const file = path.startsWith(WEB) && existsSync(path) && statSync(path).isFile() ? path : join(WEB, "index.html"); // app routes fall back to the shell
-    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache" });
+    res.writeHead(200, { ...SECURITY_HEADERS, "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache" });
     res.end(readFileSync(file));
   };
 

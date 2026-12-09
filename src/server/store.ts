@@ -3,9 +3,11 @@
  * each drop as the engine holds it, its secret seed and organizer key hash, and each entry's hub state.
  * Records are JSON with bigints kept exact as {"$big": "..."}.
  */
+import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import type { Drop } from "../drop/engine.js";
 import type { HubEntry } from "../hub/hub.js";
+import type { StoredPasskey } from "./passkeys.js";
 
 const encode = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? { $big: x.toString() } : x));
 const decode = <T>(s: string): T => JSON.parse(s, (_k, x) => (x && typeof x === "object" && typeof x.$big === "string" && Object.keys(x).length === 1 ? BigInt(x.$big) : x));
@@ -26,6 +28,8 @@ export interface DropMeta {
   /** How long a winner has to claim; the ticket lock's timeout is set from it. */
   claimWindowMs: number;
   createdAt: number;
+  /** The organizer account that published it (signed in with a passkey). Drops made with only a key have none. */
+  ownerId?: string;
 }
 
 export interface DoorCheckin {
@@ -47,6 +51,10 @@ export class Store {
       CREATE INDEX IF NOT EXISTS hub_entries_drop ON hub_entries (drop_id);
       CREATE TABLE IF NOT EXISTS door (payment_hash TEXT PRIMARY KEY, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS checkins (ticket_ref TEXT PRIMARY KEY, drop_id TEXT NOT NULL, tx_hash TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, json TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     `);
   }
 
@@ -101,6 +109,53 @@ export class Store {
 
   checkedIn(dropId: string): Set<string> {
     return new Set((this.db.prepare("SELECT ticket_ref FROM checkins WHERE drop_id = ?").all(dropId) as { ticket_ref: string }[]).map((r) => r.ticket_ref));
+  }
+
+  // ---------- organizer accounts ----------
+
+  createAccount(id: string, name: string, at: number): void {
+    this.db.prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, ?)").run(id, name, at);
+  }
+
+  account(id: string): { id: string; name: string } | undefined {
+    return this.db.prepare("SELECT id, name FROM accounts WHERE id = ?").get(id) as { id: string; name: string } | undefined;
+  }
+
+  savePasskey(p: StoredPasskey): void {
+    this.db.prepare("INSERT INTO passkeys (id, account_id, json) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json").run(p.id, p.accountId, JSON.stringify(p));
+  }
+
+  passkey(id: string): StoredPasskey | undefined {
+    const r = this.db.prepare("SELECT json FROM passkeys WHERE id = ?").get(id) as { json: string } | undefined;
+    return r ? (JSON.parse(r.json) as StoredPasskey) : undefined;
+  }
+
+  saveSession(tokenHash: string, accountId: string, expiresAt: number): void {
+    this.db.prepare("INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)").run(tokenHash, accountId, expiresAt);
+  }
+
+  /** The account a session belongs to, if it has not expired. */
+  session(tokenHash: string, now: number): string | undefined {
+    const r = this.db.prepare("SELECT account_id, expires_at FROM sessions WHERE token_hash = ?").get(tokenHash) as { account_id: string; expires_at: number } | undefined;
+    return r && r.expires_at > now ? r.account_id : undefined;
+  }
+
+  endSession(tokenHash: string): void {
+    this.db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
+  }
+
+  /** Drops an account published. */
+  dropsOwnedBy(accountId: string): string[] {
+    return (this.db.prepare("SELECT id, meta_json FROM drops").all() as { id: string; meta_json: string }[]).filter((r) => decode<DropMeta>(r.meta_json).ownerId === accountId).map((r) => r.id);
+  }
+
+  /** A random server secret, made once and kept (gate keys are derived from it). */
+  secret(): Buffer {
+    const r = this.db.prepare("SELECT v FROM settings WHERE k = 'secret'").get() as { v: string } | undefined;
+    if (r) return Buffer.from(r.v, "hex");
+    const v = randomBytes(32);
+    this.db.prepare("INSERT INTO settings (k, v) VALUES ('secret', ?)").run(v.toString("hex"));
+    return v;
   }
 
   close(): void {

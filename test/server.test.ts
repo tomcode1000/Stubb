@@ -12,7 +12,8 @@ import { ckbPayArgs, type CkbPayTerms } from "../src/hub/ckb-leg.js";
 import { swapKey } from "../src/hub/usdt-leg.js";
 import type { CheckinRule, TxView } from "../src/gate/checkin.js";
 import { ccc } from "@ckb-ccc/core";
-import { createApp, doorMessage, type AppDeps } from "../src/server/app.js";
+import { createApp, doorMessage, SECURITY_HEADERS, type AppDeps } from "../src/server/app.js";
+import type { Passkeys, StoredPasskey } from "../src/server/passkeys.js";
 import { Store } from "../src/server/store.js";
 
 const a = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
@@ -231,8 +232,8 @@ describe("API: entering", () => {
     expect((await enter(drop.id, s, "wallet", 2)).body.error).toMatch(/already entered/);
   });
   it("refuses a body that is not JSON", async () => {
-    const res = await fetch(`${base}/api/drops`, { method: "POST", body: "not json" });
-    expect(res.status).toBe(400);
+    expect((await fetch(`${base}/api/drops`, { method: "POST", body: "not json" })).status).toBe(415); // not sent as JSON: refused before reading
+    expect((await fetch(`${base}/api/drops`, { method: "POST", headers: { "content-type": "application/json" }, body: "not json" })).status).toBe(400);
   });
 });
 
@@ -468,5 +469,126 @@ describe("API: pages' data", () => {
     await listen();
     expect((await call("GET", "/api/rates/ngn")).status).toBe(503);
     expect((await call("POST", "/api/ckb/lock", { pubkey: deviceKey().pub })).status).toBe(503);
+  });
+});
+
+/** Passkeys without a browser: a response "answers" a challenge by echoing it, and signs with "<id>-ok". */
+class FakePasskeys implements Passkeys {
+  n = 0;
+  async registrationOptions() { const challenge = `c${++this.n}`; return { options: { challenge }, challenge }; }
+  async verifyRegistration(r: any, challenge: string) {
+    if (r?.challenge !== challenge) throw new Error("wrong challenge");
+    return { id: r.id, publicKey: "pk", counter: 0 };
+  }
+  async authenticationOptions() { const challenge = `c${++this.n}`; return { options: { challenge }, challenge }; }
+  async verifyAuthentication(r: any, challenge: string, p: StoredPasskey) {
+    if (r?.challenge !== challenge || r.sig !== `${p.id}-ok`) throw new Error("bad signature");
+    return { counter: p.counter + 1 };
+  }
+}
+
+describe("API: organizer sign-in with passkeys", () => {
+  const req = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const res = await fetch(base + path, { method, headers: { "content-type": "application/json", ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    return { status: res.status, cookie: res.headers.get("set-cookie") ?? "", body: (await res.json()) as Record<string, any> };
+  };
+  const session = (setCookie: string) => ({ cookie: setCookie.split(";")[0]! });
+  async function register(name: string, id: string) {
+    const o = (await req("POST", "/api/auth/register/options", { name })).body;
+    return req("POST", "/api/auth/register/verify", { flow: o.flow, response: { id, challenge: o.options.challenge } });
+  }
+  async function rebuild(more: Partial<AppDeps>) {
+    await new Promise<void>((r) => server.close(() => r()));
+    extra = { passkeys: new FakePasskeys(), ...more };
+    build(store);
+    await listen();
+  }
+
+  it("registers an organizer, keeps them signed in with an HttpOnly cookie, and signs them out", async () => {
+    await rebuild({});
+    const r = await register("Tide Events", "pk-1");
+    expect(r.body.account).toMatchObject({ name: "Tide Events" });
+    expect(r.cookie).toMatch(/^stubb_session=[\w-]{40,}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=604800$/);
+    const me = await req("GET", "/api/me", undefined, session(r.cookie));
+    expect(me.body).toMatchObject({ account: { name: "Tide Events" }, drops: [] });
+    await req("POST", "/api/auth/logout", {}, session(r.cookie));
+    expect((await req("GET", "/api/me", undefined, session(r.cookie))).status).toBe(401);
+    expect((await req("GET", "/api/me")).status).toBe(401);
+  });
+
+  it("signs in only with a registered passkey answering a fresh challenge, once", async () => {
+    await rebuild({});
+    await register("Tide Events", "pk-1");
+    const o = (await req("POST", "/api/auth/login/options", {})).body;
+    expect((await req("POST", "/api/auth/login/verify", { flow: o.flow, response: { id: "pk-9", challenge: o.options.challenge, sig: "pk-9-ok" } })).status).toBe(401);
+    const o2 = (await req("POST", "/api/auth/login/options", {})).body;
+    expect((await req("POST", "/api/auth/login/verify", { flow: o2.flow, response: { id: "pk-1", challenge: o2.options.challenge, sig: "forged" } })).status).toBe(401);
+    const o3 = (await req("POST", "/api/auth/login/options", {})).body;
+    const ok = await req("POST", "/api/auth/login/verify", { flow: o3.flow, response: { id: "pk-1", challenge: o3.options.challenge, sig: "pk-1-ok" } });
+    expect(ok.body.account.name).toBe("Tide Events");
+    expect(store.passkey("pk-1")!.counter).toBe(1); // the use counter moves on, against cloned passkeys
+    const replay = await req("POST", "/api/auth/login/verify", { flow: o3.flow, response: { id: "pk-1", challenge: o3.options.challenge, sig: "pk-1-ok" } });
+    expect(replay).toMatchObject({ status: 400, body: { error: expect.stringMatching(/expired/) } });
+    t += 6 * 60_000;
+    const late = (await req("POST", "/api/auth/login/options", {})).body;
+    t += 6 * 60_000;
+    expect((await req("POST", "/api/auth/login/verify", { flow: late.flow, response: { id: "pk-1", challenge: late.options.challenge, sig: "pk-1-ok" } })).status).toBe(400);
+  });
+
+  it("needs a signed-in organizer to publish, and lets only the owner manage without a key", async () => {
+    await rebuild({ requireSignIn: true });
+    expect((await newDrop()).body.error).toMatch(/sign in to publish/);
+    const a = session((await register("Tide Events", "pk-1")).cookie);
+    const b = session((await register("Someone Else", "pk-2")).cookie);
+    const created = await req("POST", "/api/drops", { name: "Detty Beach Night", kind: "party", priceUsdt: "14.77", tickets: 2, entryWindowMinutes: 60 }, a);
+    const id = created.body.drop.id as string;
+    expect((await req("GET", "/api/me", undefined, a)).body.drops).toEqual([id]);
+    expect((await req("GET", `/api/drops/${id}/manage`, undefined, a)).status).toBe(200);
+    expect((await req("GET", `/api/drops/${id}/manage`, undefined, b)).status).toBe(401);
+    expect((await req("POST", `/api/drops/${id}/close`, {}, b)).status).toBe(401);
+    expect((await req("GET", `/api/drops/${id}/manage`, undefined, { authorization: `Bearer ${created.body.organizerKey}` })).status).toBe(200); // the drop key still works as a backup
+  });
+
+  it("refuses sign-in when passkeys are not connected", async () => {
+    expect((await call("POST", "/api/auth/login/options", {})).status).toBe(503);
+  });
+});
+
+describe("API: the gate-only key", () => {
+  it("lets door staff admit tickets and see the count, and nothing else", async () => {
+    const { drop, organizerKey, gateKey } = (await newDrop()).body;
+    expect((await call("GET", `/api/drops/${drop.id}/manage`, undefined, organizerKey)).body.gateKey).toBe(gateKey);
+    expect((await call("GET", `/api/drops/${drop.id}/gate`, undefined, gateKey)).body).toEqual({ id: drop.id, name: "Detty Beach Night", phase: "open", checkedIn: 0 });
+    expect((await call("POST", `/api/drops/${drop.id}/checkin`, { code: "hello" }, gateKey)).body.reason).toMatch(/not a Stubb ticket/);
+    for (const [m, a] of [["GET", "manage"], ["GET", "report"], ["POST", "close"], ["POST", "draw"]] as const) expect((await call(m, `/api/drops/${drop.id}/${a}`, m === "POST" ? {} : undefined, gateKey)).status).toBe(401);
+    expect((await call("GET", `/api/drops/${drop.id}/gate`, undefined, "wrong")).status).toBe(401);
+    const other = (await newDrop()).body;
+    expect((await call("GET", `/api/drops/${other.drop.id}/gate`, undefined, gateKey)).status).toBe(401); // one drop's key opens only that drop
+  });
+});
+
+describe("API: safety headers and limits", () => {
+  it("sends headers that block framing, sniffing and outside scripts on every response", async () => {
+    const { drop } = (await newDrop()).body;
+    for (const path of ["/api/drops", `/api/drops/${drop.id}/ticket.svg`, "/api/nope"]) {
+      const res = await fetch(base + path);
+      for (const [k, v] of Object.entries(SECURITY_HEADERS)) expect(res.headers.get(k)).toBe(v);
+    }
+    expect(SECURITY_HEADERS["content-security-policy"]).toMatch(/script-src 'self';/);
+  });
+
+  it("rate limits each address, writes more tightly", async () => {
+    await new Promise<void>((r) => server.close(() => r()));
+    extra = { rateLimit: { perMinute: 5, writesPerMinute: 2 } };
+    build();
+    await listen();
+    expect((await newDrop()).status).toBe(200);
+    expect((await newDrop()).status).toBe(200);
+    expect((await newDrop()).status).toBe(429);
+    expect((await call("GET", "/api/drops")).status).toBe(200);
+    expect((await call("GET", "/api/drops")).status).toBe(200);
+    expect((await call("GET", "/api/drops")).status).toBe(429);
+    t += 60_000; // a new minute
+    expect((await call("GET", "/api/drops")).status).toBe(200);
   });
 });

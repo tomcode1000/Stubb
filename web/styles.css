@@ -578,3 +578,14 @@ table { width: 100%; border-collapse: collapse; }
 }
 .card h2, .enter-right h2 { font-size: 28px; }
 label > .tip { position: absolute; right: 2px; top: 0; }
+.devices { display: flex; justify-content: center; gap: 0; margin: 22px 0 10px; }
+.devices span { padding: 0 22px; color: var(--ink); border-right: 1px solid var(--line); }
+.devices span:last-child { border-right: 0; }
+.backup { display: flex; align-items: center; gap: 12px; background: var(--yellow-wash); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 12px 14px; margin: 4px 0 18px; font-size: 14px; flex-wrap: wrap; }
+.backup span { flex: 1; min-width: 220px; }
+.acct { display: flex; gap: 12px; align-items: center; }
+.acct div { flex: 1; display: grid; }
+.acct b { color: var(--ink); }
+.av.big { width: 44px; height: 44px; background: var(--yellow); font-size: 14px; }
+.settings-grid > div { display: grid; gap: 14px; align-content: start; }
+.settings-grid .card + .card { margin-top: 0; }
