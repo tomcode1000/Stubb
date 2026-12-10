@@ -265,6 +265,17 @@ export function howItWorks() {
 
 // ---------- for organizers ----------
 
+/** The integrations that come next, in order (no dates). */
+const ROADMAP: [string, string, string][] = [
+  ["wallet", "USDT", "Pay in USDT on BNB Smart Chain, from a wallet or straight from an exchange. It already works in our test runs."],
+  ["megaphone", "Email and SMS", "Claim reminders and tickets sent by email and text message, not only in the app."],
+  ["zap", "Fiber and CKB mainnet", "Real money on Fiber Network and CKB mainnet, with the same locks as today."],
+  ["shield", "RUSD payouts", "Organizers paid in RUSD, a dollar stablecoin on CKB, over Fiber."],
+  ["key", "Your own Fiber node", "Organizers connect their own Fiber node and receive payments on it directly."],
+  ["globe", "Naira payments", "Pay in naira through a licensed payment partner."],
+];
+const roadmap = () => `<div class="roadmap">${ROADMAP.map(([ic, name, text], i) => `<div class="card pad road" style="--i:${i}"><span class="m-ic">${icon(ic as never, 20)}</span><b>${name}</b><p>${text}</p></div>`).join("")}</div>`;
+
 export async function organizers() {
   const cur = currency();
   root().innerHTML = publicPage("/organizers", `
@@ -285,7 +296,8 @@ export async function organizers() {
   <section class="panel"><div class="wrap two">
     <div><h2>Tell Stubb. It runs the sale.</h2>${agentPitch()}
       <p class="muted small">Coming soon: venues, vendors and stays for your guests.</p></div>
-    <div>${agentCard()}<a class="btn yellow sm mt" href="/app/create">Try it ${icon("arrow", 14)}</a></div></div></section>`);
+    <div>${agentCard()}<a class="btn yellow sm mt" href="/app/create">Try it ${icon("arrow", 14)}</a></div></div></section>
+  <section class="panel" id="roadmap" data-reveal><div class="wrap"><h2>Roadmap</h2><p class="lead">The integrations coming next, in order.</p>${roadmap()}</div></section>`);
   motion();
   const form = document.getElementById("calc") as HTMLFormElement;
   const update = () => {

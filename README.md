@@ -241,6 +241,19 @@ The Stubb agent needs `DEEPSEEK_API_KEY` (in the environment or `.env`, which is
 
 The web server (`npm run serve`) also reads `STUBB_ORIGIN`, its public address (default `http://localhost:8787`). Passkeys are tied to it, and link previews use it for the ticket image's URL.
 
+## Roadmap
+
+The integrations coming next, in order, without dates.
+
+| Integration | What |
+|---|---|
+| **USDT** | Paying in USDT on BNB Smart Chain in the app, from a wallet or straight from an exchange (already proven on testnet: proofs 9, 11, 13) |
+| **Email and SMS** | Claim reminders and tickets by email and text message, not only in the app |
+| **Fiber and CKB mainnet** | Real money, with the same locks as on testnet |
+| **RUSD payouts** | Organizers paid in RUSD, a dollar stablecoin on CKB, over Fiber |
+| **Organizers' own Fiber nodes** | Organizers receive payments on their own node |
+| **Naira payments** | Paying in naira through a licensed payment partner |
+
 ## Known limitations
 
 - One channel holds at most 64 open entries; bigger drops need more channels (proof 3).
