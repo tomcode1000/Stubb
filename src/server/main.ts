@@ -214,7 +214,7 @@ async function main() {
 
   // The web app (npm run web:build) from web/; everything under /api goes to the API.
   const WEB = resolve("web");
-  const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".ico": "image/x-icon" };
+  const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".ico": "image/x-icon" };
   const serveWeb = (url: string, res: import("node:http").ServerResponse) => {
     const path = normalize(join(WEB, decodeURIComponent(new URL(url, "http://x").pathname)));
     const file = path.startsWith(WEB) && existsSync(path) && statSync(path).isFile() ? path : join(WEB, "index.html"); // app routes fall back to the shell

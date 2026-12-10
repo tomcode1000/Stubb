@@ -141,7 +141,7 @@ export async function landing() {
       <div class="ctas"><a class="btn yellow lg" href="/app/create">Sell your tickets ${icon("arrow")}</a><a class="btn outline lg" href="/explore">Find an event</a></div>
       <div class="hero-pills">${[["#how", "First come, first served"], ["/verify", "Fair draws"], ["#pay", "USDT or CKB"], ["/organizers", "Promoter links"]].map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</div>
     </div>
-    <div class="hero-art"><div class="arc"></div><div class="ring"></div>${star("spark")}${star("spark two")}${heroTicket()}</div>
+    <div class="hero-art"><div class="arc"></div><div class="ring"></div><figure class="hero-scene"><img src="/img/hero-gate.webp" width="900" height="900" alt="Guests walking through a giant golden ticket gate at a Lagos beach party" fetchpriority="high"></figure>${star("spark")}${star("spark two")}${heroTicket()}</div>
   </div></section>
   <section class="built-band"><div class="wrap built-on"><span>Built on</span><b>Fiber Network</b><b>Nervos CKB</b><b>Spore</b><b>BNB Smart Chain</b><b>DeepSeek</b></div></section>
 
@@ -197,7 +197,7 @@ export async function landing() {
   </div></section>
 
   <section data-reveal class="panel"><div class="wrap narrow"><h2 class="center-t">Questions</h2>${faq()}</div></section>
-  <section data-reveal class="closing"><div class="wrap"><h2>What are you selling tickets for?</h2>
+  <section data-reveal class="closing"><img class="closing-scene" src="/img/crowd.webp" width="1344" height="756" alt="" loading="lazy" decoding="async"><div class="wrap"><h2>What are you selling tickets for?</h2>
     <p>Say it in one sentence. Stubb drafts the sale; you check it and publish.</p>
     <form class="start-box" id="start"><textarea id="start-msg" maxlength="600" rows="2" aria-label="Your event in one sentence" placeholder="Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"></textarea><button class="btn yellow lg">Draft my sale ${icon("arrow")}</button></form></div></section>`);
   bindVerify();
