@@ -15,18 +15,24 @@ Ticketing platforms fix that by holding everyone's money in the middle, for 8% +
 Stubb removes the "first". The fan's payment is **locked on Fiber, not sent**. The ticket, a single item
 on CKB, unlocks with **the same secret** that releases the payment, so the organizer is paid at the
 moment the fan gets the ticket: not before, and not without it. Stubb never holds the money. Most sales
-are first come, first served; when demand beats supply, the organizer can choose a draw nobody can rig,
-and everyone not picked has their hold simply released.
+are first come, first served: the ticket is made as soon as the payment is held. When demand beats
+supply, the organizer can choose a draw nobody can rig instead, and everyone not picked has their hold
+simply released. Fans pay in USDT (from a wallet, or sent straight from an exchange) or CKB.
+
+**Tell Stubb, and it runs the sale.** An organizer describes the event in one message; the Stubb agent
+drafts the whole sale (details, sale type, price, ticket look), then, once the organizer presses
+Publish, ends sales or runs the draw on time, refunds everyone who doesn't get a ticket, reminds buyers
+to claim and sends a final report. It can't publish, set fees or move money on its own.
 
 **Why Fiber:** hold invoices are payments that are locked, not sent, until the buyer reveals a secret.
 That is the one primitive this needs, and we have measured its real limits ([proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be)).
 
-> **Status, Dec 9 2026:** a whole drop paid in USDT has run on **public testnets only** (USDT on BSC,
+> **Status, Dec 10 2026:** a whole drop paid in USDT has run on **public testnets only** (USDT on BSC,
 > Fiber testnet, Spore tickets on CKB testnet: [proof 11](docs/PROOFS.md#proof-11-the-whole-usdt-flow-on-public-testnets-only)).
-> The web app is built: buyers enter, pay (USDT by wallet or by address, or CKB), see the draw, claim and
-> show a door code; organizers create drops, run the gate and get paid; passkey sign in keeps buyers'
-> tickets encrypted in their account. It runs locally with `npm run serve`. **Not yet:** a hosted page and
-> the demo video.
+> The web app is built: buyers pay (USDT by wallet or by address, or CKB), get their ticket at once or
+> through a draw, claim it and show a door code; organizers draft a drop with the Stubb agent, publish
+> it, run the gate and get paid; passkey sign in keeps buyers' tickets encrypted in their account. It runs
+> locally with `npm run serve`, test money only. **Not yet:** a hosted page and the demo video.
 
 ## For judges
 
@@ -42,20 +48,21 @@ Every claim below links to evidence you can check yourself. Live = public testne
 | Payments are held, not taken, and 500 can be refunded at once | [Proof 1](docs/PROOFS.md#proof-1-lock-then-cancel-or-settle), [proof 3](docs/PROOFS.md#proof-3-500-entries-held-at-once-then-a-mass-refund) (devnet) |
 | Every rule and money path is tested | [docs/TESTS.md](docs/TESTS.md), [test summary](docs/assets/test-summary.json), CI on every push |
 | An attended ticket costs the organizer 0.001 CKB: check-in gives the ticket's CKB back | [Proof 12](docs/PROOFS.md#proof-12-check-in-gives-the-tickets-ckb-back-to-the-organizer), [check-in rules](src/gate/checkin.ts) |
+| Two sale types on the same hold: first come, first served (ticket made as soon as the payment is held; a lapsed checkout or unclaimed ticket goes back on sale) or a fair draw | [Engine tests](test/engine.test.ts) ("instant sale"), [server tests](test/server.test.ts) ("first come, first served sales") |
 | No-shows' seats go to a waitlist ranked by the same draw; promoters get paid per ticket | [Engine tests](test/engine.test.ts), [verify:draw checks the waitlist](scripts/verify-draw.ts) |
 | Buyers can pay in CKB with the same guarantees: losers refunded at once, the hub can only take it with the buyer's secret | [Proof 14](docs/PROOFS.md#proof-14-paying-in-ckb): 9 of 9, 3 attacks refused on CKB testnet |
 | Buyers can pay by sending USDT to an address from any exchange or wallet, with no wallet connected, and keep every guarantee | [Proof 13](docs/PROOFS.md#proof-13-paying-by-address-with-no-wallet-connected), [the deposit contract](contracts/evm/Deposit.sol) |
 | How it makes money: about 5% of each used ticket, 80%+ contribution, break-even at about 21 sold 300-person events a month | [docs/MARKET.md §6](docs/MARKET.md#6-revenue-and-costs) (pricing, cost per ticket, break-even, three-year scenario, every assumption marked) |
 | The back end runs a whole drop through its API on the testnets: entry, payment, draw, ticket, payout, gate | [Run record](docs/runs/2026-12-08-backend-testnet.json), [write-up](docs/PROOFS.md#the-back-end-on-the-public-testnets), [server code](src/server/) |
-| The Stubb agent drafts a sale from one organizer message, asks rather than guesses, ignores instructions hidden in the message, and can't publish or move money | [Live DeepSeek run](docs/runs/2026-12-10-agent-draft.json) (5 of 5, including a prompt injection), [agent rules](src/agent/agent.ts), [tests](test/agent.test.ts), [write-up](docs/STUDIO.md#the-stubb-agent) |
+| The Stubb agent drafts a sale from one organizer message (including the sale type), asks rather than guesses, ignores instructions hidden in the message, and can't publish or move money | [Live DeepSeek run](docs/runs/2026-12-10-agent-draft.json) (5 of 5, including a prompt injection), [agent rules](src/agent/agent.ts), [tests](test/agent.test.ts), [write-up](docs/STUDIO.md#the-stubb-agent) |
 | What is real and what is not | [The table below](#what-is-real-and-what-is-not) |
 
 ## How it uses Fiber
 
 | Step | Fiber / CKB feature | Proven in |
 |---|---|---|
-| Enter | The buyer makes a secret; the organizer issues a **hold invoice** on its sha256. The money is held, not taken. | [Proof 1](docs/PROOFS.md#proof-1-lock-then-cancel-or-settle) |
-| Lose | The organizer **cancels** the held invoice; the buyer is refunded (one in ~0.2 s, 500 in 41 s). | [Proofs 1, 3](docs/PROOFS.md#proof-3-500-entries-held-at-once-then-a-mass-refund) |
+| Pay | The buyer makes a secret; the organizer issues a **hold invoice** on its sha256. The money is held, not taken. First come, first served: the ticket is made as soon as the hold arrives. | [Proof 1](docs/PROOFS.md#proof-1-lock-then-cancel-or-settle) |
+| Not picked, or not claimed | The organizer **cancels** the held invoice; the buyer is refunded (one in ~0.2 s, 500 in 41 s). | [Proofs 1, 3](docs/PROOFS.md#proof-3-500-entries-held-at-once-then-a-mass-refund) |
 | Win some | A bid for 10 is 10 hold invoices; settle the 4 won, cancel 6. | [Proof 2](docs/PROOFS.md#proof-2-tranches-bid-10-win-4) |
 | Claim | The ticket sits on CKB L1 under a lock that opens with the same secret. Claiming it reveals the secret; the organizer settles the Fiber payment with it. | [Proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket); real Spore on testnet: [proof 6](docs/PROOFS.md#proof-6-a-real-spore-ticket-on-the-public-ckb-testnet) |
 | Window | A hold lasts 2 h 40 min to 13.7 days through one hub, so that bounds a drop. | [Proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be) |
@@ -70,7 +77,7 @@ stablecoin on CKB, over Fiber. USDT can't travel on Fiber, so a **hub** sits bet
 
 1. The buyer's wallet locks the USDT in [Boltz's open-source swap contract](https://github.com/BoltzExchange/boltz-core) (unmodified) under the hash of the buyer's secret.
 2. The hub checks the lock ([src/hub/usdt-leg.ts](src/hub/usdt-leg.ts)), then pays the organizer's hold invoice for the same hash **from its own stock**.
-3. Winner: claiming the ticket reveals the secret, the organizer is paid, and the hub uses the secret to claim the USDT. Loser: the hold is cancelled and the hub signs an instant USDT refund.
+3. Ticket claimed: claiming reveals the secret, the organizer is paid, and the hub uses the secret to claim the USDT. Not picked or not claimed: the hold is cancelled and the hub signs an instant USDT refund.
 4. The hub refills its stock in bulk later. Both coins are dollars, so it charges a small fee, not an exchange rate.
 
 **Stubb runs the hub, not the organizers.** But running it gives no control over anyone's money:
@@ -102,7 +109,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | Part | Status |
 |---|---|
 | Hold, cancel, settle, tranches, 500-entry refund | **Real**, local Fiber 0.10.1 network (buyer -> hub -> organizer) |
-| Sale types | **Real**: first come, first served (the ticket is made as soon as the payment is held; a lapsed checkout or unclaimed ticket goes back on sale; Stubb ends sales at the set time) or a fair draw for sell-outs. Same hold, same claim, same refunds |
+| Sale types | **Real**: first come, first served (the ticket is made as soon as the payment is held; a lapsed checkout or unclaimed ticket goes back on sale; Stubb ends sales at the set time) or a fair draw for events that will sell out. Same hold, same claim, same refunds |
 | Drop engine: create, enter, close, draw, mint, settle, refund | **Real**, a whole drop run on the local Fiber network and CKB devnet (proof 7) |
 | Ticket lock (Rust, CKB-VM) | **Real**, deployed and attacked on a local devnet and on the **public CKB testnet** |
 | The ticket | **Real Spore on CKB testnet.** It holds a small record (drop, number, design fingerprint: 368 CKB, returned at check-in, proof 12); proofs 6 and 11 stored the whole design. On the devnet (proof 5) a token-typed cell stands in |

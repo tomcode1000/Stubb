@@ -56,7 +56,7 @@ export interface Entry {
 
 /**
  * How tickets are given out. "draw": everyone enters, a fair draw picks winners after entries close (for
- * sell-outs). "instant": first come, first served; each paid entry gets the next ticket straight away, until
+ * events that will sell out). "instant": first come, first served; each paid entry gets the next ticket straight away, until
  * they run out. In both, the payment is held until the buyer claims the ticket, or it goes back.
  */
 export type SaleMode = "draw" | "instant";

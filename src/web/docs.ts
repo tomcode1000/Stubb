@@ -9,34 +9,34 @@ interface Article { slug: string; group: Group; title: string; summary: string; 
 
 const A: Article[] = [
   {
-    slug: "buyer-guide", group: "Buyers", title: "Buyer guide", summary: "Learn how to find and enter drops.",
-    intro: "Enter a drop, pay once, and either get a ticket or get your money back.",
+    slug: "buyer-guide", group: "Buyers", title: "Buyer guide", summary: "Learn how to find drops and buy tickets.",
+    intro: "Pay once, and either get a ticket or get your money back.",
     sections: [
-      ["entering", "Entering a drop", `<ol><li>Open the drop's link and tap <b>Enter</b>.</li><li>Check the two lines at checkout: the ticket and the 3% ticket guarantee (or "included by the organizer").</li><li>Choose how to pay, then pay the exact amount shown.</li></ol>`],
+      ["entering", "Buying a ticket", `<p>Most drops are <b>first come, first served</b>: your ticket is made as soon as your payment is held. Organizers who expect to sell out can run a <b>fair draw</b> instead: everyone enters, a draw picks who gets in, and everyone else is refunded. The drop page says which.</p><ol><li>Open the drop's link and tap <b>Buy ticket</b> (or <b>Enter</b>, for a draw).</li><li>Check the two lines at checkout: the ticket and the 3% ticket guarantee (or "included by the organizer").</li><li>Choose how to pay, then pay the exact amount shown.</li></ol>`],
       ["paying", "Ways to pay", `<table><tr><th>Option</th><th>What you do</th></tr>
         <tr><td>Pay with wallet</td><td>USDT on BNB Smart Chain from MetaMask, Trust Wallet or Binance Wallet. The first time, your wallet asks twice: allow USDT once, then confirm.</td></tr>
         <tr><td>Send from an exchange</td><td>Say where refunds should go, then send USDT (BEP20) to the address shown before the countdown ends. Anything extra comes straight back.</td></tr>
         <tr><td>Pay with CKB</td><td>Give a CKB address you control for refunds, then send the CKB amount shown. The amount is fixed at the rate when you enter.</td></tr></table>
         <div class="callout">${icon("info", 16)}<span>Bought CKB on Binance? Withdraw it to your own CKB wallet (JoyID, Neuron) first, then send from there.</span></div>`],
-      ["phone", "What your phone keeps", `<p>Each entry makes a secret on your phone, and your ticket is sent to a key that lives on your phone too. Claim and show your ticket from the same phone and browser.</p><div class="callout warn">${icon("alert", 16)}<span>If you clear this browser's data you lose them. Refunds still come back on their own, but a won ticket couldn't be claimed.</span></div>`],
-      ["after", "After the draw", `<p><b>Won:</b> claim your ticket before the deadline on your ticket page. <b>Not picked:</b> your money comes straight back. <b>Waitlist:</b> your money stays held; if a winner doesn't claim, their ticket is yours, and if not, it comes back.</p>`],
+      ["phone", "What your phone keeps", `<p>Each purchase makes a secret on your phone, and your ticket is sent to a key that lives on your phone too. Claim and show your ticket from the same phone and browser.</p><div class="callout warn">${icon("alert", 16)}<span>If you clear this browser's data you lose them. Refunds still come back on their own, but a ticket couldn't be claimed.</span></div>`],
+      ["after", "After you pay", `<p><b>Got a ticket</b> (straight away, or by winning a draw): claim it on your ticket page before the deadline. Claiming is what pays the organizer; don't claim, and your money comes back. <b>Not picked in a draw:</b> your money comes straight back. <b>Waitlist:</b> your money stays held; if a winner doesn't claim, their ticket is yours, and if not, it comes back.</p>`],
       ["door", "At the door", `<p>Open your ticket and tap <b>Show at door</b>. The code changes every few seconds, so a screenshot won't get anyone in.</p>`],
     ],
   },
   {
-    slug: "ticket-or-refund", group: "Buyers", title: "Ticket or refund, explained", summary: "Understand what happens if you're not selected.",
-    intro: "Here's what happens after you enter a drop on Stubb.",
+    slug: "ticket-or-refund", group: "Buyers", title: "Ticket or refund, explained", summary: "Understand where your money is, and when it comes back.",
+    intro: "Here's what happens after you pay on Stubb.",
     sections: [
-      ["overview", "Overview", `${moneyFlow()}<ol class="num"><li>When you enter a drop, your payment is held, not spent.</li><li>If you win, claim your ticket within the stated time.</li><li>If you're not selected, you'll get an automatic refund.</li></ol>
-        <div class="callout">${icon("info", 16)}<span>Refunds are sent automatically and usually arrive within a few minutes of the draw.</span></div>`],
+      ["overview", "Overview", `${moneyFlow()}<ol class="num"><li>When you pay, your payment is held, not spent.</li><li>When you have a ticket, claim it within the stated time. That pays the organizer.</li><li>If you're not picked in a draw, don't claim in time, or the sale is cancelled, you get an automatic refund.</li></ol>
+        <div class="callout">${icon("info", 16)}<span>Refunds are sent automatically and usually arrive within a few minutes.</span></div>`],
       ["payment-flow", "Payment flow", `<p>Your payment waits under a lock that opens one of two ways. Claiming your ticket reveals a secret that only your phone had, and that secret is what releases the payment to the organizer, at that moment. If you're not picked, don't claim in time, or the sale is cancelled, the lock opens back to the refund address you gave.</p><p>The organizer is paid over Fiber, a network for fast payments, and only when your claim reveals the secret.</p>`],
       ["refunds", "Refunds", `<p>You get back what you paid, in the coin you paid with: the ticket price and the guarantee. The local amount shown beside it can differ slightly from when you paid, because exchange rates move.</p>`],
       ["help", "Need help?", `<p>Your ticket page always shows where your money is. If something looks wrong, check the drop's draw on the <a href="/verify">Verify</a> page.</p>`],
     ],
   },
   {
-    slug: "how-the-draw-works", group: "Buyers", title: "How the draw works", summary: "See how winners are chosen.",
-    intro: "A draw no one can rig, not even us, and anyone can check.",
+    slug: "how-the-draw-works", group: "Buyers", title: "How the draw works", summary: "See how winners are chosen when a drop sells out.",
+    intro: "For drops that expect to sell out: a draw no one can rig, not even us, and anyone can check.",
     sections: [
       ["seed", "A seed locked in at the start", `<p>When a drop is created, a secret seed is chosen and its fingerprint (a SHA256 hash) is published on the drop. The seed can't be swapped later: a different seed has a different fingerprint.</p>`],
       ["list", "The entry list, frozen at close", `<p>When entries close, the list of entries is frozen and its fingerprint is recorded. Nobody can add or remove an entry after that.</p>`],
@@ -46,12 +46,12 @@ const A: Article[] = [
   },
   {
     slug: "organizer-guide", group: "Organizers", title: "Organizer guide", summary: "Run your own drop on Stubb.",
-    intro: "Create a drop, let it run, and get paid as each winner claims.",
+    intro: "Create a drop, let Stubb run it, and get paid as each buyer claims.",
     sections: [
-      ["create", "Creating a drop", `<p>Or tell Stubb about your event in one message on the first step: it fills in the form for you to check.</p><ol><li><b>Event details:</b> name, kind, date, venue and city. They print on the ticket, so each has a length limit.</li><li><b>Ticket design:</b> pick one of six styles, and if you like, have Stubb paint the background in that style's colours.</li><li><b>Sale settings:</b> how tickets sell (first come, first served, or a fair draw for sell-outs), tickets, price in your currency, when sales end or entries close, the claim window, a waitlist (draws only) and promoter links. Entries, the draw and the claim window must fit in one payment hold, so with a 24 hour claim window entries can stay open up to 12.5 days.</li><li><b>Review and publish:</b> choose who pays the 3% ticket guarantee, then publish.</li></ol><p>At publish, your price becomes a fixed USDT price, rounded up to the cent, so every buyer pays the same.</p>`],
+      ["create", "Creating a drop", `<p>Or tell Stubb about your event in one message on the first step: it fills in the form for you to check.</p><ol><li><b>Event details:</b> name, kind, date, venue and city. They print on the ticket, so each has a length limit.</li><li><b>Ticket design:</b> pick one of six styles, and if you like, have Stubb paint the background in that style's colours.</li><li><b>Sale settings:</b> how tickets sell (first come, first served, or a fair draw when you expect to sell out), tickets, price in your currency, when sales end or entries close, the claim window, a waitlist (draws only) and promoter links. Entries, the draw and the claim window must fit in one payment hold, so with a 24 hour claim window entries can stay open up to 12.5 days.</li><li><b>Review and publish:</b> choose who pays the 3% ticket guarantee, then publish.</li></ol><p>At publish, your price becomes a fixed USDT price, rounded up to the cent, so every buyer pays the same.</p>`],
       ["key", "Your organizer key", `<div class="callout warn">${icon("alert", 16)}<span>Your account manages the drop. Publishing also shows a backup key once, saved on this device: it opens the drop if you lose your passkey. Export a copy from Settings, and never give it to door staff.</span></div>`],
-      ["capacity", "Capacity", `<p>Each payment channel holds up to 64 entries while a draw is pending. Entries past that are turned away.</p>`],
-      ["run", "Running the drop", `<p><b>First come, first served:</b> each buyer gets their ticket as soon as their payment is held, and claiming it pays you. A checkout that lapses or a ticket not claimed in time goes back on sale. Stubb ends sales at the time you set.</p><p><b>Fair draw:</b></p><ol><li>When the entry window ends, Stubb closes entries and freezes the list.</li><li>Stubb draws when the first Bitcoin block after the close is mined, usually within 10 minutes. Winners' tickets are made; everyone else is refunded. You can watch each step on the drop's page.</li><li>Winners claim. Each claim pays you over Fiber in RUSD, a dollar stablecoin (on testnet, CKB).</li><li>At the event, open the <b>Gate scanner</b> from the drop.</li></ol>`],
+      ["capacity", "Capacity", `<p>Each payment channel holds up to 64 payments at a time: entries waiting for a draw, or tickets waiting to be claimed. Past that, new payments are turned away.</p>`],
+      ["run", "Running the drop", `<p><b>First come, first served:</b> each buyer gets their ticket as soon as their payment is held, and claiming it pays you. A checkout that lapses or a ticket not claimed in time goes back on sale. Stubb ends sales at the time you set.</p><p><b>Fair draw:</b></p><ol><li>When the entry window ends, Stubb closes entries and freezes the list.</li><li>Stubb draws when the first Bitcoin block after the close is mined, usually within 10 minutes. Winners' tickets are made; everyone else is refunded. You can watch each step on the drop's page.</li><li>Winners claim their tickets.</li></ol><p>Either way, each claim pays you at that moment over Fiber, in RUSD, a dollar stablecoin (on testnet, CKB). At the event, open the <b>Gate scanner</b> from the drop.</p>`],
     ],
   },
   {
@@ -59,7 +59,7 @@ const A: Article[] = [
     intro: "One fee for organizers, one optional line for buyers, nothing hidden.",
     sections: [
       ["organizer", "The organizer's fee", `<p><b>2% of each ticket sold.</b> Entries that aren't picked and refunds cost nothing. Promoter commissions come out of your share.</p>`],
-      ["guarantee", "The 3% ticket guarantee", `<p>Buyers add it at checkout as its own line, and get it back if they're not picked. Or you cover it: buyers pay exactly your price and you receive 97% of it, so you keep about 95% after the fee.</p>`],
+      ["guarantee", "The 3% ticket guarantee", `<p>Buyers add it at checkout as its own line, and get it back if they're not picked in a draw or the sale is cancelled. Or you cover it: buyers pay exactly your price and you receive 97% of it, so you keep about 95% after the fee.</p>`],
       ["example", "Worked example", `<table><tr><th>500 tickets at ₦20,000</th><th>Platform keeps</th></tr><tr><td>Typical platform: 8% + ₦100 a ticket</td><td>₦850,000</td></tr><tr><td>Stubb: 2%</td><td>₦200,000</td></tr><tr><td>Stubb, you cover the guarantee</td><td>₦200,000 + ₦300,000 guarantee</td></tr></table>`],
     ],
   },
@@ -68,7 +68,7 @@ const A: Article[] = [
     intro: "What can't go wrong, and what you should know.",
     sections: [
       ["cant", "What can't happen", `<ul><li>The organizer can't take a payment unless the buyer claims their ticket.</li><li>Stubb can't keep held money: it can only pass it on when a ticket is claimed, or send it back.</li><li>No one can pick the draw's result, and anyone can check it.</li><li>A ticket can't be copied or sold twice, and a screenshot of the door code doesn't work.</li></ul>`],
-      ["know", "What you should know", `<ul><li>Keys live in your browser: export organizer keys, and enter and claim from the same phone.</li><li>A CKB payment returns the same CKB; its dollar value may have moved.</li><li>This build runs on public testnets.</li></ul><p>The full threat list is in <a href="https://github.com/tomcode1000/fairlock/blob/main/docs/SECURITY.md" target="_blank" rel="noopener">SECURITY.md</a>.</p>`],
+      ["know", "What you should know", `<ul><li>Keys live in your browser: export organizer keys, and enter and claim from the same phone.</li><li>A CKB payment returns the same CKB; its dollar value may have moved.</li><li>This build runs on public testnets: payments use test USDT and test CKB, not real money.</li></ul><p>The full threat list is in <a href="https://github.com/tomcode1000/fairlock/blob/main/docs/SECURITY.md" target="_blank" rel="noopener">SECURITY.md</a>.</p>`],
     ],
   },
   {

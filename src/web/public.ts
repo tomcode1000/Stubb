@@ -13,10 +13,10 @@ const when2 = (d: PublicDrop) => esc(d.date ?? when(d.closesAt));
 
 const stepsRow = () => `<ol class="steps">
   ${[
-    ["zap", "Enter the drop", "Pick a drop and confirm your entry."],
-    ["wallet", "Pay in USDT or CKB", "Your payment is locked, not sent. Not picked? It comes straight back."],
-    ["trophy", "Get your ticket", "Most sales are first come, first served: your ticket is ready at once. Sold out? A draw nobody can rig decides."],
-    ["ticket", "Claim your ticket", "Claiming it is what pays the organizer. Show it at the door."],
+    ["wallet", "Pay in USDT or CKB", "From your wallet or straight from an exchange. Your money is locked, not sent: nobody holds it, not even us."],
+    ["zap", "Your ticket is made", "Most sales are first come, first served, so it's ready at once. Sold out? A draw nobody can rig picks who gets in, and everyone else is refunded."],
+    ["ticket", "Claim it", "Claiming opens your ticket and pays the organizer in the same move. Don't claim, and your money comes back."],
+    ["scan", "Show it at the door", "A live code on your phone that changes every few seconds, so a screenshot can't get in."],
   ].map(([ic, t, s], i) => `<li class="step"><div class="step-top"><b>${i + 1}</b><span class="badge-ic">${icon(ic as never)}</span></div><h4>${t}</h4><p>${s}</p></li>`).join(`<li class="step-arrow" aria-hidden="true">${icon("arrow")}</li>`)}
 </ol>`;
 
@@ -42,6 +42,18 @@ const shieldArt = () => `<svg class="shield-art" viewBox="0 0 200 220" aria-hidd
 const verifyForm = (value = "") => `<form class="verify-form" data-verify><span>${icon("search")}</span><input name="q" placeholder="Enter a drop link or ID" value="${esc(value)}" aria-label="Drop link or ID"><button class="btn dark">Verify</button></form>
 <div class="trust-row"><span>${icon("checkCircle")} Transparent draws</span><span>${icon("lock")} Provable results</span><span>${icon("shield")} Fair for everyone</span></div>`;
 
+/** What the agent does, in the same words on the landing page and the organizers page. */
+const agentPitch = () => `<p class="lead">Describe your event in one message. Stubb drafts the whole sale, and once you publish, it runs it to the end.</p>
+  <ul class="ticks">
+    <li>${icon("checkCircle", 16)} Fills in the event, date, venue, tickets and price, and asks when something's missing</li>
+    <li>${icon("checkCircle", 16)} Picks how tickets sell: first come, first served, or a fair draw if you'll sell out</li>
+    <li>${icon("checkCircle", 16)} Suggests a look and paints your ticket's background</li>
+    <li>${icon("checkCircle", 16)} Ends sales or runs the draw on time, and refunds everyone who doesn't get a ticket</li>
+    <li>${icon("checkCircle", 16)} Reminds buyers to claim, logs every step, and sends you a final report</li></ul>
+  <p class="muted small">You check the draft and press Publish. Stubb never publishes, sets fees or moves money on its own.</p>`;
+const agentCard = () => `<div class="card pad agent-ask"><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small">"Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"</p></div></div>
+  <ul class="agent-lines"><li>Event: Owambe at Eko Hotel</li><li>Mon 28 Dec, 6:00 pm · Eko Hotel, Lagos</li><li>300 tickets at ₦15,000 · first come, first served</li><li>Owambe ticket design · aso-ebi gold and purple</li></ul></div>`;
+
 async function dropCard(d: PublicDrop | undefined): Promise<string> {
   if (!d) return `<div class="drop-card">${empty("No live drops right now", "Be the first: create a drop in a few minutes.", `<a class="btn yellow" href="/app/create">Create a drop</a>`)}</div>`;
   return `<a class="drop-card" href="/d/${esc(d.id)}">
@@ -52,12 +64,14 @@ async function dropCard(d: PublicDrop | undefined): Promise<string> {
 
 const faq = () => `<div class="faq">${[
   ["Do I always have to enter a draw?", "No. Most sales are first come, first served: your ticket is ready as soon as your payment is held. Organizers pick a draw only when they expect to sell out."],
-  ["What if I don't win?", "All of it comes straight back, on its own: the ticket price and the guarantee. You don't have to ask."],
-  ["What is the 3% ticket guarantee?", "A small line at checkout that stands behind your ticket: no fake tickets, and your money back in full if the sale is cancelled before you get your ticket. If you don't win, it comes back with everything else. Some organizers cover it for you."],
-  ["How long until I get my money back?", "Entries that aren't picked are refunded right after the draw, usually within minutes, in the same coin you paid with."],
-  ["What if I win but can't go?", "Don't claim it. When the claim window ends your money comes back, and if the drop has a waitlist the next person gets the seat."],
+  ["What can I pay with?", "USDT, from your own wallet or sent straight from an exchange to the address we show you, or CKB from your own CKB wallet. Refunds go back in the same coin."],
+  ["What if I'm not picked in a draw?", "All of it comes straight back, on its own: the ticket price and the guarantee. You don't have to ask."],
+  ["What is the 3% ticket guarantee?", "A small line at checkout that stands behind your ticket: no fake tickets, and your money back in full if the sale is cancelled before you get your ticket. If you're not picked in a draw, it comes back with everything else. Some organizers cover it for you."],
+  ["How long until I get my money back?", "Usually minutes, in the same coin you paid with: right after the draw if you're not picked, or as soon as a payment window or claim window ends."],
+  ["What if I get a ticket but can't go?", "Don't claim it. When the claim window ends your money comes back, and the ticket goes back on sale, or to the next person on a draw's waitlist."],
   ["How do I know the draw is fair?", "Before entries open, the organizer's secret seed is locked in. The draw mixes it with a Bitcoin block mined after entries close and the frozen list of entries, so no one can pick the result. Anyone can recompute the winners on the Verify page."],
   ["What does it cost organizers?", "2% of each ticket sold. Buyers add a 3% ticket guarantee, or you cover it. Entries that aren't picked and refunds cost nothing."],
+  ["Is this real money?", "Not yet. Stubb runs on public test networks: payments use test USDT and test CKB, so nothing you try here costs real money."],
 ].map(([q, a]) => `<details><summary>${q}${icon("down")}</summary><p>${a}</p></details>`).join("")}</div>`;
 
 export async function landing() {
@@ -67,19 +81,20 @@ export async function landing() {
       <h1>Get a ticket or<br><span class="gold">get your money back.</span></h1>
       <p class="lead">Your payment is locked, not sent. It pays the organizer the moment the ticket is yours, and comes straight back if it isn't.</p>
       <div class="ctas"><a class="btn yellow lg" href="/explore">Explore drops ${icon("arrow")}</a><a class="btn outline lg" href="/app/create">Create a drop</a></div>
+      <ul class="hero-points"><li>${icon("checkCircle", 16)} Tickets that can't be faked</li><li>${icon("checkCircle", 16)} Refunds that run themselves</li><li>${icon("checkCircle", 16)} 2% for organizers, not 8%</li></ul>
     </div>
     <div class="hero-art"><div class="arc"></div><div class="ring"></div>${star("spark")}${heroTicket()}</div>
   </div></section>
 
-  <section class="problem"><div class="wrap"><p>Buying from a promoter, someone always pays first and hopes. <b>With Stubb, nobody has to.</b></p></div></section>
+  <section class="problem"><div class="wrap"><p>Fake tickets and fake bank alerts happen for one reason: someone has to pay first and hope. <b>With Stubb, nobody does.</b></p></div></section>
 
   <section class="panel" id="how"><div class="wrap">
-    <div class="panel-head"><div><h2>Nobody goes first.</h2><p class="lead">Your payment and your ticket change hands in one move. Here's how.</p></div><a class="btn yellow" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div>
+    <div class="panel-head"><div><h2>Nobody goes first.</h2><p class="lead">Your payment and your ticket change hands in one move: the secret that opens your ticket is the only thing that releases the organizer's money.</p></div><a class="btn yellow" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div>
     ${stepsRow()}
   </div></section>
 
   <section class="panel split"><div class="wrap two">
-    <div><h2>Drops open now</h2><p class="lead">A drop is a ticket sale with a set number of tickets. Enter one, and you get a ticket or your money back.</p><a class="btn yellow" href="/explore">Browse drops ${icon("arrow", 16)}</a><p class="interest" id="interest"></p></div>
+    <div><h2>Drops open now</h2><p class="lead">A drop is a ticket sale with a set number of tickets. Buy into one, and you get a ticket or your money back.</p><a class="btn yellow" href="/explore">Browse drops ${icon("arrow", 16)}</a><p class="interest" id="interest"></p></div>
     <div id="featured">${loading()}</div>
   </div></section>
 
@@ -91,7 +106,12 @@ export async function landing() {
   </div><div class="wrap">${blackBar()}</div></section>
 
   <section class="panel split"><div class="wrap two">
-    <div><h2>Check a draw.<br>Build trust.</h2><p class="lead">A draw no one can rig, not even us. Enter a drop to see the proof.</p>${verifyForm()}</div>
+    <div><h2>Tell Stubb.<br>It runs the sale.</h2>${agentPitch()}<a class="btn yellow" href="/app/create">Try it ${icon("arrow", 16)}</a></div>
+    <div>${agentCard()}</div>
+  </div></section>
+
+  <section class="panel split"><div class="wrap two">
+    <div><h2>Check a draw.<br>Build trust.</h2><p class="lead">For drops that will sell out, a draw no one can rig, not even us, picks who gets in. Enter a drop to see the proof and recompute it yourself.</p>${verifyForm()}</div>
     <div class="center">${shieldArt()}</div>
   </div></section>
 
@@ -125,7 +145,7 @@ export function moneyFlow() {
   const node = (ic: string, label: string, tone = "") => `<div class="flow-node ${tone}">${icon(ic as never)}<span>${label}</span></div>`;
   return `<div class="flow">${node("wallet", "Payment held")}
     <div class="flow-split"><div class="flow-row">${node("ticket", "Ticket claimed", "y")}<span class="flow-arrow">→</span>${node("checkCircle", "Organizer paid", "g")}</div>
-    <div class="flow-row">${node("x", "Not selected", "r")}<span class="flow-arrow">→</span>${node("refresh", "Automatic refund")}</div></div></div>`;
+    <div class="flow-row">${node("x", "Not picked or not claimed", "r")}<span class="flow-arrow">→</span>${node("refresh", "Automatic refund")}</div></div></div>`;
 }
 
 export function howItWorks() {
@@ -135,11 +155,11 @@ export function howItWorks() {
     <div class="hero-art small">${heroTicket()}</div></div></section>
   <section class="panel"><div class="wrap">${stepsRow()}</div></section>
   <section class="panel"><div class="wrap two">
-    <div><h2>Where your money is</h2><p>When you enter, your payment is locked, not sent. Stubb never holds it. It waits under a lock that only two things can open.</p>
-      <p>If you win and claim your ticket, the claim itself releases the payment to the organizer, at that moment and not before. If you're not picked, or the sale is cancelled, the lock opens back to you and the money returns on its own. Nobody, including Stubb, can take it any other way.</p></div>
+    <div><h2>Where your money is</h2><p>When you pay, your payment is locked, not sent. Stubb never holds it. It waits under a lock that only two things can open.</p>
+      <p>When you claim your ticket, the claim itself releases the payment to the organizer, at that moment and not before. If you're not picked in a draw, don't claim in time, or the sale is cancelled, the lock opens back to you and the money returns on its own. Nobody, including Stubb, can take it any other way.</p></div>
     <div class="card pad">${moneyFlow()}</div></div></section>
   <section class="panel"><div class="wrap two">
-    <div><h2>How the draw stays fair</h2><p>When a drop is created, a secret seed is locked in and its fingerprint is published on the drop page. It can't be changed later without everyone seeing.</p>
+    <div><h2>How the draw stays fair</h2><p>Most drops sell first come, first served. When an organizer expects to sell out, they choose a draw instead. When a draw drop is created, a secret seed is locked in and its fingerprint is published on the drop page. It can't be changed later without everyone seeing.</p>
       <p>When entries close, the list of entries is frozen. The draw then mixes the seed with a Bitcoin block mined after the close, which no one can predict or choose. Same inputs, same winners: anyone can recompute the result and check it.</p>
       <a class="btn outline" href="/verify">Verify a draw</a></div>
     <div class="card pad"><ol class="numbered"><li>Seed locked in at the start</li><li>Entry list frozen at close</li><li>A later Bitcoin block mixed in</li><li>Winners anyone can recompute</li></ol></div></div></section>`);
@@ -156,8 +176,8 @@ export async function organizers() {
   <section class="panel"><div class="wrap two">
     <div><h2>What it costs</h2>
       <p><b>2% on tickets sold.</b> Typical platforms charge 8% plus ₦100 a ticket. Entries that aren't picked and refunds cost you nothing, ever.</p>
-      <p><b>The 3% ticket guarantee.</b> Buyers add it at checkout as its own line, and get it back if they don't win. Or you cover it: buyers pay exactly your price and you keep about 95%.</p>
-      <p><b>Paid when the ticket is claimed.</b> Each winner's claim pays you over fast payments, in RUSD, a dollar stablecoin (on testnet, CKB).</p></div>
+      <p><b>The 3% ticket guarantee.</b> Buyers add it at checkout as its own line, and get it back if they aren't picked in a draw or the sale is cancelled. Or you cover it: buyers pay exactly your price and you keep about 95%.</p>
+      <p><b>Paid when the ticket is claimed.</b> Each buyer's claim pays you straight away over Fiber, a network for fast payments, in RUSD, a dollar stablecoin (on testnet, CKB).</p></div>
     <form class="card pad calc" id="calc">
       <h3>Fee calculator</h3>
       <div class="row2"><label>Tickets<input name="n" type="number" min="1" value="500"></label><label>Price (${cur})<input name="p" type="number" min="1" value="${cur === "NGN" ? 20000 : 20}"></label></div>
@@ -165,13 +185,9 @@ export async function organizers() {
       <div class="calc-out" id="calc-out"></div>
     </form></div></section>
   <section class="panel"><div class="wrap two">
-    <div><h2>Stubb runs the sale for you</h2>
-      <p>Tell Stubb about your event in one message. It sets up the sale, runs it to the end, and the rules protect every payment.</p>
-      <p>It picks the sale type: first come, first served for most events, a fair draw if you expect to sell out. Then it ends sales or runs the draw, refunds everyone who doesn't get a ticket, reminds buyers to claim, and gives you a final report when it ends. You check the draft and press Publish: Stubb never publishes or moves money on its own.</p>
+    <div><h2>Tell Stubb. It runs the sale.</h2>${agentPitch()}
       <p class="muted small">Coming soon: venues, vendors and stays for your guests.</p></div>
-    <div class="card pad agent-ask"><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small">"Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"</p></div></div>
-      <ul class="agent-lines"><li>Event: Owambe at Eko Hotel</li><li>Mon 28 Dec, 6:00 pm · Eko Hotel, Lagos</li><li>300 tickets at ₦15,000 · Owambe ticket design</li></ul>
-      <a class="btn yellow sm" href="/app/create">Try it ${icon("arrow", 14)}</a></div></div></section>`);
+    <div>${agentCard()}<a class="btn yellow sm mt" href="/app/create">Try it ${icon("arrow", 14)}</a></div></div></section>`);
   const form = document.getElementById("calc") as HTMLFormElement;
   const update = () => {
     const f = new FormData(form);

@@ -2,7 +2,7 @@
   "name": "stubb",
   "version": "0.1.0",
   "private": true,
-  "description": "Fair drops for tickets and launches, settled on Fiber Network",
+  "description": "Stubb: ticketing where nobody goes first. The fan's payment is locked on Fiber until they claim the ticket: get a ticket or get your money back.",
   "type": "module",
   "license": "MIT",
   "engines": {

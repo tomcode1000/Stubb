@@ -24,7 +24,7 @@ const HOUR = 3_600_000;
 
 /** What the agent hands the create form. The same fields the organizer fills by hand, nothing more. */
 export interface AgentDraft {
-  /** "instant": first come, first served (most events). "draw": a fair draw, for sell-outs. */
+  /** "instant": first come, first served (most events). "draw": a fair draw, for events that will sell out. */
   mode: "instant" | "draw";
   name: string;
   kind: (typeof EVENT_KINDS)[number];

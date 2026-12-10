@@ -63,7 +63,7 @@ describe("agent: checking a draft against the create form's rules", () => {
       closes: "2026-12-23T01:00", claimHours: 24, waitlist: 0, guaranteePaidBy: "buyer", style: "",
     });
   });
-  it("sells first come, first served unless the message points to a sell-out", () => {
+  it("sells first come, first served unless the message points to selling out", () => {
     expect(check({ mode: "draw" }).draft!.mode).toBe("draw");
     expect(check({ mode: "auction" }).draft!.mode).toBe("instant");
     const r = check({ mode: "instant", waitlist: 20 });

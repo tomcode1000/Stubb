@@ -167,7 +167,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     body = `${head("Sale settings", "Set up your ticket sales.")}<div class="wiz"><form class="wiz-form" id="f">
       <fieldset class="sale-type"><legend>How tickets sell</legend>
         <label class="pick ${inst ? "on" : ""}"><input type="radio" name="mode" value="instant" ${inst ? "checked" : ""}><b>First come, first served</b><span>Buyers get their ticket the moment they pay. For most events.</span></label>
-        <label class="pick ${inst ? "" : "on"}"><input type="radio" name="mode" value="draw" ${inst ? "" : "checked"}><b>Fair draw</b><span>Everyone enters, a verifiable draw picks the winners, everyone else gets every coin back. For sell-outs.</span></label></fieldset>
+        <label class="pick ${inst ? "" : "on"}"><input type="radio" name="mode" value="draw" ${inst ? "" : "checked"}><b>Fair draw</b><span>Everyone enters, a verifiable draw picks the winners, everyone else gets every coin back. For events that will sell out.</span></label></fieldset>
       <div class="row2"><label>Total tickets *<input name="tickets" type="number" min="1" max="10000" required value="${d.tickets}"></label>
       <label>${inst ? "Sales end" : "Entries close"} <span class="tip" title="${inst ? "When unsold tickets come off sale." : "When the entry window ends and the draw can run."}">${icon("info", 14)}</span><input name="closes" type="datetime-local" required value="${esc(d.closes)}"></label></div>
       <div class="row2"><label>Ticket price *<span class="price-in"><select name="cur">${CURRENCIES.map((c) => `<option ${c === d.cur ? "selected" : ""}>${c}</option>`).join("")}</select><input name="price" type="number" min="0" step="any" required value="${d.price || ""}" placeholder="20000"></span><small id="usdt" class="muted"></small></label>
@@ -445,7 +445,7 @@ function agentCard(m: ManageView): string {
 // ---------- 15. payouts ----------
 
 export async function payouts() {
-  root().innerHTML = appPage("/app/payouts", `<div class="app-head"><div><h1>Payouts</h1><p class="muted">Each winner's claim pays you over fast payments, in RUSD (testnet: CKB), at that moment.</p></div></div><div id="po">${loading()}</div>`);
+  root().innerHTML = appPage("/app/payouts", `<div class="app-head"><div><h1>Payouts</h1><p class="muted">Each buyer's claim pays you over Fiber, in RUSD (testnet: CKB), at that moment.</p></div></div><div id="po">${loading()}</div>`);
   const ids = await signedInIds();
   if (!ids) return;
   const out = document.getElementById("po")!;

@@ -82,7 +82,7 @@ API `POST /api/agent/draft` (signed in, 20 drafts an hour per account).
    retry with the errors. If the model says the message lacks the date, venue, ticket count or price,
    Stubb asks for them instead of retrying, because a retry pushed the model to invent them (found in
    the live run below). It also picks the sale type: first come, first served unless the message points
-   to a sell-out (a ballot, a presale, "everyone wants in"), then a fair draw. A waitlist is dropped from
+   to selling out (a ballot, a presale, "everyone wants in"), then a fair draw. A waitlist is dropped from
    a first come, first served draft with a note, because there an unclaimed ticket goes back on sale.
 2. **Runs the sale.** In a first come, first served sale, each ticket is made as soon as its payment is
    held and Stubb ends sales at the set time. In a draw, Stubb closes entries when the window ends and draws with the first Bitcoin block

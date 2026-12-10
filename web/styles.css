@@ -79,6 +79,12 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .gold { color: var(--gold); }
 .hero .lead { font-size: 21px; margin-bottom: 36px; }
 .ctas { display: flex; gap: 16px; flex-wrap: wrap; }
+.hero-points { list-style: none; padding: 0; margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 8px 20px; color: var(--text); font-weight: 600; font-size: 14px; }
+.hero-points li, .ticks li { display: flex; align-items: flex-start; gap: 8px; }
+.hero-points svg, .ticks svg { color: var(--green); flex: none; margin-top: 2px; }
+.ticks { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 10px; color: var(--text); }
+.test-bar { background: var(--ink); color: #fff; text-align: center; font-size: 13px; padding: 7px 16px; }
+.test-bar a { color: var(--yellow); text-decoration: underline; }
 .hero-art { position: relative; height: 520px; }
 .hero-art .arc { position: absolute; right: -360px; top: 10px; width: 760px; height: 760px; border-radius: 50%; background: radial-gradient(circle at 30% 35%, #ffd84d, #ffbe0b 55%, #ffb000); }
 .hero-art .ring { position: absolute; right: -40px; top: 10px; width: 640px; height: 640px; border-radius: 50%; border: 1.5px solid rgba(247, 179, 12, .55); }

@@ -11,7 +11,7 @@ export const logo = (href = "/") => `<a class="logo" href="${href}" aria-label="
 const star = (cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1c1.2 7.4 3.6 9.8 11 11-7.4 1.2-9.8 3.6-11 11-1.2-7.4-3.6-9.8-11-11 7.4-1.2 9.8-3.6 11-11z" fill="currentColor"/></svg>`;
 export { star };
 
-/** The hero ticket from the landing design: scalloped yellow ticket, "REAL TICKET. REAL CHANCE.", star stub, barcode. */
+/** The hero ticket from the landing design: scalloped yellow ticket, "REAL TICKET. OR MONEY BACK.", star stub, barcode. */
 export function heroTicket(): string {
   const W = 560, H = 250, r = 7, n = 11;
   const step = H / n;
@@ -32,7 +32,7 @@ export function heroTicket(): string {
     <path d="M17 7.5c.6 3.8 2 5.2 5.8 5.8-3.8.6-5.2 2-5.8 5.8-.6-3.8-2-5.2-5.8-5.8 3.8-.6 5.2-2 5.8-5.8z" fill="#FFC21A"/></g>
     <text x="54" y="28" font-size="38" font-weight="800" fill="#141414" letter-spacing="-1">stubb</text>
     <text x="0" y="98" font-size="30" font-weight="900" fill="#141414" letter-spacing=".5">REAL TICKET.</text>
-    <text x="0" y="134" font-size="30" font-weight="900" fill="#141414" letter-spacing=".5">REAL CHANCE.</text>
+    <text x="0" y="134" font-size="30" font-weight="900" fill="#141414" letter-spacing=".5">OR MONEY BACK.</text>
   </g>
   <path transform="translate(${W * 0.78} ${H / 2}) scale(2.6) translate(-12 -12)" d="M12 1c1.2 7.4 3.6 9.8 11 11-7.4 1.2-9.8 3.6-11 11-1.2-7.4-3.6-9.8-11-11 7.4-1.2 9.8-3.6 11-11z" fill="#141414"/>
   <g transform="translate(${W - 34} 34) rotate(90)" fill="#141414">${bars}</g>
@@ -105,7 +105,7 @@ function account(): string {
 
 export function header(active = ""): string {
   const a = (href: string, label: string) => `<a href="${href}" class="${active === href ? "on" : ""}">${label}</a>`;
-  return `<header class="site-head"><div class="wrap head-row">
+  return `<div class="test-bar">Running on public test networks: payments use test USDT and test CKB, not real money. <a href="/docs">Learn more</a></div><header class="site-head"><div class="wrap head-row">
     ${logo()}
     <span class="vr"></span>
     <nav class="main-nav">
