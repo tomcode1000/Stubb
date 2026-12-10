@@ -135,6 +135,8 @@ async function showPreviews(d: Draft) {
 }
 
 export async function createDrop(_p: string[], q: URLSearchParams) {
+  // Selling needs an account: sign in (or create one) first, then come straight back here.
+  if (!(await me())) return go(`/signin?mode=create&next=${encodeURIComponent(location.pathname + location.search)}`, true);
   const step = Math.min(4, Math.max(1, Number(q.get("step") ?? 1)));
   const d = loadDraft();
   const bar = `<div class="stepbar">${[1, 2, 3, 4].map((i) => `<i class="${i <= step ? "on" : ""}"></i>`).join("")}<span>Step ${step} of 4</span></div>`;
