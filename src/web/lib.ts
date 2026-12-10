@@ -67,6 +67,8 @@ export interface EntryStatus {
   payTo?: string;
   amountCkb?: string;
   claimBy?: number;
+  /** The agent's reminder: the claim window is nearly over. */
+  remind?: boolean;
   waitlistPosition?: number;
   usedAt?: number;
   note?: string;

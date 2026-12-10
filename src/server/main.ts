@@ -34,12 +34,16 @@ import { fiberHub, Hub } from "../hub/hub.js";
 import type { EventKind } from "../studio/themes.js";
 import { testnetLockDep, TestnetTickets, txView, type TicketSpec } from "../tickets/ckb-testnet.js";
 import { ckb } from "../fiber/hex.js";
+import { openAiChat } from "../studio/design.js";
+import { parseEnv } from "node:util";
 import { createApp, SECURITY_HEADERS, ticketText } from "./app.js";
 import { withShareTags } from "./share.js";
 import { webauthnPasskeys } from "./passkeys.js";
 import { Store } from "./store.js";
 
 const env = (name: string, fallbackValue: string) => process.env[name] ?? fallbackValue;
+/** The Stubb agent's model key: from the environment, or .env (gitignored). Only this one value is read from .env. */
+const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY ?? (existsSync(".env") ? parseEnv(readFileSync(".env", "utf8")).DEEPSEEK_API_KEY : undefined);
 const PORT = Number(env("PORT", "8787"));
 const DB = env("STUBB_DB", "data/stubb.sqlite");
 const TICK_MS = Number(env("STUBB_TICK_MS", "5000"));
@@ -110,6 +114,7 @@ async function main() {
     channels: 1, payWindowSec: PAY_WINDOW_SEC, marginSec: MARGIN_SEC,
     passkeys: webauthnPasskeys({ id: new URL(ORIGIN).hostname, origin: ORIGIN }),
     requireSignIn: true, secureCookies: ORIGIN.startsWith("https://"), trustProxy: process.env.STUBB_TRUST_PROXY === "1",
+    ...(DEEPSEEK_KEY ? { agent: { chat: openAiChat({ url: "https://api.deepseek.com/chat/completions", key: DEEPSEEK_KEY, model: env("AGENT_MODEL", "deepseek-chat"), temperature: 0, maxTokens: 600 }) } } : {}),
     ...(ckbChain ? {
       ckb: {
         hubLockHash: ckbChain.hubLock.hash() as Hex,

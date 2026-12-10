@@ -13,6 +13,11 @@ type ManageView = Omit<PublicDrop, "entries"> & {
   report: { ticketsPaid: number; gross: string; stubbFee: string; promoters: { code: string; ticketsPaid: number; commission: string }[]; organizerNet: string };
   checkedIn: number;
   gateKey: string;
+  agent: {
+    activity: { at: number; text: string; kind: string }[];
+    reminder?: { unclaimed: number; claimBy: number; text: string };
+    final?: { outcome: "finished" | "cancelled"; entries: number; sold: number; tickets: number; refunded: number; checkedIn: number; lines: string[] };
+  };
 };
 
 const manage = (id: string) => api<ManageView>(`/drops/${encodeURIComponent(id)}/manage`, { key: keyFor(id) });
@@ -95,6 +100,10 @@ const inDays = (d: number) => { const t = new Date(Date.now() + d * 86_400_000);
 const fresh = (): Draft => ({ name: "", kind: "party", date: inDays(14), venue: "", city: "", tickets: 50, cur: currency(), price: 0, closes: inDays(2), claimHours: 24, waitlistOn: false, waitlist: 5, promotersOn: false, promoters: [], guaranteePaidBy: "buyer" });
 const loadDraft = (): Draft => { try { return { ...fresh(), ...JSON.parse(sessionStorage.getItem("stubb.draft") ?? "{}") }; } catch { return fresh(); } };
 const saveDraft = (d: Draft) => sessionStorage.setItem("stubb.draft", JSON.stringify(d));
+/** What Stubb asked the organizer to check, after it drafted from their message. */
+const agentNotes = (): string[] => { try { return JSON.parse(sessionStorage.getItem("stubb.agentNotes") ?? "[]"); } catch { return []; } };
+type AgentDraft = Pick<Draft, "name" | "kind" | "date" | "venue" | "city" | "tickets" | "cur" | "price" | "closes" | "claimHours" | "guaranteePaidBy"> & { waitlist: number };
+const notesCard = (title: string) => { const n = agentNotes(); return n.length ? `<div class="notice soft agent-notes">${icon("sparkle", 16)}<div><b>${title}</b><ul>${n.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>` : ""; };
 const ticketDate = (v: string) => (v ? new Date(v).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) : "Date");
 const ticketVenue = (d: Draft) => [d.venue.trim(), d.city.trim()].filter(Boolean).join(", ");
 const KINDS = ["party", "owambe", "rave", "concert", "jazz", "conference"];
@@ -117,7 +126,10 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
   let body = "";
 
   if (step === 1) {
-    body = `${head("Event details", "Tell us about your event.")}<div class="wiz"><form class="wiz-form" id="f">
+    const ask = `<div class="card pad agent-ask"><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small">Tell Stubb about your event in one message. It sets up the sale for you to check. It never publishes or touches money.</p></div></div>
+      <textarea id="ask" maxlength="600" rows="2" placeholder="Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"></textarea>
+      <div class="row-btns"><button class="btn dark sm" id="ask-go">${icon("sparkle", 14)} Draft it</button><small class="muted" id="ask-state"></small></div></div>`;
+    body = `${head("Event details", "Tell us about your event.")}${ask}${notesCard("Stubb filled this in. Please check:")}<div class="wiz"><form class="wiz-form" id="f">
       <label>Event name *<input name="name" maxlength="40" required value="${esc(d.name)}" placeholder="Detty Beach Night">${count("name", 40)}</label>
       <div class="row3"><label>Category *<select name="kind">${KINDS.map((k) => `<option value="${k}" ${k === d.kind ? "selected" : ""}>${kindLabel(k)}</option>`).join("")}</select></label>
       <label>Event date *<input name="date" type="datetime-local" required value="${esc(d.date)}"></label>
@@ -148,7 +160,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     const guarantee = Math.ceil(price * 3) / 100;
     const perTicket = d.guaranteePaidBy === "organizer" ? price - guarantee : price;
     const youGet = d.tickets * perTicket * 0.98;
-    body = `${head("Review & publish", "Check your details before going live.")}<div class="wiz review">
+    body = `${head("Review & publish", "Check your details before going live.")}${notesCard("Stubb drafted this sale. Before you publish, check:")}<div class="wiz review">
       <div class="card pad"><h3>Event summary</h3><div class="sum">${`<img class="tix" src="${previewUrl(d, p?.usdt)}" alt="">`}<div><b>${esc(d.name)}</b>${chip(kindLabel(d.kind), "yellow")}<p class="meta">${icon("calendar", 14)} ${esc(ticketDate(d.date))}</p><p class="meta">${icon("pin", 14)} ${esc(ticketVenue(d))}</p></div></div>
         <div class="kv"><span>Total tickets</span><b>${d.tickets.toLocaleString()}</b></div>
         <div class="kv"><span>Ticket price</span><b>${money(d.price, d.cur)} <small>${usdt(price)}, ${p ? `rate ${clock(p.asOf)}` : "rate loading"}</small></b></div>
@@ -197,6 +209,31 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     f.oninput = () => { read(); void refresh(); };
     void refresh();
   }
+  document.getElementById("ask-go")?.addEventListener("click", async (ev) => {
+    const b = ev.currentTarget as HTMLButtonElement;
+    const message = (document.getElementById("ask") as HTMLTextAreaElement).value.trim();
+    if (!message) return toast("Tell Stubb about your event first", "err");
+    if (!(await me())) {
+      toast("Sign in to ask Stubb: your draft is kept");
+      return go(`/signin?next=${encodeURIComponent("/app/create")}`);
+    }
+    b.disabled = true;
+    const state = document.getElementById("ask-state")!;
+    state.textContent = "Stubb is reading your message…";
+    try {
+      const r = await api<{ draft: AgentDraft; notes: string[] }>("/agent/draft", { body: { message, offsetMin: -new Date().getTimezoneOffset() } });
+      const { waitlist, ...fields } = r.draft;
+      Object.assign(d, fields, { waitlistOn: waitlist > 0, waitlist: waitlist || d.waitlist });
+      saveDraft(d);
+      sessionStorage.setItem("stubb.agentNotes", JSON.stringify(r.notes));
+      toast("Stubb filled in your sale. Check each step, then publish.");
+      void render();
+    } catch (e) {
+      state.textContent = "";
+      toast((e as Error).message, "err");
+      b.disabled = false;
+    }
+  });
   document.getElementById("addp")?.addEventListener("click", () => { read(); d.promoters.push({ code: "", pct: 5 }); saveDraft(d); void render(); });
   document.querySelectorAll<HTMLButtonElement>("[data-kind]").forEach((b) => (b.onclick = () => { d.kind = b.dataset.kind!; saveDraft(d); void render(); }));
   document.querySelectorAll<HTMLButtonElement>("[data-g]").forEach((b) => (b.onclick = () => { d.guaranteePaidBy = b.dataset.g as Draft["guaranteePaidBy"]; saveDraft(d); void render(); }));
@@ -229,6 +266,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
       } });
       saveOrganizerKey({ dropId: res.drop.id, name: res.drop.name, key: res.organizerKey, at: Date.now() });
       sessionStorage.removeItem("stubb.draft");
+      sessionStorage.removeItem("stubb.agentNotes");
       published(res.drop, res.organizerKey, res.gateKey);
     } catch (e) {
       toast((e as Error).message, "err");
@@ -278,6 +316,7 @@ export async function manageDrop([id]: string[]) {
       <div class="mg-head">${backLink("/app/drops")}<div class="mg-title"><h1>${esc(m.name)}</h1>${phaseChip(m.phase)}</div>
         <p class="meta">${icon("calendar", 15)} ${esc(m.date ?? when(m.closesAt))}${m.venue ? ` <span class="dot">•</span> ${icon("pin", 15)} ${esc(m.venue)}` : ""}</p>
         <a class="btn outline sm" href="/d/${esc(m.id)}" target="_blank" rel="noopener">View public page ${icon("external", 14)}</a></div>
+      ${m.agent.reminder ? `<div class="notice soft">${icon("clock")} <span>${esc(m.agent.reminder.text)} Window ends ${esc(when(m.agent.reminder.claimBy))}.</span></div>` : ""}
       ${m.phase === "closed" && m.seedDeadline - now < 3_600_000 ? `<div class="notice warn">${icon("alert")} Draw before ${esc(clock(m.seedDeadline))}: if the seed isn't revealed by then, the drop is cancelled and everyone is refunded.</div>` : ""}
       <div class="mg-top"><div class="tiles four">
         <div class="tile">${icon("clock", 20)}<b>${m.phase === "open" ? left(m.closesAt - now) : "Closed"}</b><span>${m.phase === "open" ? "Ends in" : "Entries"}</span></div>
@@ -305,6 +344,7 @@ export async function manageDrop([id]: string[]) {
         <div class="card pad"><h3>Promoter links</h3>${m.promoters.length ? m.promoters.map((p) => { const link = `${location.origin}/d/${m.id}?p=${p}`; return `<div class="kv"><span>${esc(p)}</span><button class="btn outline sm" data-copy="${esc(link)}">${icon("copy", 14)} Copy link</button></div>`; }).join("") : `<p class="muted small">No promoter links on this drop.</p>`}
           <h3 class="mt">Gate staff link</h3><p class="muted small">Door staff can admit tickets with it and do nothing else.</p><button class="btn outline sm" data-copy="${esc(gateLink(m.id, m.gateKey))}">${icon("copy", 14)} Copy gate link</button>
           <h3 class="mt">Waitlist</h3><p class="muted small">${m.waitlist ? `${m.waitlist} seats on the waitlist${m.draw ? `; ${m.draw.waitlist.length} people waiting` : ""}.` : "No waitlist on this drop."}</p></div></div>
+      ${agentCard(m)}
       <div class="card pad"><div class="row-between"><h3>Audit log</h3><a class="ul small" href="/verify?drop=${esc(m.id)}">Verify the draw</a></div>
         <ul class="log">${m.log.slice().reverse().map((l) => `<li><i></i><time>${esc(clock(l.at))}</time><span>${esc(l.event)}</span></li>`).join("")}</ul></div>`);
     (document.querySelector(".app-main") as HTMLElement | null)?.scrollTo(0, scroll);
@@ -324,6 +364,18 @@ export async function manageDrop([id]: string[]) {
   };
   await show();
   every(6000, () => void show());
+}
+
+/** The agent's card: the final report once the drop ends, and what Stubb did, newest first. */
+function agentCard(m: ManageView): string {
+  const f = m.agent.final, money = figures(m);
+  const report = f ? `<div class="agent-report"><h4>${f.outcome === "finished" ? "Final report" : "Sale cancelled"}</h4>
+      <div class="tiles four"><div class="tile"><b>${f.sold.toLocaleString()} / ${f.tickets.toLocaleString()}</b><span>Sold</span></div><div class="tile"><b>${f.refunded.toLocaleString()}</b><span>Refunded</span></div>
+      <div class="tile"><b>${f.checkedIn.toLocaleString()}</b><span>Checked in</span></div><div class="tile"><b>${usdt(money.kept)}</b><span>Yours after fees</span></div></div>
+      <ul class="agent-lines">${f.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : "";
+  const feed = m.agent.activity.slice().reverse().map((a) => `<li class="ak-${esc(a.kind)}"><i></i><time>${esc(clock(a.at))}</time><span>${esc(a.text)}</span></li>`).join("");
+  return `<div class="card pad agent-card"><div class="row-between"><h3>${icon("sparkle", 18)} Stubb is running this sale</h3><span class="muted small">It closes, draws, refunds and pays out by the rules. It can't move money on its own.</span></div>
+    ${report}<ul class="log agent-feed">${feed || `<li><i></i><span>Waiting for the first entry.</span></li>`}</ul></div>`;
 }
 
 // ---------- 15. payouts ----------

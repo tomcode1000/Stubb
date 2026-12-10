@@ -1,6 +1,6 @@
 # Stubb
 
-![tests](https://img.shields.io/badge/tests-295%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-336%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
@@ -46,6 +46,7 @@ Every claim below links to evidence you can check yourself. Live = public testne
 | Buyers can pay by sending USDT to an address from any exchange or wallet, with no wallet connected, and keep every guarantee | [Proof 13](docs/PROOFS.md#proof-13-paying-by-address-with-no-wallet-connected), [the deposit contract](contracts/evm/Deposit.sol) |
 | How it makes money: about 5% of each used ticket, 80%+ contribution, break-even at about 21 sold 300-person events a month | [docs/MARKET.md §6](docs/MARKET.md#6-revenue-and-costs) (pricing, cost per ticket, break-even, three-year scenario, every assumption marked) |
 | The back end runs a whole drop through its API on the testnets: entry, payment, draw, ticket, payout, gate | [Run record](docs/runs/2026-12-08-backend-testnet.json), [write-up](docs/PROOFS.md#the-back-end-on-the-public-testnets), [server code](src/server/) |
+| The Stubb agent drafts a sale from one organizer message, asks rather than guesses, ignores instructions hidden in the message, and can't publish or move money | [Live DeepSeek run](docs/runs/2026-12-10-agent-draft.json) (5 of 5, including a prompt injection), [agent rules](src/agent/agent.ts), [tests](test/agent.test.ts), [write-up](docs/STUDIO.md#the-stubb-agent) |
 | What is real and what is not | [The table below](#what-is-real-and-what-is-not) |
 
 ## How it uses Fiber
@@ -110,6 +111,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | The organizer's Fiber node in the demo | Run by Stubb. In production, organizers connect their own node, or use a hosted account, which would be custodial and labelled as such |
 | Back end (API + background work) | **Real**, runs on the public testnets (`npm run serve`): creates drops, takes entries paid from a wallet or to a deposit address, moves each payment USDT -> Fiber -> claim or refund, draws, mints, admits at the gate. State survives restarts (SQLite) |
 | Web app | **Real**, served by `npm run serve` at http://localhost:8787: landing, explore, drop page, enter and pay (wallet, exchange address, CKB), result, claim, door code, my tickets, verify a draw (recomputed in the browser), docs, and the organizer app (create, manage, payouts, settings, gate scanner). One passkey account for buyers and organizers. The buyer's secret and ticket key are made in their browser; signed in, they are kept in the account encrypted with a key only the passkey can make (Stubb can't read them). Not hosted yet |
+| Stubb agent | **Real**, live DeepSeek (`deepseek-chat`): on step 1 of Create drop, one message fills the form; the organizer checks it and presses Publish. The manage page shows Stubb's activity feed, a claim reminder near the deadline (also on the winner's ticket page) and the final report. Reminders are in the app only: no email or SMS yet |
 | Link previews | **Real**: a drop's link (and a ticket's, which shows only the drop) carries Open Graph tags and a 1200x630 PNG of its ticket at `/api/drops/:id/share.png`, so WhatsApp, X and Telegram show the ticket. Previews need a public address: they can't reach localhost. Set `STUBB_ORIGIN` to it |
 
 ## Requirements
@@ -122,7 +124,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 
 ```bash
 npm install
-npm test                 # 276 TypeScript tests
+npm test                 # 317 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes docs/runs/<date>-<proof>.json
@@ -182,6 +184,8 @@ STUBB_ORGANIZER_RPC=http://127.0.0.1:8302
 STUBB_CKB_RPC=http://127.0.0.1:8114
 ```
 
+The Stubb agent needs `DEEPSEEK_API_KEY` (in the environment or `.env`, which is gitignored); without it, drafting from a message is switched off and the form works by hand. `AGENT_MODEL` picks the model (default `deepseek-chat`).
+
 The web server (`npm run serve`) also reads `STUBB_ORIGIN`, its public address (default `http://localhost:8787`). Passkeys are tied to it, and link previews use it for the ticket image's URL.
 
 ## Known limitations
@@ -207,6 +211,7 @@ The web server (`npm run serve`) also reads `STUBB_ORIGIN`, its public address (
 | [Boltz](https://github.com/BoltzExchange/boltz-core) ERC20Swap | The USDT lock on BSC, so nobody has to trust the hub |
 | [mempool.space](https://mempool.space), [Blockstream](https://blockstream.info) | The Bitcoin block mixed into every draw |
 | [CoinGecko](https://www.coingecko.com), [open.er-api.com](https://open.er-api.com) | Local currency prices for USDT and CKB |
+| [DeepSeek](https://www.deepseek.com) | The Stubb agent's drafts from one message, and AI ticket background art |
 | [resvg](https://github.com/yisibl/resvg-js) | Drawing the ticket as a PNG for link previews |
 | [SimpleWebAuthn](https://simplewebauthn.dev) | Passkey sign in, and the passkey key that locks a buyer's tickets |
 | [noble](https://paulmillr.com/noble/) curves and hashes | Buyer secrets, ticket keys and door codes in the browser |
@@ -225,6 +230,7 @@ Stubb was called Fairlock until Dec 6 2026. Run records from before then
 | Path | What it is |
 |---|---|
 | [src/](src/) | Fiber client, buyer secrets, tranche bids, verifiable draw, ticket lock args |
+| [src/agent/](src/agent/) | The Stubb agent: draft from a message, activity feed, claim reminders, final report |
 | [src/hub/](src/hub/) | The hub's USDT rules: which locks it accepts, refund signatures |
 | [contracts/ckb/](contracts/ckb/) | Ticket lock: rules (`htlc-logic`) and the on-chain binary (`htlc-lock`) |
 | [scripts/proofs/](scripts/proofs/) | The proofs (1–7, 9–14) |

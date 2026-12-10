@@ -291,6 +291,7 @@ async function view(s: EntryStatus, d: PublicDrop, mine: MyEntry | undefined, ha
   if (s.entry === "won" || s.entry === "ticket") {
     return `${back}<div class="result won"><div class="rays">${icon("trophy", 56)}</div><h2>You won!</h2><p class="muted">Congratulations! You've won a ticket to ${esc(d.name)}.</p></div>
       ${rows([["Ticket", `#${s.ticketNo}`], ["Event", esc(d.name)], ...(s.claimBy ? [["Claim by", esc(when(s.claimBy))] as [string, string]] : [])])}
+      ${s.remind && s.claimBy ? `<div class="notice warn">${icon("alert")} Claim soon: your ticket goes back at ${esc(when(s.claimBy))} and you'll be refunded instead.</div>` : ""}
       ${s.entry === "ticket" ? `<button class="btn yellow block" id="claim">Claim ticket</button>` : `<div class="notice soft">${icon("clock")} Your ticket is being made. This takes about a minute.</div>`}
       <p class="muted small center">Claiming sends your ticket to this phone and pays the organizer. Don't claim, and your ${usdt(amount)} comes back when the claim window ends.</p>`;
   }

@@ -20,6 +20,7 @@
  *   POST /api/auth/register|login/options, /verify   organizer passkeys; POST /api/auth/logout; GET /api/me
  *   GET  /api/drops/:id/gate             gate staff: the drop's name and how many are in
  *   GET|POST /api/me/vault               a signed-in buyer's tickets, encrypted in their browser (Stubb can't read them)
+ *   POST /api/agent/draft                signed-in organizer: the Stubb agent drafts a drop from one message (never publishes)
  * Organizer routes take the owner's session (passkey sign-in) or "Authorization: Bearer <organizer key>";
  * the gate takes those or the drop's gate-only key. `tick` runs the background work.
  *
@@ -42,6 +43,8 @@ import { admit, type CheckinRule, type TxView } from "../gate/checkin.js";
 import { ckbPayTerms, MIN_PAY_CAPACITY, quoteCkb, SHANNONS, type CkbPayTerms, type CkbScript } from "../hub/ckb-leg.js";
 import type { Hub, HubEntry } from "../hub/hub.js";
 import { EVENT_KINDS } from "../studio/themes.js";
+import { activity, AgentError, buyerShouldBeReminded, claimReminder, draftDrop, finalReport, MAX_MESSAGE } from "../agent/agent.js";
+import type { Chat } from "../studio/design.js";
 import type { Passkeys } from "./passkeys.js";
 import { shareCard, type ShareInfo } from "./share.js";
 import type { DropMeta, Store } from "./store.js";
@@ -107,6 +110,8 @@ export interface AppDeps {
     /** The address the buyer sends their CKB to: this entry's lock. */
     payAddress(t: CkbPayTerms): string;
   };
+  /** The Stubb agent's model. Absent: drafting from a message is refused (503); the feed, reminders and report still work. */
+  agent?: { chat: Chat; draftsPerHour?: number };
   /** The gate: where a ticket is now, and how to read and send the holder's signed check-in. */
   gate?: {
     rule(ticketRef: string): Promise<CheckinRule | undefined>;
@@ -354,7 +359,7 @@ export function createApp(deps: AppDeps) {
     const waitlistAt = d.draw?.waitlist.indexOf(paymentHash as Hex) ?? -1;
     return {
       dropId: h.dropId, method: h.method, payment: h.stage, entry: e?.state, ticketNo: e?.ticketNo, ticketRef: e?.ticketRef, depositAddress: h.depositAddress,
-      ...(drawnAt !== undefined && claimWindowMs ? { claimBy: drawnAt + claimWindowMs } : {}),
+      ...(drawnAt !== undefined && claimWindowMs ? { claimBy: drawnAt + claimWindowMs, remind: buyerShouldBeReminded(e?.state, drawnAt + claimWindowMs, claimWindowMs, now()) } : {}),
       ...(waitlistAt >= 0 ? { waitlistPosition: waitlistAt + 1 } : {}),
       ...(e?.ticketRef && store.checkinAt(e.ticketRef) ? { usedAt: store.checkinAt(e.ticketRef) } : {}), ...(h.ckb ? { payTo: deps.ckb?.payAddress(h.ckb), amountCkb: formatUnits(h.ckb.amount, 8) } : {}), ...(h.note ? { note: h.note } : {}), txs: h.txs };
   }
@@ -391,7 +396,39 @@ export function createApp(deps: AppDeps) {
       ...publicDrop(d, meta), holdMs: d.holdMs, maxEntries: d.maxEntries, seedDeadline: d.seedDeadline, claimWindowMs: meta.claimWindowMs,
       entries: d.entries.map((e) => ({ id: e.paymentHash.slice(2, 10), state: e.state, ticketNo: e.ticketNo, promoter: e.promoter, round: e.round, checkedIn: !!e.ticketRef && used.has(e.ticketRef) })),
       log: d.log, report: engine.report(id), checkedIn: used.size, gateKey: gateKey(id),
+      agent: agentView(d, meta.claimWindowMs, used.size),
     };
+  }
+
+  /** What the agent shows on the manage page: what it did, who it is reminding, and the report once the drop ends. */
+  function agentView(d: Drop, claimWindowMs: number, checkedIn: number) {
+    const final = finalReport(d, engine.report(d.id), checkedIn);
+    return {
+      activity: activity(d.log),
+      reminder: claimReminder(d, claimWindowMs, now()),
+      ...(final ? { final: { outcome: final.outcome, entries: final.entries, sold: final.sold, tickets: final.tickets, refunded: final.refunded, checkedIn: final.checkedIn, lines: final.lines } } : {}),
+    };
+  }
+
+  /** Drafts per organizer account in the last hour: the model costs money, so each account gets a few. */
+  const drafts = new Map<string, number[]>();
+  async function agentDraft(req: IncomingMessage) {
+    const accountId = accountOf(req);
+    if (!accountId) throw new HttpError(401, "sign in to ask Stubb");
+    if (!deps.agent) throw new HttpError(503, "the Stubb agent is not connected; fill the form by hand");
+    const b = await body(req, 4_096);
+    if (typeof b.message !== "string") throw new HttpError(400, "message must be text");
+    if (b.message.length > MAX_MESSAGE) throw new HttpError(400, `message must be at most ${MAX_MESSAGE} characters`);
+    const offsetMin = b.offsetMin === undefined ? 0 : int(b.offsetMin, "offsetMin", -840, 840);
+    const recent = (drafts.get(accountId) ?? []).filter((t) => t > now() - HOUR);
+    if (recent.length >= (deps.agent.draftsPerHour ?? 20)) throw new HttpError(429, "Stubb has drafted a lot for you this hour; try again later or fill the form by hand");
+    drafts.set(accountId, [...recent, now()]);
+    try {
+      const r = await draftDrop(b.message, deps.agent.chat, { now: now(), offsetMin });
+      return { draft: r.draft, notes: r.notes, publish: "review each step, then press Publish: Stubb never publishes for you" };
+    } catch (e) {
+      throw new HttpError(e instanceof AgentError ? 422 : 502, e instanceof Error ? e.message : "Stubb couldn't make a draft");
+    }
   }
 
   function holderEntry(paymentHash: string) {
@@ -553,6 +590,7 @@ export function createApp(deps: AppDeps) {
       if (!account) throw new HttpError(401, "not signed in");
       return { account, drops: store.dropsOwnedBy(account.id) };
     }
+    if (req.method === "POST" && res === "agent" && id === "draft") return agentDraft(req);
     if (req.method === "POST" && res === "drops" && !id) return create(await body(req), accountOf(req));
     if (req.method === "GET" && res === "drops" && id && action === "gate") {
       gateStaff(req, id);

@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-09T18:31:48.318Z",
-  "tests": 295,
-  "passing": 295,
+  "generatedAt": "2026-12-10T07:53:32.362Z",
+  "tests": 336,
+  "passing": 336,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 276,
+      "passing": 317,
       "failing": 0
     },
     "rust": {
@@ -14,6 +14,7 @@
     }
   },
   "byFile": {
+    "test/agent.test.ts": 34,
     "test/barcode.test.ts": 7,
     "test/check-lock-binary.test.ts": 2,
     "test/checkin.test.ts": 7,
@@ -31,7 +32,7 @@
     "test/rpc.test.ts": 14,
     "test/rules.test.ts": 6,
     "test/secret.test.ts": 7,
-    "test/server.test.ts": 34,
+    "test/server.test.ts": 41,
     "test/studio.test.ts": 28,
     "test/ticket-record.test.ts": 6,
     "test/ticket.test.ts": 14,

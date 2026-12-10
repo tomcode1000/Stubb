@@ -604,3 +604,16 @@ label > .tip { position: absolute; right: 2px; top: 0; }
   .acct-pill { padding: 0 10px 0 6px; }
   .acct-pill .nm, .cur-pill .i:first-child { display: none; }
 }
+
+/* Stubb agent */
+.agent-ask { margin: 0 0 18px; }
+.agent-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+.agent-head p { margin: 2px 0 0; }
+.agent-ask textarea { width: 100%; resize: vertical; font: inherit; padding: 10px 12px; border: 1px solid var(--line, #ddd); border-radius: var(--r-sm); margin-bottom: 10px; }
+.agent-notes ul { margin: 6px 0 0; padding-left: 18px; }
+.agent-card h3 { display: inline-flex; gap: 8px; align-items: center; }
+.agent-report { margin: 12px 0 16px; }
+.agent-report h4 { margin: 0 0 10px; }
+.agent-lines { margin: 12px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+.agent-feed .ak-refund i, .agent-feed .ak-cancel i { background: var(--gray, #9a9a9a); }
+.agent-feed .ak-paid i, .agent-feed .ak-done i { background: #1f9d55; }

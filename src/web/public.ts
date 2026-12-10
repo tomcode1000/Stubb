@@ -162,7 +162,15 @@ export async function organizers() {
       <div class="row2"><label>Tickets<input name="n" type="number" min="1" value="500"></label><label>Price (${cur})<input name="p" type="number" min="1" value="${cur === "NGN" ? 20000 : 20}"></label></div>
       <label class="switch"><input type="checkbox" name="cover"><span></span>I'll cover the 3% guarantee</label>
       <div class="calc-out" id="calc-out"></div>
-    </form></div></section>`);
+    </form></div></section>
+  <section class="panel"><div class="wrap two">
+    <div><h2>Stubb runs the sale for you</h2>
+      <p>Tell Stubb about your event in one message. It sets up the sale, runs it to the end, and the rules protect every payment.</p>
+      <p>It closes entries, runs the draw, refunds everyone who isn't picked, reminds winners to claim, and sends you a final report. You check the draft and press Publish: Stubb never publishes or moves money on its own.</p>
+      <p class="muted small">Coming soon: venues, vendors and stays for your guests.</p></div>
+    <div class="card pad agent-ask"><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small">"Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"</p></div></div>
+      <ul class="agent-lines"><li>Event: Owambe at Eko · Owambe ticket</li><li>Sat 28 Dec, 6:00 pm · Eko Hotel, Lagos</li><li>300 tickets at ₦15,000 · entries close two days before</li></ul>
+      <a class="btn yellow sm" href="/app/create">Try it ${icon("arrow", 14)}</a></div></div></section>`);
   const form = document.getElementById("calc") as HTMLFormElement;
   const update = () => {
     const f = new FormData(form);

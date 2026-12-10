@@ -63,13 +63,13 @@ export async function designArt(brief: string, theme: Theme, chat: Chat, maxAtte
 }
 
 /** A Chat for any OpenAI-compatible endpoint. */
-export function openAiChat(opts: { url: string; key: string; model: string; fetch?: typeof fetch }): Chat {
+export function openAiChat(opts: { url: string; key: string; model: string; fetch?: typeof fetch; temperature?: number; maxTokens?: number }): Chat {
   const doFetch = opts.fetch ?? fetch;
   return async (messages) => {
     const res = await doFetch(opts.url, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${opts.key}` },
-      body: JSON.stringify({ model: opts.model, messages, temperature: 0.9, max_tokens: 4000 }),
+      body: JSON.stringify({ model: opts.model, messages, temperature: opts.temperature ?? 0.9, max_tokens: opts.maxTokens ?? 4000 }),
     });
     if (!res.ok) throw new Error(`chat API ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const body = (await res.json()) as { choices?: { message?: { content?: string } }[] };

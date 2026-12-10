@@ -33,6 +33,7 @@
     "bsc:wallet": "tsx scripts/bsc-wallet.mts",
     "bsc:refund-stuck": "tsx scripts/bsc-refund-stuck.mts",
     "studio:try": "tsx scripts/studio-try.ts",
+    "agent:try": "tsx scripts/agent-try.ts",
     "studio:render": "tsx scripts/studio-render.ts",
     "proof:6": "tsx scripts/proofs/p6-testnet-spore.ts",
     "testnet:reclaim": "tsx scripts/testnet-reclaim.ts",
