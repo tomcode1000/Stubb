@@ -720,3 +720,58 @@ textarea:focus { border-color: var(--yellow-2); box-shadow: 0 0 0 3px rgba(255, 
   .hero-ticket, .hero-art .spark, .hero-art .arc, .hero-art .ring, .deck.in .deck-card > * { animation: none; }
   .deck-card, .motion [data-reveal] { transition: none; }
 }
+
+/* Nobody goes first, as a moving picture */
+.swap { margin: 0 0 26px; }
+.swap svg { display: block; width: 100%; height: auto; }
+.swap .swap-track { stroke: var(--line); stroke-width: 4; stroke-dasharray: 10 10; fill: none; }
+.swap .node rect:first-child { fill: var(--yellow-wash); stroke: var(--line); stroke-width: 2; }
+.swap .lock rect:first-child { fill: var(--yellow-soft); stroke: var(--yellow-2); }
+.swap .lbl { font-size: 20px; font-weight: 700; fill: var(--ink); text-anchor: middle; }
+.swap .coin { transform: translate(115px, 115px); }
+.swap .tkt { transform: translate(500px, 115px); opacity: 0; }
+.swap-cap { margin: 8px 0 0; text-align: center; color: var(--text); }
+@keyframes coin-go { 0% { transform: translate(115px, 115px); opacity: 1; } 28% { transform: translate(500px, 115px); opacity: 1; } 32%, 50% { transform: translate(500px, 115px); opacity: 0; } 54% { transform: translate(500px, 115px); opacity: 1; } 80% { transform: translate(885px, 115px); opacity: 1; } 92%, 100% { transform: translate(885px, 115px); opacity: 0; } }
+@keyframes tkt-go { 0%, 50% { transform: translate(500px, 115px); opacity: 0; } 54% { transform: translate(500px, 115px) rotate(-8deg); opacity: 1; } 80% { transform: translate(115px, 115px) rotate(-8deg); opacity: 1; } 92%, 100% { transform: translate(115px, 115px) rotate(-8deg); opacity: 0; } }
+@keyframes shackle { 0%, 50% { transform: translateY(0); } 54%, 86% { transform: translateY(-12px); } 92%, 100% { transform: translateY(0); } }
+@keyframes lock-glow { 0%, 28%, 52%, 100% { stroke-width: 2; } 34%, 46% { stroke-width: 7; } }
+@keyframes march { to { stroke-dashoffset: -40; } }
+.swap.in .coin { animation: coin-go 7s ease-in-out infinite; }
+.swap.in .tkt { animation: tkt-go 7s ease-in-out infinite; }
+.swap.in .shackle { animation: shackle 7s ease-in-out infinite; }
+.swap.in .lock rect:first-child { animation: lock-glow 7s ease-in-out infinite; }
+.swap.in .swap-track { animation: march 1.4s linear infinite; }
+
+/* Ask Stubb: the message types itself, then the draft fills in line by line */
+.motion .agent-ask[data-anim]:not(.in) li { opacity: 0; }
+.agent-ask.in li { animation: line-in .5s both; animation-delay: calc(1.9s + var(--n) * .35s); }
+.agent-ask.in .agent-head > svg { animation: twinkle 2.4s ease-in-out infinite; }
+.agent-ask .type { min-height: 1.5em; }
+@keyframes line-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+
+/* The fee, as two bars */
+.fee-bars { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 14px 18px; margin: 0 0 22px; display: grid; gap: 10px; }
+.fee-bars p { margin: 0; }
+.fee-row { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 12px; font-size: 14px; }
+.fee-row span { color: var(--text); font-weight: 600; }
+.bar-track { height: 14px; border-radius: 999px; background: var(--gray-soft); overflow: hidden; }
+.bar-track i { display: block; height: 100%; width: var(--w); border-radius: inherit; background: #c9c1b4; transform-origin: left; }
+.fee-row.stubb .bar-track i { background: var(--yellow); }
+.fee-row.stubb b { color: #18804a; }
+.motion .fee-bars:not(.in) .bar-track i { transform: scaleX(0); }
+.fee-bars.in .bar-track i { transition: transform 1.2s cubic-bezier(.2, .8, .2, 1); }
+.fee-bars.in .fee-row.stubb .bar-track i { transition-delay: .4s; }
+
+/* Verify: a soft pulse behind the shield, and the tick pops in */
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(255, 194, 26, .45); } 100% { box-shadow: 0 0 0 46px rgba(255, 194, 26, 0); } }
+@keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.shield-wrap { position: relative; display: inline-grid; place-items: center; border-radius: 50%; }
+[data-reveal].in .shield-wrap { animation: pulse-ring 2.6s ease-out infinite; }
+.shield-art .tick { transform-box: fill-box; transform-origin: center; }
+[data-reveal].in .shield-art .tick { animation: pop .7s .3s both; }
+
+@media (max-width: 600px) { .fee-row { grid-template-columns: 90px 1fr auto; } .swap .lbl { font-size: 26px; } }
+@media (prefers-reduced-motion: reduce) {
+  .swap.in .coin, .swap.in .tkt, .swap.in .shackle, .swap.in .lock rect:first-child, .swap.in .swap-track, .agent-ask.in li, .agent-ask.in .agent-head > svg, [data-reveal].in .shield-wrap, [data-reveal].in .shield-art .tick { animation: none; }
+  .swap .tkt { opacity: 0; }
+}

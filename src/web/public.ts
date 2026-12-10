@@ -36,7 +36,7 @@ const shieldArt = () => `<svg class="shield-art" viewBox="0 0 200 220" aria-hidd
   <path d="M95 8l78 28v62c0 55-38 92-78 108C55 190 17 153 17 98V36z" fill="url(#sg)"/>
   <path d="M95 22l64 23v53c0 46-31 77-64 91-33-14-64-45-64-91V45z" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="3"/>
   <path transform="translate(95 100) scale(2.6) translate(-12 -12)" d="M12 1c1.2 7.4 3.6 9.8 11 11-7.4 1.2-9.8 3.6-11 11-1.2-7.4-3.6-9.8-11-11 7.4-1.2 9.8-3.6 11-11z" fill="#141414"/>
-  <circle cx="160" cy="170" r="32" fill="#141414" stroke="#fff" stroke-width="5"/><path d="M146 170l10 10 19-20" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <g class="tick"><circle cx="160" cy="170" r="32" fill="#141414" stroke="#fff" stroke-width="5"/><path d="M146 170l10 10 19-20" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
 </svg>`;
 
 const verifyForm = (value = "") => `<form class="verify-form" data-verify><span>${icon("search")}</span><input name="q" placeholder="Enter a drop link or ID" value="${esc(value)}" aria-label="Drop link or ID"><button class="btn dark">Verify</button></form>
@@ -51,8 +51,27 @@ const agentPitch = () => `<p class="lead">Describe your event in one message. St
     <li>${icon("checkCircle", 16)} Ends sales or runs the draw on time, and refunds everyone who doesn't get a ticket</li>
     <li>${icon("checkCircle", 16)} Reminds buyers to claim, logs every step, and sends you a final report</li></ul>
   <p class="muted small">You check the draft and press Publish. Stubb never publishes, sets fees or moves money on its own.</p>`;
-const agentCard = () => `<div class="card pad agent-ask"><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small">"Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"</p></div></div>
-  <ul class="agent-lines"><li>Event: Owambe at Eko Hotel</li><li>Mon 28 Dec, 6:00 pm · Eko Hotel, Lagos</li><li>300 tickets at ₦15,000 · first come, first served</li><li>Owambe ticket design · aso-ebi gold and purple</li></ul></div>`;
+const agentCard = () => `<div class="card pad agent-ask" data-anim><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small type" data-type="&quot;Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000&quot;">"Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"</p></div></div>
+  <ul class="agent-lines">${["Event: Owambe at Eko Hotel", "Mon 28 Dec, 6:00 pm · Eko Hotel, Lagos", "300 tickets at ₦15,000 · first come, first served", "Owambe ticket design · aso-ebi gold and purple"].map((x, i) => `<li style="--n:${i}">${x}</li>`).join("")}</ul></div>`;
+
+/** The core idea as a moving picture: the fan's coin goes into the lock; then the ticket and the payment change hands together. */
+const swapFlow = () => `<div class="card pad swap" data-anim><svg viewBox="0 0 1000 230" role="img" aria-label="The fan's payment is locked on Fiber; the fan's ticket and the organizer's payment are released together">
+  <path class="swap-track" d="M170 115H430M570 115H830"/>
+  <g class="node" transform="translate(60 60)"><rect width="110" height="110" rx="22"/><circle cx="55" cy="44" r="18" fill="#141414"/><path d="M27 92c4-16 16-24 28-24s24 8 28 24" fill="#141414"/></g>
+  <text class="lbl" x="115" y="200">Fan</text>
+  <g class="node lock" transform="translate(440 50)"><rect width="120" height="130" rx="24"/><path class="shackle" d="M38 58V40a22 22 0 0 1 44 0v18" fill="none" stroke="#141414" stroke-width="9" stroke-linecap="round"/><rect x="26" y="58" width="68" height="52" rx="10" fill="#141414"/><circle cx="60" cy="82" r="7" fill="#FFC21A"/></g>
+  <text class="lbl" x="500" y="212">Locked on Fiber</text>
+  <g class="node" transform="translate(830 60)"><rect width="110" height="110" rx="22"/><path d="M28 86V48l27-18 27 18v38z" fill="#141414"/><rect x="47" y="62" width="16" height="24" fill="#FFC21A"/></g>
+  <text class="lbl" x="885" y="200">Organizer</text>
+  <g class="coin"><circle r="20" fill="#FFC21A" stroke="#141414" stroke-width="3"/><text y="7" text-anchor="middle" font-size="20" font-weight="800" fill="#141414">$</text></g>
+  <g class="tkt"><path d="M-30-16h60v10a6 6 0 0 0 0 12v10h-60v-10a6 6 0 0 0 0-12z" fill="#FFC21A" stroke="#141414" stroke-width="3"/><path d="M8-16v32" stroke="#141414" stroke-width="2" stroke-dasharray="3 3"/></g>
+</svg><p class="swap-cap"><b>One secret opens both.</b> The fan's ticket and the organizer's payment are released in the same move, so nobody goes first.</p></div>`;
+
+/** What the fee comes to on one sale, as two bars that grow into place. */
+const feeBars = () => `<div class="fee-bars" data-anim><p class="muted small">500 tickets at ₦20,000</p>
+  <div class="fee-row"><span>Usual platforms</span><div class="bar-track"><i style="--w:100%"></i></div><b>₦850,000</b></div>
+  <div class="fee-row stubb"><span>Stubb</span><div class="bar-track"><i style="--w:23.5%"></i></div><b>₦200,000</b></div>
+  <p class="muted small">Buyers add the 3% guarantee, or you cover it.</p></div>`;
 
 async function dropCard(d: PublicDrop | undefined): Promise<string> {
   if (!d) return `<div class="drop-card">${empty("No live drops right now", "Be the first: create a drop in a few minutes.", `<a class="btn yellow" href="/app/create">Create a drop</a>`)}</div>`;
@@ -136,6 +155,7 @@ export async function landing() {
 
   <section data-reveal class="panel" id="how"><div class="wrap">
     <div class="panel-head"><div><h2>Four steps. Nobody pays first.</h2><p class="lead">Your payment and your ticket change hands in one move: the secret that opens your ticket is the only thing that releases the organizer's money.</p></div><a class="btn yellow" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div>
+    ${swapFlow()}
     ${stepsRow()}
   </div></section>
 
@@ -151,7 +171,7 @@ export async function landing() {
 
   <section data-reveal class="panel split"><div class="wrap two">
     <div><h2>Run your event.<br>Keep more.</h2><p class="lead">Sell to people who have never heard of you. They don't have to trust you, and you keep more from every sale.</p>
-      <p class="fee-example">500 tickets at ₦20,000: Stubb's fee is <b>₦200,000</b>, against about <b>₦850,000</b> on usual platforms. Buyers add the 3% guarantee, or you cover it.</p>
+      ${feeBars()}
       <a class="btn yellow" href="/organizers">View pricing ${icon("arrow", 16)}</a></div>
     <div>${benefits()}</div>
   </div><div class="wrap">${blackBar()}</div></section>
@@ -173,7 +193,7 @@ export async function landing() {
 
   <section data-reveal class="panel split"><div class="wrap two">
     <div><h2>Check a draw.<br>Build trust.</h2><p class="lead">For drops that will sell out, a draw no one can rig, not even us, picks who gets in. Enter a drop to see the proof and recompute it yourself.</p>${verifyForm()}</div>
-    <div class="center">${shieldArt()}</div>
+    <div class="center"><span class="shield-wrap">${shieldArt()}</span></div>
   </div></section>
 
   <section data-reveal class="panel"><div class="wrap narrow"><h2 class="center-t">Questions</h2>${faq()}</div></section>
@@ -235,6 +255,7 @@ export function howItWorks() {
       <p>When entries close, the list of entries is frozen. The draw then mixes the seed with a Bitcoin block mined after the close, which no one can predict or choose. Same inputs, same winners: anyone can recompute the result and check it.</p>
       <a class="btn outline" href="/verify">Verify a draw</a></div>
     <div class="card pad"><ol class="numbered"><li>Seed locked in at the start</li><li>Entry list frozen at close</li><li>A later Bitcoin block mixed in</li><li>Winners anyone can recompute</li></ol></div></div></section>`);
+  motion();
 }
 
 // ---------- for organizers ----------
@@ -260,6 +281,7 @@ export async function organizers() {
     <div><h2>Tell Stubb. It runs the sale.</h2>${agentPitch()}
       <p class="muted small">Coming soon: venues, vendors and stays for your guests.</p></div>
     <div>${agentCard()}<a class="btn yellow sm mt" href="/app/create">Try it ${icon("arrow", 14)}</a></div></div></section>`);
+  motion();
   const form = document.getElementById("calc") as HTMLFormElement;
   const update = () => {
     const f = new FormData(form);
@@ -329,7 +351,7 @@ export async function verify(_p: string[], q: URLSearchParams) {
   root().innerHTML = publicPage("/verify", `
   <section class="page-hero"><div class="wrap two">
     <div><h1>Check a draw.<br>Build trust.</h1><p class="lead">Enter a drop link or ID to check its result and see the proof.</p>${verifyForm(id)}</div>
-    <div class="center">${shieldArt()}</div></div></section>
+    <div class="center"><span class="shield-wrap">${shieldArt()}</span></div></div></section>
   <section class="panel"><div class="wrap narrow" id="receipt">${id ? loading("Checking the draw…") : ""}</div></section>
   <section class="panel"><div class="wrap narrow" id="finished"></div></section>`);
   bindVerify();

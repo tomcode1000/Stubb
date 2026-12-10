@@ -43,7 +43,7 @@ export function heroTicket(): string {
  *  Without JS, or with "reduce motion" on, everything simply shows. */
 export function motion(scope: ParentNode = document) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const els = Array.from(scope.querySelectorAll<HTMLElement>("[data-reveal], [data-count], .deck"));
+  const els = Array.from(scope.querySelectorAll<HTMLElement>("[data-reveal], [data-count], [data-anim], .deck"));
   if (reduce || !("IntersectionObserver" in window)) return els.forEach((e) => e.classList.add("in"));
   const io = new IntersectionObserver((seen) => {
     for (const s of seen) {
@@ -51,6 +51,13 @@ export function motion(scope: ParentNode = document) {
       const el = s.target as HTMLElement;
       el.classList.add("in");
       io.unobserve(el);
+      el.querySelectorAll<HTMLElement>("[data-type]").forEach((t) => {
+        const full = t.dataset.type!;
+        let n = 0;
+        const step = () => { t.textContent = full.slice(0, ++n); if (n < full.length) setTimeout(step, 28); };
+        t.textContent = "";
+        step();
+      });
       const to = Number(el.dataset.count);
       if (el.dataset.count && Number.isFinite(to)) {
         const t0 = performance.now(), suffix = el.dataset.suffix ?? "";
