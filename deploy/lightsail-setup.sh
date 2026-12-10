@@ -29,7 +29,7 @@ if ! command -v caddy >/dev/null; then
   sudo apt-get install -y caddy
 fi
 command -v git >/dev/null || sudo apt-get install -y git
-command -v docker >/dev/null || sudo apt-get install -y docker.io
+command -v docker >/dev/null || { sudo apt-get update && sudo apt-get install -y --fix-missing docker.io; }
 sudo systemctl enable --now docker
 id -nG "$USER" | grep -qw docker || sudo usermod -aG docker "$USER"
 
