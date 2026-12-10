@@ -2,7 +2,7 @@
 import { verifyDraw } from "../drop/verify.js";
 import { api, currency, esc, explorer, left, local, me, money, saveOrganizerKey, setVaultKey, syncVault, usdt, VAULT_SALT, when, type PublicDrop } from "./lib.js";
 import { go, root } from "./router.js";
-import { empty, failed, heroTicket, icon, loading, logo, phaseChip, publicPage, star, toast } from "./ui.js";
+import { empty, failed, heroTicket, icon, loading, logo, motion, phaseChip, publicPage, star, toast } from "./ui.js";
 
 const KIND_LABEL: Record<string, string> = { party: "Party", owambe: "Owambe", rave: "Rave", concert: "Concert", jazz: "Jazz", conference: "Conference" };
 export const kindLabel = (k: string) => KIND_LABEL[k] ?? k;
@@ -81,6 +81,22 @@ const faq = () => `<div class="faq">${[
   ["Is this real money?", "Not yet. Stubb runs on public test networks: payments use test USDT and test CKB, so nothing you try here costs real money."],
 ].map(([q, a]) => `<details><summary>${q}${icon("down")}</summary><p>${a}</p></details>`).join("")}</div>`;
 
+/** Six ticket designs, one per event kind, fanned out like a hand of cards. The live drop's own ticket goes in front. */
+const SAMPLES: [string, string, string, string][] = [
+  ["party", "Detty Beach Night", "Landmark Beach, Lagos", "Sat 20 Dec, 8:00 pm"],
+  ["owambe", "Owambe at Eko", "Eko Hotel, Lagos", "Sun 28 Dec, 6:00 pm"],
+  ["rave", "Afro Rave Accra", "Labadi Beach, Accra", "Fri 26 Dec, 10:00 pm"],
+  ["jazz", "Jazz on the Island", "Terra Kulture, Lagos", "Thu 18 Dec, 7:00 pm"],
+  ["conference", "Fiber Builders Day", "iHub, Nairobi", "Tue 13 Jan, 9:00 am"],
+  ["concert", "Lekki Live Sessions", "Lekki Arena, Lagos", "Sat 3 Jan, 7:00 pm"],
+];
+const sampleTicket = ([kind, name, venue, date]: [string, string, string, string]) => `/api/preview.svg?${new URLSearchParams({ kind, name, venue, date, price: "15 USDT" })}`;
+function deck(live: PublicDrop | undefined): string {
+  const cards = SAMPLES.filter(([k]) => k !== live?.kind).slice(0, live ? 5 : 6).map((s) => `<img class="tix" src="${sampleTicket(s)}" alt="" loading="lazy">`);
+  if (live) cards.push(`<a href="/d/${esc(live.id)}" aria-label="${esc(live.name)}">${ticketImg(live.id)}<span class="live">${icon("zap", 14)} Live</span></a>`);
+  return `<div class="deck">${cards.map((c, i) => `<div class="deck-card" style="--i:${i - (cards.length - 1) / 2}">${c}</div>`).join("")}</div>`;
+}
+
 /** "Our promise" to buyers, in the same list style as the organizer benefits. */
 const promise = () => `<div class="benefits">${[
   ["lock", "The price is fixed before anyone pays", "In USDT, when the drop is published, so every buyer pays the same."],
@@ -101,69 +117,71 @@ export async function landing() {
   <section class="hero"><div class="wrap hero-grid">
     <div class="hero-copy">
       <span class="chip green"><i></i>Live on Fiber testnet</span>
-      <h1>Get a ticket or <br><span class="gold">get your money back.</span></h1>
-      <p class="lead">Buy from any organizer, even one you've never heard of. Pay in USDT or CKB, and your money is locked, not sent. The moment you claim your ticket, the organizer is paid. No ticket, and every coin comes back on its own.</p>
-      <div class="ctas"><a class="btn yellow lg" href="/explore">Explore drops ${icon("arrow")}</a><a class="btn outline lg" href="/app/create">Create a drop</a></div>
-      <ul class="hero-points"><li>${icon("checkCircle", 16)} Tickets that can't be faked</li><li>${icon("checkCircle", 16)} Refunds that run themselves</li><li>${icon("checkCircle", 16)} 2% for organizers, not 8%</li></ul>
+      <h1>Your event's ticket office. <br><span class="gold">2% a ticket.</span></h1>
+      <p class="lead">Tickets that can't be faked, payments that can't bounce, and refunds that run themselves. Tell Stubb about your event in one message and it sets up the sale. Fans pay in USDT or CKB, and you're paid the moment each fan claims their ticket. No ticket, and they get every coin back.</p>
+      <div class="ctas"><a class="btn yellow lg" href="/app/create">Sell your tickets ${icon("arrow")}</a><a class="btn outline lg" href="/explore">Find an event</a></div>
+      <div class="hero-pills">${[["#how", "First come, first served"], ["/verify", "Fair draws"], ["#pay", "USDT or CKB"], ["/organizers", "Promoter links"]].map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</div>
     </div>
-    <div class="hero-art"><div class="arc"></div><div class="ring"></div>${star("spark")}${heroTicket()}</div>
+    <div class="hero-art"><div class="arc"></div><div class="ring"></div>${star("spark")}${star("spark two")}${heroTicket()}</div>
   </div></section>
+  <section class="built-band"><div class="wrap built-on"><span>Built on</span><b>Fiber Network</b><b>Nervos CKB</b><b>Spore</b><b>BNB Smart Chain</b><b>DeepSeek</b></div></section>
 
   <section class="problem"><div class="wrap"><p>Fake tickets and fake bank alerts happen for one reason: someone has to pay first and hope. <b>With Stubb, nobody does.</b></p></div></section>
 
-  <section class="panel why"><div class="wrap">
+  <section data-reveal class="panel why"><div class="wrap">
     <div class="panel-head"><div><h2>Why we built Stubb</h2><p class="lead">It keeps happening, on both sides of the sale.</p></div></div>
     <div class="why-grid">${WHY.map(([where, fact, srcs]) => `<article class="card pad why-card"><span class="why-where">${where}</span><p>${fact}</p><span class="why-src">${srcs.map(([src, href]) => `<a class="ul small" href="${href}" target="_blank" rel="noopener noreferrer">${src} ${icon("external", 12)}</a>`).join("")}</span></article>`).join("")}</div>
     <p class="why-end">Fans get fake tickets. Organizers get fake payments. Both happen because someone has to pay first. <b>Stubb takes that step away.</b></p>
   </div></section>
 
-  <section class="panel" id="how"><div class="wrap">
+  <section data-reveal class="panel" id="how"><div class="wrap">
     <div class="panel-head"><div><h2>Four steps. Nobody pays first.</h2><p class="lead">Your payment and your ticket change hands in one move: the secret that opens your ticket is the only thing that releases the organizer's money.</p></div><a class="btn yellow" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div>
     ${stepsRow()}
   </div></section>
 
-  <section class="panel split"><div class="wrap two">
+  <section data-reveal class="panel split" id="pay"><div class="wrap two">
     <div><h2>Pay your way.</h2><p class="lead">USDT or CKB, whichever you hold. If there's no ticket for you, all of it comes back.</p>${payWays()}</div>
     <div class="card pad"><h3>Our promise</h3>${promise()}</div>
   </div></section>
 
-  <section class="panel split"><div class="wrap two">
-    <div><h2>Drops open now</h2><p class="lead">A drop is a ticket sale with a set number of tickets. Buy into one, and you get a ticket or your money back.</p><a class="btn yellow" href="/explore">Browse drops ${icon("arrow", 16)}</a><p class="interest" id="interest"></p></div>
-    <div id="featured">${loading()}</div>
+  <section data-reveal class="panel split"><div class="wrap two">
+    <div><h2>Drops open now</h2><p class="lead">A drop is a ticket sale with a set number of tickets. Buy into one, and you get a ticket or your money back. Six designs, one for every kind of night.</p><a class="btn yellow" href="/explore">Browse drops ${icon("arrow", 16)}</a><p class="interest" id="interest"></p></div>
+    <div id="featured">${deck(undefined)}</div>
   </div></section>
 
-  <section class="panel split"><div class="wrap two">
+  <section data-reveal class="panel split"><div class="wrap two">
     <div><h2>Run your event.<br>Keep more.</h2><p class="lead">Sell to people who have never heard of you. They don't have to trust you, and you keep more from every sale.</p>
       <p class="fee-example">500 tickets at ₦20,000: Stubb's fee is <b>₦200,000</b>, against about <b>₦850,000</b> on usual platforms. Buyers add the 3% guarantee, or you cover it.</p>
       <a class="btn yellow" href="/organizers">View pricing ${icon("arrow", 16)}</a></div>
     <div>${benefits()}</div>
   </div><div class="wrap">${blackBar()}</div></section>
 
-  <section class="panel split"><div class="wrap two">
+  <section data-reveal class="panel split"><div class="wrap two">
     <div><h2>An AI runs the sale.<br>The lock keeps the money honest.</h2>${agentPitch()}<a class="btn yellow" href="/app/create">Try it ${icon("arrow", 16)}</a></div>
     <div>${agentCard()}</div>
   </div></section>
 
-  <section class="panel split"><div class="wrap two">
+  <section data-reveal class="panel split"><div class="wrap two">
     <div><h2>Every money path, run in public.</h2><p class="lead">We haven't sold to the public yet. What we have done: run whole drops on public test networks, with every payment, refund and ticket linked so anyone can check it.</p>
       <a class="btn yellow" href="https://github.com/tomcode1000/fairlock/blob/main/docs/PROOFS.md" target="_blank" rel="noopener noreferrer">See the proofs ${icon("arrow", 16)}</a></div>
     <div class="benefits">${[
-      ["checkCircle", "13 proofs recorded", "Each with its raw results, and explorer links for every testnet step."],
-      ["refresh", "500 payments refunded within 41 seconds", "Every coin back, on a local Fiber network."],
-      ["shield", "362 tests", "On every rule, money path and failure path, run on every change."],
+      ["checkCircle", `<span data-count="13">13</span> proofs recorded`, "Each with its raw results, and explorer links for every testnet step."],
+      ["refresh", `<span data-count="500">500</span> payments refunded within 41 seconds`, "Every coin back, on a local Fiber network."],
+      ["shield", `<span data-count="362">362</span> tests`, "On every rule, money path and failure path, run on every change."],
     ].map(([ic, t, x]) => `<div class="benefit">${icon(ic as never, 22)}<div><b>${t}</b><span>${x}</span></div></div>`).join("")}</div>
   </div></section>
 
-  <section class="panel split"><div class="wrap two">
+  <section data-reveal class="panel split"><div class="wrap two">
     <div><h2>Check a draw.<br>Build trust.</h2><p class="lead">For drops that will sell out, a draw no one can rig, not even us, picks who gets in. Enter a drop to see the proof and recompute it yourself.</p>${verifyForm()}</div>
     <div class="center">${shieldArt()}</div>
   </div></section>
 
-  <section class="panel"><div class="wrap narrow"><h2 class="center-t">Questions</h2>${faq()}</div></section>
-  <section class="closing"><div class="wrap"><h2>What are you selling tickets for?</h2>
+  <section data-reveal class="panel"><div class="wrap narrow"><h2 class="center-t">Questions</h2>${faq()}</div></section>
+  <section data-reveal class="closing"><div class="wrap"><h2>What are you selling tickets for?</h2>
     <p>Say it in one sentence. Stubb drafts the sale; you check it and publish.</p>
     <form class="start-box" id="start"><textarea id="start-msg" maxlength="600" rows="2" aria-label="Your event in one sentence" placeholder="Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"></textarea><button class="btn yellow lg">Draft my sale ${icon("arrow")}</button></form></div></section>`);
   bindVerify();
+  motion();
   document.getElementById("start")!.onsubmit = (ev) => {
     ev.preventDefault();
     const msg = (document.getElementById("start-msg") as HTMLTextAreaElement).value.trim();
@@ -173,7 +191,8 @@ export async function landing() {
   try {
     const drops = await api<PublicDrop[]>("/drops");
     const live = drops.filter((d) => d.phase === "open").sort((a, b) => b.entries - a.entries)[0] ?? drops[0];
-    document.getElementById("featured")!.innerHTML = await dropCard(live);
+    document.getElementById("featured")!.innerHTML = deck(live);
+    motion(document.getElementById("featured")!);
     if (live?.mode === "instant" && live.sold) document.getElementById("interest")!.innerHTML = `${icon("ticket", 16)} ${live.sold.toLocaleString()} ${live.sold === 1 ? "ticket" : "tickets"} sold for ${esc(live.name)}, ${(live.left ?? 0).toLocaleString()} left`;
     else if (live?.mode !== "instant" && live?.entries) document.getElementById("interest")!.innerHTML = `${icon("users", 16)} ${live.entries.toLocaleString()} ${live.entries === 1 ? "person has" : "people have"} entered ${esc(live.name)}`;
   } catch (e) {

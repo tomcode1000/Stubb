@@ -22,7 +22,7 @@ export function heroTicket(): string {
     const w = [2, 1, 3, 1, 2, 4, 1, 2][i % 8]!;
     return `<rect x="${i * 5}" y="0" width="${w}" height="20" />`;
   }).join("");
-  return `<svg class="hero-ticket" viewBox="-10 -10 ${W + 20} ${H + 20}" role="img" aria-label="A Stubb ticket: real ticket, real chance">
+  return `<svg class="hero-ticket" viewBox="-10 -10 ${W + 20} ${H + 20}" role="img" aria-label="A Stubb ticket: real ticket, or your money back">
   <defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD84D"/><stop offset="1" stop-color="#FFB703"/></linearGradient></defs>
   <path d="M0 0H${W}${right}H0${leftSide}Z" fill="url(#tg)"/>
   <rect x="22" y="18" width="${W - 44}" height="${H - 36}" rx="10" fill="none" stroke="#8a5a00" stroke-opacity=".35" stroke-dasharray="5 5"/>
@@ -37,6 +37,34 @@ export function heroTicket(): string {
   <path transform="translate(${W * 0.78} ${H / 2}) scale(2.6) translate(-12 -12)" d="M12 1c1.2 7.4 3.6 9.8 11 11-7.4 1.2-9.8 3.6-11 11-1.2-7.4-3.6-9.8-11-11 7.4-1.2 9.8-3.6 11-11z" fill="#141414"/>
   <g transform="translate(${W - 34} 34) rotate(90)" fill="#141414">${bars}</g>
 </svg>`;
+}
+
+/** Scroll effects for a page: sections fade up as they come into view, numbers count up once.
+ *  Without JS, or with "reduce motion" on, everything simply shows. */
+export function motion(scope: ParentNode = document) {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const els = Array.from(scope.querySelectorAll<HTMLElement>("[data-reveal], [data-count], .deck"));
+  if (reduce || !("IntersectionObserver" in window)) return els.forEach((e) => e.classList.add("in"));
+  const io = new IntersectionObserver((seen) => {
+    for (const s of seen) {
+      if (!s.isIntersecting) continue;
+      const el = s.target as HTMLElement;
+      el.classList.add("in");
+      io.unobserve(el);
+      const to = Number(el.dataset.count);
+      if (el.dataset.count && Number.isFinite(to)) {
+        const t0 = performance.now(), suffix = el.dataset.suffix ?? "";
+        const tick = (t: number) => {
+          const k = Math.min(1, (t - t0) / 1200), v = Math.round(to * (1 - Math.pow(1 - k, 3)));
+          el.textContent = `${v.toLocaleString()}${suffix}`;
+          if (k < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }
+    }
+  }, { threshold: 0.18 });
+  document.documentElement.classList.add("motion");
+  els.forEach((e) => io.observe(e));
 }
 
 // ---------- icons (24px stroke icons) ----------
