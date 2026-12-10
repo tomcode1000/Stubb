@@ -5,6 +5,8 @@ import { go, root } from "./router.js";
 import { icon, notFound, publicPage } from "./ui.js";
 
 type Group = "Buyers" | "Organizers" | "Developers";
+/** The repo, for links to code and proofs. */
+const G = "https://github.com/tomcode1000/fairlock/blob/main";
 interface Article { slug: string; group: Group; title: string; summary: string; intro: string; sections: [id: string, heading: string, html: string][] }
 
 const A: Article[] = [
@@ -72,6 +74,30 @@ const A: Article[] = [
     ],
   },
   {
+    slug: "under-the-hood", group: "Developers", title: "How Stubb uses Fiber and CKB", summary: "The one secret behind every ticket, step by step.",
+    intro: "Every ticket and every payment hangs on one secret that only the buyer has. This is how Fiber, CKB and the other chains use it.",
+    sections: [
+      ["idea", "The one idea", `<p>The buyer's browser makes a random secret. Its sha256 fingerprint (the <b>payment hash</b>) is the only thing anyone else sees. Three locks are tied to that one hash:</p><ul><li><b>The payment</b>: a Fiber hold invoice on the organizer's node. The money is held in the channel, not sent.</li><li><b>The ticket</b>: a Spore item on CKB under Stubb's lock, which opens to the buyer only with the secret.</li><li><b>The USDT</b>, when paying with USDT: a lock on BNB Smart Chain that opens to the hub only with the secret.</li></ul><p>Claiming the ticket on CKB reveals the secret on chain. The organizer settles the held Fiber payment with that same secret, so they are paid at the moment the buyer gets the ticket: never before, and never without it. Stubb never has the secret before the buyer uses it, so it can't move the money.</p>`],
+      ["flow", "A sale, step by step", `<table><tr><th>Step</th><th>What happens</th><th>Where</th></tr>${[
+        ["1. Pay", "The organizer's node issues a hold invoice for the buyer's payment hash. The payment arrives and waits as <i>held</i>.", "Fiber"],
+        ["2. Ticket", "First come, first served: the ticket is minted at once. Draw: when entries close, the winners are picked and their tickets minted.", "CKB (Spore)"],
+        ["3. Claim", "The buyer moves the ticket to their own key, which puts the secret on chain.", "CKB"],
+        ["4. Settle", "The organizer's node settles the held invoice with that secret. The organizer is paid.", "Fiber"],
+        ["5. Refund", "Not picked, not claimed in time, or the sale cancelled: the held invoice is cancelled and the money goes back in about 0.2 s. An unclaimed ticket returns to the organizer after its timeout.", "Fiber, CKB"],
+        ["6. Door", "At check in the ticket is destroyed and its CKB goes back to the organizer, so an attended ticket costs 0.001 CKB.", "CKB"],
+      ].map(([a, b, c]) => `<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td></tr>`).join("")}</table>`],
+      ["fiber", "The Fiber calls", `<p>Stubb talks to Fiber 0.10.1 over its JSON RPC with a small typed client (<a href="${G}/src/fiber/rpc.ts" target="_blank" rel="noopener">src/fiber/rpc.ts</a>):</p><table><tr><th>Call</th><th>Used for</th></tr>${[
+        ["new_invoice", "A hold invoice on the buyer's payment hash (no preimage given, so the node can't settle it alone)"], ["get_invoice", "Is the payment held yet?"],
+        ["settle_invoice", "Pay the organizer with the secret the claim revealed"], ["cancel_invoice", "Refund: release the hold back to the buyer"],
+        ["send_payment / get_payment", "The hub pays an organizer's hold invoice for a USDT or CKB buyer"], ["node_info", "Checks each node is up when the server starts"],
+      ].map(([a, b]) => `<tr><td><code>${a}</code></td><td>${b}</td></tr>`).join("")}</table><p>Measured limits: a hold lasts from 2 h 40 min to 328 h through one hub, and a channel holds 64 open payments at once. Stubb's rules keep every sale inside them.</p>`],
+      ["ckb", "The ticket on CKB", `<p>Each ticket is a <b>Spore</b> item that stores a small record: the drop, the ticket number and a fingerprint of its design. It sits under Stubb's ticket lock, a Rust script for CKB VM (<a href="${G}/contracts/ckb" target="_blank" rel="noopener">contracts/ckb</a>) with two ways to open:</p><ul><li><b>Claim:</b> the secret whose sha256 is the payment hash, and the ticket can only go to the buyer's own key. Binding the recipient matters: once the secret is public, the organizer must not be able to take the ticket with it.</li><li><b>Take back:</b> the organizer, only after the claim window has ended (CKB itself refuses it earlier).</li></ul><p>On the public CKB testnet the lock refused six attacks: a wrong secret, the ticket sent to an attacker or to the organizer, the ticket's type dropped, and two early take backs.</p>`],
+      ["pay", "Paying with USDT or CKB", `<p>USDT can't travel on Fiber, so a hub sits between the buyer and the organizer. The buyer locks USDT on BNB Smart Chain in Boltz's open source swap contract under the same payment hash, from a wallet or by sending to a deposit address from an exchange. The hub then pays the organizer's hold invoice from its own funds. It can only take the USDT with the secret, which it learns only when the organizer is paid. If it won't refund a buyer who wasn't picked, the buyer takes the USDT back alone after a timelock that always outlasts the Fiber hold. Paying in CKB works the same way, with the lock on CKB itself.</p>`],
+      ["draw", "The draw", `<p>A seed is committed when the drop is created, the entry list is frozen at close, and the first Bitcoin block mined after the close is mixed in. Nobody can pick it, and anyone can recompute it on the <a href="/verify">Verify page</a>.</p>`],
+      ["status", "What runs where", `<ul><li><b>Live on public testnets:</b> Fiber testnet payments, Spore tickets and the ticket lock on CKB testnet, USDT on BNB Smart Chain testnet.</li><li><b>Test money only:</b> test USDT and test CKB. Organizers are paid in CKB on testnet; RUSD payouts are the mainnet design, because the testnet RUSD faucet is down.</li><li><b>Run by Stubb in this demo:</b> the hub and the organizer's Fiber node. In production organizers connect their own node.</li></ul><p>Every claim has a recorded run: see <a href="${G}/docs/PROOFS.md" target="_blank" rel="noopener">PROOFS.md</a>.</p>`],
+    ],
+  },
+  {
     slug: "verify-a-draw", group: "Developers", title: "Verify a draw yourself", summary: "Learn how to check results.",
     intro: "Three checks, in your browser or on your own machine.",
     sections: [
@@ -87,17 +113,19 @@ npm run verify:draw -- path/to/draw-record.json</code></pre>`],
     sections: [
       ["routes", "Routes", `<table><tr><th>Route</th><th>What it does</th></tr>${[
         ["POST /api/drops", "Create a drop; returns the organizer key once"], ["GET /api/drops", "Every drop, public view"], ["GET /api/drops/:id", "One drop, public view"],
-        ["POST /api/drops/:id/entries", "Enter: wallet, address or ckb"], ["GET /api/entries/:hash", "An entry's status"], ["POST /api/entries/:hash/claim", "Claim a won ticket with the buyer's secret"],
-        ["POST /api/entries/:hash/door", "Prepare the door check for the holder to sign"], ["POST /api/drops/:id/close", "Organizer: freeze the entry list"], ["POST /api/drops/:id/draw", "Organizer: draw"],
-        ["GET /api/drops/:id/manage", "Organizer: entries, log and report"], ["POST /api/drops/:id/checkin", "Organizer: admit a door code"],
-      ].map(([r, w]) => `<tr><td><code>${r}</code></td><td>${w}</td></tr>`).join("")}</table><p>Organizer routes need <code>Authorization: Bearer &lt;organizer key&gt;</code>.</p>`],
+        ["POST /api/drops/:id/entries", "Enter: pay USDT from a wallet or to an address, or pay in CKB"], ["GET /api/entries/:hash", "An entry's status"], ["POST /api/ckb/lock", "The CKB lock for the buyer's own key (where the ticket goes)"],
+        ["POST /api/entries/:hash/claim", "Claim a ticket with the buyer's secret"], ["POST /api/entries/:hash/door", "Prepare the door check for the holder to sign"], ["GET /api/rates/:currency", "Local currency per USDT, with the rate's time"],
+        ["POST /api/drops/:id/close", "Organizer: freeze the entry list"], ["POST /api/drops/:id/draw", "Organizer: draw with a Bitcoin block from after the close"], ["GET /api/drops/:id/manage", "Organizer: entries, log, report and the agent's feed"],
+        ["GET /api/drops/:id/report", "Organizer: earnings, promoters and fees"], ["POST /api/drops/:id/checkin", "Organizer or gate staff: admit a door code"], ["POST /api/agent/draft", "Signed in: the Stubb agent drafts a drop from one message (never publishes)"],
+        ["POST /api/auth/register/options", "Passkey sign up (then /verify); login works the same way"], ["GET /api/me", "The signed in account"],
+      ].map(([r, w]) => `<tr><td><code>${r}</code></td><td>${w}</td></tr>`).join("")}</table><p>Organizer routes take the owner's passkey session or <code>Authorization: Bearer &lt;organizer key&gt;</code>. Every write must be JSON.</p>`],
       ["example", "Example", `<pre><code>curl -X POST /api/drops -H 'content-type: application/json' \\
   -d '{"name":"Detty Beach Night","kind":"party","priceUsdt":"14.77","tickets":500,"entryWindowMinutes":1440}'</code></pre>`],
       ["proofs", "Proofs", `<p>Every claim is backed by a run on testnet; see <a href="https://github.com/tomcode1000/fairlock/blob/main/docs/PROOFS.md" target="_blank" rel="noopener">PROOFS.md</a>.</p>`],
     ],
   },
 ];
-const POPULAR = ["how-the-draw-works", "ticket-or-refund", "organizer-guide"];
+const POPULAR = ["how-the-draw-works", "ticket-or-refund", "organizer-guide", "under-the-hood"];
 const GROUPS: Group[] = ["Buyers", "Organizers", "Developers"];
 
 export function docsHome(_p: string[], q: URLSearchParams) {

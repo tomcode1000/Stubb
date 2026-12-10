@@ -4,7 +4,7 @@ import {
 } from "../src/agent/agent.js";
 import type { Chat } from "../src/studio/design.js";
 
-const HOUR = 3_600_000, DAY = 24 * HOUR;
+const HOUR = 3_600_000;
 const NOW = Date.UTC(2026, 11, 10, 12, 0); // 10 Dec 2026, 12:00 UTC
 const LAGOS = 60; // UTC+1
 

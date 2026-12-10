@@ -796,3 +796,4 @@ textarea:focus { border-color: var(--yellow-2); box-shadow: 0 0 0 3px rgba(255, 
   .closing-scene { height: 70%; }
 }
 @media (prefers-reduced-motion: reduce) { .hero-scene img, .closing.in .closing-scene { animation: none; } }
+.built-on a { font-size: 14px; font-weight: 700; color: var(--ink); }

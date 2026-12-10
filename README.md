@@ -63,6 +63,30 @@ Every claim below links to evidence you can check yourself. Live = public testne
 
 ## How it uses Fiber
 
+One secret, made in the buyer's browser, ties the payment and the ticket together. Its sha256 (the
+payment hash) is the only thing anyone else sees until the buyer claims.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Buyer (browser)
+    participant F as Fiber (hub -> organizer)
+    participant S as Stubb server
+    participant C as CKB L1
+    B->>B: make secret s, H = sha256(s)
+    S->>F: organizer node: new_invoice(H), a hold invoice
+    B->>F: pay it (USDT via the hub, or CKB): held, not sent
+    S->>C: mint the Spore ticket under the HTLC lock (H, buyer, organizer, timeout)
+    B->>C: claim: the lock opens only with s, and only to the buyer
+    S->>C: read s from the claim's witness
+    S->>F: settle_invoice(H, s): the organizer is paid
+    Note over F,C: Not picked, not claimed or cancelled: cancel_invoice(H) refunds the buyer,<br/>and after the timeout the unclaimed ticket goes back to the organizer
+```
+
+The Fiber JSON RPC calls Stubb makes ([src/fiber/rpc.ts](src/fiber/rpc.ts)): `new_invoice` (hold, no
+preimage), `get_invoice`, `settle_invoice`, `cancel_invoice`, and for the hub `send_payment` and
+`get_payment`. The same explanation for non-developers is on the site at `/docs/under-the-hood`.
+
 | Step | Fiber / CKB feature | Proven in |
 |---|---|---|
 | Pay | The buyer makes a secret; the organizer issues a **hold invoice** on its sha256. The money is held, not taken. First come, first served: the ticket is made as soon as the hold arrives. | [Proof 1](docs/PROOFS.md#proof-1-lock-then-cancel-or-settle) |
@@ -243,10 +267,16 @@ Stubb was called Fairlock until Dec 6 2026. Run records from before then
 
 | Path | What it is |
 |---|---|
-| [src/](src/) | Fiber client, buyer secrets, tranche bids, verifiable draw, ticket lock args |
+| [src/fiber/](src/fiber/) | Fiber JSON RPC client, buyer secrets |
+| [src/drop/](src/drop/) | The drop engine: sale rules, tranche bids, the verifiable draw, the Fiber port |
+| [src/ckb/](src/ckb/), [src/tickets/](src/tickets/) | Ticket lock args, Spore tickets on CKB testnet |
+| [src/hub/](src/hub/) | The hub: USDT locks on BSC, the deposit contract, CKB payments, refunds |
+| [src/gate/](src/gate/) | Door codes and check-in (the ticket's CKB back to the organizer) |
 | [src/agent/](src/agent/) | The Stubb agent: draft from a message, activity feed, claim reminders, final report |
-| [src/hub/](src/hub/) | The hub's USDT rules: which locks it accepts, refund signatures |
+| [src/studio/](src/studio/) | Ticket designs, AI background art and its allow-list |
+| [src/server/](src/server/), [src/web/](src/web/) | The API with background work, and the web app |
+| [src/money/](src/money/), [src/sim/](src/sim/) | Local currency rates; the fairness model used by the evaluation |
 | [contracts/ckb/](contracts/ckb/) | Ticket lock: rules (`htlc-logic`) and the on-chain binary (`htlc-lock`) |
+| [contracts/evm/](contracts/evm/) | The deposit contract for paying USDT by address |
 | [scripts/proofs/](scripts/proofs/) | The proofs (1–7, 9–14) |
-| [src/sim/](src/sim/) | Fairness model used by the evaluation |
 | [docs/](docs/) | [PROOFS](docs/PROOFS.md), [EVAL](docs/EVAL.md), [MATH](docs/MATH.md), [MARKET](docs/MARKET.md), [SECURITY](docs/SECURITY.md), [DECISIONS](docs/DECISIONS.md), [REFERENCES](docs/REFERENCES.md), [TESTS](docs/TESTS.md), [runs](docs/runs/) |

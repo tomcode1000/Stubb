@@ -143,7 +143,7 @@ export async function landing() {
     </div>
     <div class="hero-art"><div class="arc"></div><div class="ring"></div><figure class="hero-scene"><img src="/img/hero-gate.webp" width="900" height="900" alt="Guests walking through a giant golden ticket gate at a Lagos beach party" fetchpriority="high"></figure>${star("spark")}${star("spark two")}${heroTicket()}</div>
   </div></section>
-  <section class="built-band"><div class="wrap built-on"><span>Built on</span><b>Fiber Network</b><b>Nervos CKB</b><b>Spore</b><b>BNB Smart Chain</b><b>DeepSeek</b></div></section>
+  <section class="built-band"><div class="wrap built-on"><span>Built on</span><b>Fiber Network</b><b>Nervos CKB</b><b>Spore</b><b>BNB Smart Chain</b><b>DeepSeek</b><a class="ul" href="/docs/under-the-hood">How it fits together</a></div></section>
 
   <section class="problem"><div class="wrap"><p>Fake tickets and fake bank alerts happen for one reason: someone has to pay first and hope. <b>With Stubb, nobody does.</b></p></div></section>
 
@@ -254,7 +254,12 @@ export function howItWorks() {
     <div><h2>How the draw stays fair</h2><p>Most drops sell first come, first served. When an organizer expects to sell out, they choose a draw instead. When a draw drop is created, a secret seed is locked in and its fingerprint is published on the drop page. It can't be changed later without everyone seeing.</p>
       <p>When entries close, the list of entries is frozen. The draw then mixes the seed with a Bitcoin block mined after the close, which no one can predict or choose. Same inputs, same winners: anyone can recompute the result and check it.</p>
       <a class="btn outline" href="/verify">Verify a draw</a></div>
-    <div class="card pad"><ol class="numbered"><li>Seed locked in at the start</li><li>Entry list frozen at close</li><li>A later Bitcoin block mixed in</li><li>Winners anyone can recompute</li></ol></div></div></section>`);
+    <div class="card pad"><ol class="numbered"><li>Seed locked in at the start</li><li>Entry list frozen at close</li><li>A later Bitcoin block mixed in</li><li>Winners anyone can recompute</li></ol></div></div></section>
+  <section class="panel"><div class="wrap two">
+    <div><h2>Under the hood</h2><p>The payment is a <b>Fiber hold invoice</b>: held in a payment channel, not sent. The ticket is a <b>Spore item on CKB</b> under a lock that opens with the same secret. Your browser makes that secret, and claiming the ticket reveals it, which is exactly what lets the organizer collect.</p>
+      <p>Paying in USDT adds a third lock on BNB Smart Chain, tied to the same secret, so the hub that changes USDT into a Fiber payment can't keep it either.</p>
+      <a class="btn outline" href="/docs/under-the-hood">How Stubb uses Fiber and CKB</a></div>
+    <div class="card pad"><ol class="numbered"><li>Fiber holds the payment</li><li>CKB holds the ticket</li><li>One secret opens both</li><li>No secret, no money moves: it goes back</li></ol></div></div></section>`);
   motion();
 }
 
@@ -478,7 +483,7 @@ export function signIn(_p: string[], q: URLSearchParams) {
       }
       await syncVault();
       const m = await me();
-      go(asked?.startsWith("/") ? asked : m?.drops.length ? "/app" : "/tickets");
+      go(asked?.startsWith("/") && !asked.startsWith("//") ? asked : m?.drops.length ? "/app" : "/tickets");
     } catch (e) {
       const msg = (e as Error).name === "NotAllowedError" ? "The passkey request was cancelled" : (e as Error).message;
       toast(msg, "err");

@@ -24,7 +24,7 @@ import { fiberPort, INVOICE_EXPIRY_SECONDS } from "../../src/drop/fiber-port.js"
 import { ckb, type Hex } from "../../src/fiber/hex.js";
 import { FiberClient, waitFor } from "../../src/fiber/rpc.js";
 import { newBuyerSecret } from "../../src/fiber/secret.js";
-import { ckbChainPort, payAddress, payLock, type CkbChain } from "../../src/hub/ckb-chain.js";
+import { ckbChainPort, payAddress, type CkbChain } from "../../src/hub/ckb-chain.js";
 import { ckbPayTerms, quoteCkb, SHANNONS, type CkbPayTerms } from "../../src/hub/ckb-leg.js";
 import { fiberHub, Hub, type HubEntry, type UsdtPort } from "../../src/hub/hub.js";
 import { usdPerCkb } from "../../src/money/rates.js";
