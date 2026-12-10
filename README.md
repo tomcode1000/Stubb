@@ -1,5 +1,6 @@
 # Stubb
 
+[![CI](https://github.com/tomcode1000/fairlock/actions/workflows/ci.yml/badge.svg)](https://github.com/tomcode1000/fairlock/actions/workflows/ci.yml)
 ![tests](https://img.shields.io/badge/tests-362%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
@@ -210,6 +211,17 @@ npx tsx scripts/proofs/p3-mass-refund.ts 500 eight-channels
 
 To rebuild the lock: `npm run contract:build`, then `npm run contract:check` (fails if the binary
 contains atomic instructions, which CKB-VM rejects).
+
+## Host it
+
+On an Ubuntu 24.04 server (we use AWS Lightsail), one script installs Node, Docker and Caddy, starts the
+two Fiber testnet nodes, opens their channel and serves the app over HTTPS next to any other sites:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tomcode1000/fairlock/main/deploy/lightsail-setup.sh -o stubb-setup.sh
+bash stubb-setup.sh your.domain     # first run asks for the key bundle (testnet keys only), then run it again
+bash /opt/stubb/deploy/update.sh    # later: pull, rebuild, restart
+```
 
 ## Configuration
 
