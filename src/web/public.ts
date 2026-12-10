@@ -1,6 +1,6 @@
 /** The public site: landing, how it works, for organizers, explore, verify a draw, sign in. */
 import { verifyDraw } from "../drop/verify.js";
-import { api, currency, esc, explorer, left, local, me, money, saveOrganizerKey, setVaultKey, syncVault, usdt, VAULT_SALT, when, type PublicDrop } from "./lib.js";
+import { api, currency, esc, explorer, left, local, me, money, rate, saveOrganizerKey, setVaultKey, syncVault, usdt, VAULT_SALT, when, type Currency, type PublicDrop } from "./lib.js";
 import { go, root } from "./router.js";
 import { empty, failed, heroTicket, icon, loading, logo, motion, phaseChip, publicPage, star, toast } from "./ui.js";
 
@@ -51,8 +51,25 @@ const agentPitch = () => `<p class="lead">Describe your event in one message. St
     <li>${icon("checkCircle", 16)} Ends sales or runs the draw on time, and refunds everyone who doesn't get a ticket</li>
     <li>${icon("checkCircle", 16)} Reminds buyers to claim, logs every step, and sends you a final report</li></ul>
   <p class="muted small">You check the draft and press Publish. Stubb never publishes, sets fees or moves money on its own.</p>`;
-const agentCard = () => `<div class="card pad agent-ask" data-anim><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small type" data-type="&quot;Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000&quot;">"Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"</p></div></div>
-  <ul class="agent-lines">${["Event: Owambe at Eko Hotel", "Mon 28 Dec, 6:00 pm · Eko Hotel, Lagos", "300 tickets at ₦15,000 · first come, first served", "Owambe ticket design · aso-ebi gold and purple"].map((x, i) => `<li style="--n:${i}">${x}</li>`).join("")}</ul></div>`;
+/** The landing's sample figures in the visitor's currency: dollar amounts converted at the live rate and rounded to a price people would set. */
+interface Sample { cur: Currency; perUsdt: number }
+async function sample(): Promise<Sample> {
+  const cur = currency();
+  try {
+    return { cur, perUsdt: (await rate(cur)).perUsdt };
+  } catch {
+    return { cur: "USD", perUsdt: 1 }; // no rate: show dollars rather than a wrong number
+  }
+}
+/** 13,680 -> 14,000; 9.79 -> 10. */
+const roundPrice = (x: number) => { const step = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1); return Math.round(x / step) * step; };
+const samplePrice = (s: Sample, usd: number) => roundPrice(usd * s.perUsdt);
+/** A sample amount with no cents: $15, not $15.00. */
+const whole = (x: number, cur: Currency) => money(x, cur).replace(/\.00$/, "");
+const askText = (s: Sample) => `Owambe at Eko Hotel, Dec 28, 300 tickets at ${whole(samplePrice(s, 10), s.cur)}`;
+
+const agentCard = (s: Sample) => `<div class="card pad agent-ask" data-anim><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small type" data-type="&quot;${esc(askText(s))}&quot;">"${esc(askText(s))}"</p></div></div>
+  <ul class="agent-lines">${["Event: Owambe at Eko Hotel", "Mon 28 Dec, 6:00 pm · Eko Hotel, Lagos", `300 tickets at ${whole(samplePrice(s, 10), s.cur)} · first come, first served`, "Owambe ticket design · aso-ebi gold and purple"].map((x, i) => `<li style="--n:${i}">${esc(x)}</li>`).join("")}</ul></div>`;
 
 /** The core idea as a moving picture: the fan's coin goes into the lock; then the ticket and the payment change hands together. */
 const swapFlow = () => `<div class="card pad swap" data-anim><svg viewBox="0 0 1000 230" role="img" aria-label="The fan's payment is locked on Fiber; the fan's ticket and the organizer's payment are released together">
@@ -68,10 +85,14 @@ const swapFlow = () => `<div class="card pad swap" data-anim><svg viewBox="0 0 1
 </svg><p class="swap-cap"><b>One secret opens both.</b> The fan's ticket and the organizer's payment are released in the same move, so nobody goes first.</p></div>`;
 
 /** What the fee comes to on one sale, as two bars that grow into place. */
-const feeBars = () => `<div class="fee-bars" data-anim><p class="muted small">500 tickets at ₦20,000</p>
-  <div class="fee-row"><span>Usual platforms</span><div class="bar-track"><i style="--w:100%"></i></div><b>₦850,000</b></div>
-  <div class="fee-row stubb"><span>Stubb</span><div class="bar-track"><i style="--w:23.5%"></i></div><b>₦200,000</b></div>
-  <p class="muted small">Buyers add the 3% guarantee, or you cover it.</p></div>`;
+const feeBars = (s: Sample) => {
+  const n = 500, price = samplePrice(s, 15);
+  const usual = n * price * 0.08 + (s.cur === "NGN" ? 100 * n : 0), stubb = n * price * 0.02;
+  return `<div class="fee-bars" data-anim><p class="muted small">${n} tickets at ${whole(price, s.cur)}</p>
+  <div class="fee-row"><span>Usual platforms</span><div class="bar-track"><i style="--w:100%"></i></div><b>${whole(usual, s.cur)}</b></div>
+  <div class="fee-row stubb"><span>Stubb</span><div class="bar-track"><i style="--w:${((stubb / usual) * 100).toFixed(1)}%"></i></div><b>${whole(stubb, s.cur)}</b></div>
+  <p class="muted small">Usual platforms: 8%${s.cur === "NGN" ? " plus ₦100 a ticket" : ""}. Buyers add the 3% guarantee, or you cover it.</p></div>`;
+};
 
 async function dropCard(d: PublicDrop | undefined): Promise<string> {
   if (!d) return `<div class="drop-card">${empty("No live drops right now", "Be the first: create a drop in a few minutes.", `<a class="btn yellow" href="/app/create">Create a drop</a>`)}</div>`;
@@ -132,6 +153,7 @@ const payWays = () => `<div class="benefits">${[
 ].map(([ic, t, x]) => `<div class="benefit">${icon(ic as never, 22)}<div><b>${t}</b><span>${x}</span></div></div>`).join("")}</div>`;
 
 export async function landing() {
+  const s = await sample();
   root().innerHTML = publicPage("/", `
   <section class="hero"><div class="wrap hero-grid">
     <div class="hero-copy">
@@ -171,14 +193,14 @@ export async function landing() {
 
   <section data-reveal class="panel split"><div class="wrap two">
     <div><h2>Run your event.<br>Keep more.</h2><p class="lead">Sell to people who have never heard of you. They don't have to trust you, and you keep more from every sale.</p>
-      ${feeBars()}
+      ${feeBars(s)}
       <a class="btn yellow" href="/organizers">View pricing ${icon("arrow", 16)}</a></div>
     <div>${benefits()}</div>
   </div><div class="wrap">${blackBar()}</div></section>
 
   <section data-reveal class="panel split"><div class="wrap two">
     <div><h2>An AI runs the sale.<br>The lock keeps the money honest.</h2>${agentPitch()}<a class="btn yellow" href="/app/create">Try it ${icon("arrow", 16)}</a></div>
-    <div>${agentCard()}</div>
+    <div>${agentCard(s)}</div>
   </div></section>
 
   <section data-reveal class="panel split"><div class="wrap two">
@@ -199,7 +221,7 @@ export async function landing() {
   <section data-reveal class="panel"><div class="wrap narrow"><h2 class="center-t">Questions</h2>${faq()}</div></section>
   <section data-reveal class="closing"><img class="closing-scene" src="/img/crowd.webp" width="1344" height="756" alt="" loading="lazy" decoding="async"><div class="wrap"><h2>What are you selling tickets for?</h2>
     <p>Say it in one sentence. Stubb drafts the sale; you check it and publish.</p>
-    <form class="start-box" id="start"><textarea id="start-msg" maxlength="600" rows="2" aria-label="Your event in one sentence" placeholder="Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"></textarea><button class="btn yellow lg">Draft my sale ${icon("arrow")}</button></form></div></section>`);
+    <form class="start-box" id="start"><textarea id="start-msg" maxlength="600" rows="2" aria-label="Your event in one sentence" placeholder="${esc(askText(s))}"></textarea><button class="btn yellow lg">Draft my sale ${icon("arrow")}</button></form></div></section>`);
   bindVerify();
   motion();
   document.getElementById("start")!.onsubmit = (ev) => {
@@ -278,6 +300,7 @@ const roadmap = () => `<div class="roadmap">${ROADMAP.map(([ic, name, text], i) 
 
 export async function organizers() {
   const cur = currency();
+  const s = await sample();
   root().innerHTML = publicPage("/organizers", `
   <section class="page-hero"><div class="wrap two">
     <div><h1>Run your event.<br>Keep more.</h1><p class="lead">Sell to people who have never heard of you. They don't have to trust you, and you keep more from every sale.</p><a class="btn yellow" href="/app/create">Create a drop ${icon("arrow", 16)}</a></div>
@@ -296,7 +319,7 @@ export async function organizers() {
   <section class="panel"><div class="wrap two">
     <div><h2>Tell Stubb. It runs the sale.</h2>${agentPitch()}
       <p class="muted small">Coming soon: venues, vendors and stays for your guests.</p></div>
-    <div>${agentCard()}<a class="btn yellow sm mt" href="/app/create">Try it ${icon("arrow", 14)}</a></div></div></section>
+    <div>${agentCard(s)}<a class="btn yellow sm mt" href="/app/create">Try it ${icon("arrow", 14)}</a></div></div></section>
   <section class="panel" id="roadmap" data-reveal><div class="wrap"><h2>Roadmap</h2><p class="lead">The integrations coming next, in order.</p>${roadmap()}</div></section>`);
   motion();
   const form = document.getElementById("calc") as HTMLFormElement;
