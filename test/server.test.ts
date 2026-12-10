@@ -379,6 +379,100 @@ describe("API: paying in CKB", () => {
   });
 });
 
+describe("API: demo money", () => {
+  const DEMO = "ckt1qdemo"; // the fake address parser gives it lockHash(9)
+  let sent: Array<[string, bigint]>;
+  let failNext = false;
+  beforeEach(async () => {
+    await new Promise<void>((r) => server.close(() => r()));
+    sent = [];
+    failNext = false;
+    extra = {
+      ckb: {
+        hubLockHash: HUB_LOCK, blockTimeSec: 8, tipBlock: async () => ckb.tip,
+        usdPerCkb: async () => ({ price: 0.005, asOf: 1_700_000_000 }),
+        async parseAddress(addr: string) {
+          if (!addr.startsWith("ckt1")) throw new Error("bad address");
+          return { script: { codeHash: lockHash(0x9b), hashType: "type" as const, args: "0x01" as Hex }, hash: addr === "ckt1hub" ? HUB_LOCK : lockHash(addr.length) };
+        },
+        payAddress: (pt: CkbPayTerms) => `ckt1-pay-${ckbPayArgs(pt).slice(2, 10)}`,
+        demo: {
+          address: DEMO, lockHash: lockHash(DEMO.length), maxShannons: 5_000n * 10n ** 8n,
+          async pay(to: string, shannons: bigint) {
+            if (failNext) { failNext = false; throw new Error("node busy"); }
+            sent.push([to, shannons]);
+            return "0xd0" as Hex;
+          },
+        },
+      },
+    };
+    build();
+    await listen();
+  });
+  const enterDemo = (id: string, s: BuyerSecret, n: number, refundAddress = DEMO) =>
+    call("POST", `/api/drops/${id}/entries`, { paymentHash: s.paymentHash, buyerLockHash: lockHash(n), refundAddress, method: "ckb" });
+
+  it("says demo money is on, with its wallet and limits", async () => {
+    expect((await call("GET", "/api/demo")).body).toEqual({ available: true, address: DEMO, maxCkb: "5000", perVisitorPerDay: 3 });
+  });
+  it("pays the exact amount to the entry's own lock, once", async () => {
+    const { drop } = (await newDrop()).body;
+    const s = newBuyerSecret();
+    const e = (await enterDemo(drop.id, s, 1)).body;
+    const r = await call("POST", `/api/entries/${s.paymentHash}/demo`, {});
+    expect(r).toMatchObject({ status: 200, body: { tx: "0xd0" } });
+    expect(sent).toEqual([[e.address, 3_044n * 10n ** 8n]]);
+    expect((await call("POST", `/api/entries/${s.paymentHash}/demo`, {})).status).toBe(409);
+    expect(sent).toHaveLength(1);
+  });
+  it("only pays entries whose refunds go back to the demo wallet, and only up to its limit", async () => {
+    const { drop } = (await newDrop()).body;
+    const own = newBuyerSecret();
+    await enterDemo(drop.id, own, 1, "ckt1qbuyer");
+    expect((await call("POST", `/api/entries/${own.paymentHash}/demo`, {})).body.error).toMatch(/your own wallet/);
+    const dear = (await newDrop({ priceUsdt: "40" })).body.drop; // about 8,240 CKB
+    const s = newBuyerSecret();
+    await enterDemo(dear.id, s, 2);
+    expect((await call("POST", `/api/entries/${s.paymentHash}/demo`, {})).body.error).toMatch(/up to 5000 CKB/);
+    expect((await call("POST", `/api/entries/${lockHash(0x77)}/demo`, {})).status).toBe(404);
+    expect(sent).toEqual([]);
+  });
+  it("gives each visitor three demo tickets a day", async () => {
+    const { drop } = (await newDrop({ tickets: 10, entryWindowMinutes: 3 * 24 * 60 })).body;
+    const pay = async (n: number) => {
+      const s = newBuyerSecret();
+      await enterDemo(drop.id, s, n);
+      return call("POST", `/api/entries/${s.paymentHash}/demo`, {});
+    };
+    for (const n of [1, 2, 3]) expect((await pay(n)).status).toBe(200);
+    const fourth = await pay(4);
+    expect(fourth.status).toBe(429);
+    expect(fourth.body.error).toMatch(/today's demo money/);
+    t += 24 * 3_600_000 + 1;
+    expect((await pay(5)).status).toBe(200);
+  });
+  it("doesn't count a payment that failed", async () => {
+    const { drop } = (await newDrop()).body;
+    const s = newBuyerSecret();
+    await enterDemo(drop.id, s, 1);
+    failNext = true;
+    const r = await call("POST", `/api/entries/${s.paymentHash}/demo`, {});
+    expect(r.status).toBe(502);
+    expect(r.body.error).toMatch(/didn't go through/);
+    expect((await call("POST", `/api/entries/${s.paymentHash}/demo`, {})).status).toBe(200);
+  });
+});
+
+describe("API: demo money switched off", () => {
+  it("says so, and refuses to pay", async () => {
+    expect((await call("GET", "/api/demo")).body).toEqual({ available: false });
+    const { drop } = (await newDrop()).body;
+    const s = newBuyerSecret();
+    await call("POST", `/api/drops/${drop.id}/entries`, { paymentHash: s.paymentHash, buyerLockHash: lockHash(1), refundAddress: "ckt1qbuyer", method: "ckb" });
+    expect((await call("POST", `/api/entries/${s.paymentHash}/demo`, {})).status).toBe(503);
+  });
+});
+
 /** Runs a one-ticket drop to the draw with one buyer whose ticket goes to their device key. */
 async function wonTicket() {
   const { drop, organizerKey } = (await newDrop({ tickets: 1 })).body;
@@ -513,7 +607,7 @@ describe("API: link previews", () => {
     const { drop } = (await newDrop({ date: "Sat 27 Dec, 9pm", venue: "Landmark Beach, Lagos" })).body;
     const info = app.share(`/d/${drop.id}`)!;
     expect(info.title).toBe("Detty Beach Night");
-    expect(info.description).toBe("Sat 27 Dec, 9pm · Landmark Beach, Lagos · 14.77 USDT. Entries open now. Get a ticket or get your money back.");
+    expect(info.description).toBe("Sat 27 Dec, 9pm · Landmark Beach, Lagos · $14.77. Entries open now. Get a ticket or get your money back.");
     expect(info.image).toBe(`/api/drops/${drop.id}/share.png`);
     expect(app.share(`/d/${drop.id}/enter`)?.title).toBe("Detty Beach Night");
     expect(app.share("/d/nope")).toBeUndefined();

@@ -17,6 +17,8 @@
  *   POST /api/ckb/lock                   the CKB lock for a buyer's on-device public key (where their ticket goes)
  *   POST /api/entries/:hash/claim        claim a won ticket with the buyer's secret, to their own lock
  *   POST /api/entries/:hash/door         prepare the check-in for the holder to sign; /door/sign stores it signed
+ *   GET  /api/demo                       whether demo money is on, its wallet address and limits
+ *   POST /api/entries/:hash/demo         pay a CKB entry with Stubb's demo money (refunds go back to the demo wallet)
  *   POST /api/auth/register|login/options, /verify   organizer passkeys; POST /api/auth/logout; GET /api/me
  *   GET  /api/drops/:id/gate             gate staff: the drop's name and how many are in
  *   GET|POST /api/me/vault               a signed-in buyer's tickets, encrypted in their browser (Stubb can't read them)
@@ -114,6 +116,11 @@ export interface AppDeps {
     parseAddress(address: string): Promise<{ script: CkbScript; hash: Hex }>;
     /** The address the buyer sends their CKB to: this entry's lock. */
     payAddress(t: CkbPayTerms): string;
+    /**
+     * Demo money: Stubb's own test CKB wallet pays an entry for a visitor who has no wallet. The entry's
+     * refunds must go back to that wallet, so nothing is lost. Absent: off.
+     */
+    demo?: { address: string; lockHash: Hex; pay(to: string, shannons: bigint): Promise<Hex>; maxShannons: bigint; perVisitorPerDay?: number; perDay?: number };
   };
   /** The Stubb agent's model. Absent: drafting from a message is refused (503); the feed, reminders and report still work. */
   agent?: { chat: Chat; draftsPerHour?: number };
@@ -187,7 +194,7 @@ export function ticketText(d: Drop, meta: DropMeta): TicketText {
     EVENT: d.name,
     DATE: meta.date ?? new Date(d.closesAt).toUTCString().slice(0, 16),
     VENUE: meta.venue ?? "On your ticket page",
-    PRICE: `${formatUnits(meta.priceUsdt, 18)} USDT`.slice(0, 16),
+    PRICE: `$${formatUnits(meta.priceUsdt, 18)}`.slice(0, 16),
   };
 }
 
@@ -365,6 +372,36 @@ export function createApp(deps: AppDeps) {
       rate: { usdPerCkb: rate.price, asOf: rate.asOf },
       address: ckb.payAddress(terms), payBeforeBlock: terms.payBeforeBlock, payBy: now() + Math.min(deps.payWindowSec, secondsLeft) * 1000,
     };
+  }
+
+  // Demo payments: when each visitor used one (last 24 h), and the entries already paid this way.
+  const demoUse = new Map<string, number[]>();
+  const demoPaid = new Set<string>();
+  function demoInfo() {
+    const demo = deps.ckb?.demo;
+    return demo ? { available: true, address: demo.address, maxCkb: formatUnits(demo.maxShannons, 8), perVisitorPerDay: demo.perVisitorPerDay ?? 3 } : { available: false };
+  }
+  async function demoPay(paymentHash: string, visitor: string) {
+    const demo = deps.ckb?.demo;
+    if (!demo || !deps.ckb) throw new HttpError(503, "demo money is not available here; pay from your own CKB wallet");
+    const h = store.entry(paymentHash);
+    if (!h || h.method !== "ckb" || !h.ckb) throw new HttpError(404, "no such CKB entry");
+    if (h.ckb.refundLockHash !== demo.lockHash) throw new HttpError(400, "this entry's refunds go to your own wallet, so pay it from there");
+    if (h.stage !== "awaiting" || demoPaid.has(paymentHash)) throw new HttpError(409, "this entry is already paid");
+    if (h.ckb.amount > demo.maxShannons) throw new HttpError(400, `demo money covers tickets up to ${formatUnits(demo.maxShannons, 8)} CKB, and this one costs ${formatUnits(h.ckb.amount, 8)} CKB; pay from your own CKB wallet`);
+    const t = now(), day = 24 * HOUR;
+    const mine = (demoUse.get(visitor) ?? []).filter((x) => t - x < day);
+    if (mine.length >= (demo.perVisitorPerDay ?? 3)) throw new HttpError(429, `you've used today's demo money (${demo.perVisitorPerDay ?? 3} tickets); pay from your own CKB wallet, or come back tomorrow`);
+    if ([...demoUse.values()].flat().filter((x) => t - x < day).length >= (demo.perDay ?? 60)) throw new HttpError(429, "today's demo money is used up; pay from your own CKB wallet, or come back tomorrow");
+    demoUse.set(visitor, [...mine, t]);
+    demoPaid.add(paymentHash);
+    try {
+      return { tx: await demo.pay(deps.ckb.payAddress(h.ckb), h.ckb.amount) };
+    } catch (e) {
+      demoUse.set(visitor, mine);
+      demoPaid.delete(paymentHash);
+      throw new HttpError(502, `the demo payment didn't go through (${e instanceof Error ? e.message.slice(0, 120) : "unknown error"}); try again in a minute`);
+    }
   }
 
   async function status(paymentHash: string) {
@@ -713,6 +750,8 @@ export function createApp(deps: AppDeps) {
       if (!deps.holder) throw new HttpError(503, "tickets are not connected");
       return deps.holder.lockFor(pubkeyOf(await body(req)));
     }
+    if (req.method === "GET" && res === "demo" && !id) return demoInfo();
+    if (req.method === "POST" && res === "entries" && id && action === "demo") return demoPay(id, ip(req, deps.trustProxy));
     if (req.method === "POST" && res === "entries" && id && action === "claim") return claim(id, await body(req));
     if (req.method === "POST" && res === "entries" && id && action === "door") return door(id, await body(req), parts[4] === "sign");
     if (req.method === "GET" && res === "drops" && id && !action) {

@@ -59,12 +59,15 @@ export async function dropPage([id]: string[], q: URLSearchParams) {
 
 // ---------- 18. enter and pay ----------
 
-type Method = "wallet" | "address" | "ckb";
-const METHODS: Record<Method, [string, string, string]> = {
-  wallet: ["wallet", "Pay with wallet", "USDT (BEP20) · MetaMask, Trust Wallet, Binance Wallet"],
-  address: ["copy", "Send from an exchange or another wallet", "USDT (BEP20) · copy an address, or scan a code"],
-  ckb: ["zap", "Pay with CKB", "From your own CKB wallet (JoyID, Neuron)"],
-};
+type Method = "ckb" | "demo" | "wallet" | "address";
+/** The choices, in order: your own CKB wallet first, demo money second, USDT shown as coming soon. */
+const METHODS: [Method, string, string, string, boolean][] = [
+  ["ckb", "zap", "Pay with CKB", "From your own CKB wallet: JoyID, Neuron, or CKB you withdrew from an exchange", true],
+  ["demo", "sparkle", "Try it with demo money", "No wallet? Stubb pays in test CKB for you. Everything else is real.", true],
+  ["wallet", "wallet", "Pay with USDT", "Pay in USDT from a wallet or an exchange. It works in our test runs and opens here soon.", false],
+];
+/** Demo money's wallet (refunds go back to it), when the server has it on. */
+let demoInfo: { available: boolean; address?: string; maxCkb?: string; perVisitorPerDay?: number } | undefined;
 
 async function checkoutLines(d: PublicDrop) {
   const c = d.checkout;
@@ -86,7 +89,8 @@ export async function enterPage([id]: string[], q: URLSearchParams) {
   }
   if (d.phase !== "open" || Date.now() >= d.closesAt) return go(`/d/${d.id}`, true);
   const promoter = q.get("p") ?? undefined;
-  let method: Method = "wallet";
+  let method: Method = "ckb";
+  demoInfo ??= await api<NonNullable<typeof demoInfo>>("/demo").catch(() => ({ available: false }));
   const inst = d.mode === "instant";
   const summary = `<div class="card sum">${ticketImg(d.id)}<div><h3>${esc(d.name)}</h3>${meta(d)}</div></div>${await checkoutLines(d)}`;
   const shell = (right: string) => publicPage("/explore", `<section class="enter"><div class="wrap enter-grid">
@@ -95,20 +99,21 @@ export async function enterPage([id]: string[], q: URLSearchParams) {
 
   const choose = () => {
     root().innerHTML = shell(`<h2>Choose payment</h2><p class="muted">${inst ? "Your money is held securely until you claim your ticket." : "Your money will be held securely until the draw is complete."}</p>
-      <div class="methods">${(Object.keys(METHODS) as Method[]).map((m) => `<label class="method ${m === method ? "on" : ""}"><input type="radio" name="m" value="${m}" ${m === method ? "checked" : ""}><span class="m-ic">${icon(METHODS[m][0] as never, 20)}</span><span><b>${METHODS[m][1]}</b><small>${METHODS[m][2]}</small></span><i></i></label>`).join("")}</div>
+      <div class="methods">${METHODS.filter(([m]) => m !== "demo" || demoInfo?.available).map(([m, ic, title, sub, on]) => `<label class="method ${m === method ? "on" : ""} ${on ? "" : "soon"}"><input type="radio" name="m" value="${m}" ${m === method ? "checked" : ""} ${on ? "" : "disabled"}><span class="m-ic">${icon(ic as never, 20)}</span><span><b>${title}${on ? "" : ` <em class="chip soon-chip">Coming soon</em>`}</b><small>${sub}</small></span><i></i></label>`).join("")}</div>
       <div class="notice soft">${icon("lock")} ${inst ? "Your payment is held, not charged, until you claim your ticket." : "Your payment is held, not charged, until the draw is complete."}</div>
       <button class="btn yellow block" id="go">Continue ${icon("arrow", 16)}</button>`);
     document.querySelectorAll<HTMLInputElement>("input[name=m]").forEach((r) => (r.onchange = () => { method = r.value as Method; document.querySelectorAll(".method").forEach((l) => l.classList.toggle("on", l.contains(r))); }));
-    document.getElementById("go")!.onclick = () => (method === "wallet" ? walletStep() : refundStep());
+    document.getElementById("go")!.onclick = () => (method === "demo" ? demoStep() : method === "wallet" ? walletStep() : refundStep());
   };
 
   /** Makes the entry: a fresh secret on this device, the ticket going to this device's key. */
   async function create(refundAddress: string): Promise<{ hash: Hex; res: any }> {
     const s = newSecret();
     const lock = await api<{ hash: Hex }>("/ckb/lock", { body: { pubkey: ticketPublicKey(s) } });
-    const entry: MyEntry = { paymentHash: s.paymentHash, preimage: s.preimage, key: s.key, dropId: d.id, dropName: d.name, method, amount: d.checkout.total, at: Date.now() };
+    const paidAs = method === "demo" ? "ckb" : method; // demo money is a CKB payment from Stubb's test wallet
+    const entry: MyEntry = { paymentHash: s.paymentHash, preimage: s.preimage, key: s.key, dropId: d.id, dropName: d.name, method: paidAs, amount: d.checkout.total, at: Date.now() };
     saveEntry(entry); // the secret is kept before the entry exists anywhere else
-    const res = await api(`/drops/${encodeURIComponent(d.id)}/entries`, { body: { paymentHash: s.paymentHash, buyerLockHash: lock.hash, refundAddress, method, ...(promoter ? { promoter } : {}) } });
+    const res = await api(`/drops/${encodeURIComponent(d.id)}/entries`, { body: { paymentHash: s.paymentHash, buyerLockHash: lock.hash, refundAddress, method: paidAs, ...(promoter ? { promoter } : {}) } });
     saveEntry({ ...entry, amount: res.amount, ...(res.payBy ? { payBy: res.payBy } : {}), ...(res.address || res.depositAddress ? { payTo: res.address ?? res.depositAddress } : {}) } as MyEntry);
     return { hash: s.paymentHash, res };
   }
@@ -153,6 +158,19 @@ export async function enterPage([id]: string[], q: URLSearchParams) {
       <a class="btn yellow block" href="/t/${hash}">I've sent it ${icon("arrow", 16)}</a>`);
     bindCopy();
     every(1000, () => { const el = document.getElementById("cd"); if (el) el.textContent = left(res.payBy - Date.now()); });
+  };
+
+  const demoStep = async () => {
+    document.getElementById("pay")!.innerHTML = `<div class="state"><div class="spinner"></div><b>Paying with demo money...</b><p class="muted">Stubb's test wallet is sending test CKB to your entry's own lock on the CKB testnet. Your ticket's secret stays on this phone.</p></div>`;
+    try {
+      const { hash } = await create(demoInfo!.address!);
+      await api(`/entries/${hash}/demo`, { body: {} });
+      toast("Paid with demo money");
+      go(`/t/${hash}`);
+    } catch (e) {
+      toast((e as Error).message, "err");
+      choose();
+    }
   };
 
   const walletStep = () => {

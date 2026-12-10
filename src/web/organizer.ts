@@ -118,7 +118,7 @@ async function priceUsdt(d: Draft): Promise<{ usdt: string; asOf: number } | und
   const r = await rate(d.cur);
   return { usdt: (Math.ceil((d.price / r.perUsdt) * 100 - 1e-6) / 100).toFixed(2), asOf: r.asOf };
 }
-const previewFields = (d: Draft, price?: string) => ({ kind: d.kind, name: d.name || "Your event", date: ticketDate(d.date), venue: ticketVenue(d) || "Venue", price: price ? `${price} USDT` : "Price" });
+const previewFields = (d: Draft, price?: string) => ({ kind: d.kind, name: d.name || "Your event", date: ticketDate(d.date), venue: ticketVenue(d) || "Venue", price: price ? `$${price}` : "Price" });
 const previewUrl = (d: Draft, price?: string) => `/api/preview.svg?${new URLSearchParams(previewFields(d, price))}`;
 /** Shows the draft's ticket in each [data-pv] image: with its painted background when it has one. */
 async function showPreviews(d: Draft) {
@@ -476,7 +476,7 @@ export async function settings() {
     <div class="card pad"><h3>Backup drop keys on this device</h3><p class="muted small">Each drop also has its own key, a backup if you lose your passkey. Anyone with a key can manage that drop.</p>
       ${keys.length ? `<ul class="keys">${keys.map((k) => `<li><div><b>${esc(k.name)}</b><span class="muted small">${esc(k.dropId)} · added ${esc(when(k.at))}</span></div><button class="btn outline sm" data-copy="${esc(k.key)}">${icon("copy", 14)} Copy key</button><button class="icon-btn" data-remove="${esc(k.dropId)}" aria-label="Remove ${esc(k.name)}">${icon("trash")}</button></li>`).join("")}</ul>` : `<p class="muted">No keys yet.</p>`}
       <div class="row-btns"><button class="btn yellow sm" id="export" ${keys.length ? "" : "disabled"}>${icon("download", 14)} Export keys</button><label class="btn outline sm">${icon("upload", 14)} Import keys<input type="file" accept="application/json" id="import" hidden></label><a class="btn outline sm" href="/signin?mode=key">${icon("key", 14)} Add a key</a></div></div></div>
-      <div><div class="card pad"><h3>Currency</h3><p class="muted small">Prices show in USDT with this currency beside them.</p><select id="cur2">${CURRENCIES.map((c) => `<option ${c === currency() ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+      <div><div class="card pad"><h3>Currency</h3><p class="muted small">Prices show in dollars with this currency beside them.</p><select id="cur2">${CURRENCIES.map((c) => `<option ${c === currency() ? "selected" : ""}>${c}</option>`).join("")}</select></div>
       <div class="notice soft">${icon("lock")}<div><b>Your keys stay on this device</b><br>They're only sent to Stubb to prove it's you when you manage a drop. Export a copy before clearing your browser.</div></div></div></div>`);
   document.querySelectorAll<HTMLElement>("[data-copy]").forEach((b) => (b.onclick = () => void copy(b.dataset.copy!, "Key copied")));
   document.querySelectorAll<HTMLElement>("[data-remove]").forEach((b) => (b.onclick = () => {

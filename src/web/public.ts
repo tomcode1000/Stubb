@@ -13,7 +13,7 @@ const when2 = (d: PublicDrop) => esc(d.date ?? when(d.closesAt));
 
 const stepsRow = () => `<ol class="steps">
   ${[
-    ["wallet", "Pay in USDT or CKB", "From your wallet or straight from an exchange. Your money is locked, not sent: nobody holds it, not even us."],
+    ["wallet", "Pay in CKB", "From your own wallet, or try it with demo money (USDT is coming soon). Your money is locked, not sent: nobody holds it, not even us."],
     ["zap", "Your ticket is made", "Most sales are first come, first served, so it's ready at once. Sold out? A draw nobody can rig picks who gets in, and everyone else is refunded."],
     ["ticket", "Claim it", "Claiming opens your ticket and pays the organizer in the same move. Don't claim, and your money comes back."],
     ["scan", "Show it at the door", "A live code on your phone that changes every few seconds, so a screenshot can't get in."],
@@ -90,14 +90,14 @@ const WHY: [string, string, [string, string][]][] = [
 
 const faq = () => `<div class="faq">${[
   ["Do I always have to enter a draw?", "No. Most sales are first come, first served: your ticket is ready as soon as your payment is held. Organizers pick a draw only when they expect to sell out."],
-  ["What can I pay with?", "USDT, from your own wallet or sent straight from an exchange to the address we show you, or CKB from your own CKB wallet. Refunds go back in the same coin."],
+  ["What can I pay with?", "CKB from your own CKB wallet (JoyID, Neuron, or CKB you withdrew from an exchange). Just want to try it? Pick demo money and Stubb pays in test CKB for you. USDT is coming soon. Refunds go back in the same coin."],
   ["What if I'm not picked in a draw?", "All of it comes straight back, on its own: the ticket price and the guarantee. You don't have to ask."],
   ["What is the 3% ticket guarantee?", "A small line at checkout that stands behind your ticket: no fake tickets, and your money back in full if the sale is cancelled before you get your ticket. If you're not picked in a draw, it comes back with everything else. Some organizers cover it for you."],
   ["How long until I get my money back?", "Usually minutes, in the same coin you paid with: right after the draw if you're not picked, or as soon as a payment window or claim window ends."],
   ["What if I get a ticket but can't go?", "Don't claim it. When the claim window ends your money comes back, and the ticket goes back on sale, or to the next person on a draw's waitlist."],
   ["How do I know the draw is fair?", "Before entries open, the organizer's secret seed is locked in. The draw mixes it with a Bitcoin block mined after entries close and the frozen list of entries, so no one can pick the result. Anyone can recompute the winners on the Verify page."],
   ["What does it cost organizers?", "2% of each ticket sold. Buyers add a 3% ticket guarantee, or you cover it. Entries that aren't picked and refunds cost nothing."],
-  ["Is this real money?", "Not yet. Stubb runs on public test networks: payments use test USDT and test CKB, so nothing you try here costs real money."],
+  ["Is this real money?", "Not yet. Stubb runs on public test networks: payments use test CKB, so nothing you try here costs real money."],
 ].map(([q, a]) => `<details><summary>${q}${icon("down")}</summary><p>${a}</p></details>`).join("")}</div>`;
 
 /** Six ticket designs, one per event kind, fanned out like a hand of cards. The live drop's own ticket goes in front. */
@@ -109,7 +109,7 @@ const SAMPLES: [string, string, string, string][] = [
   ["conference", "Fiber Builders Day", "iHub, Nairobi", "Tue 13 Jan, 9:00 am"],
   ["concert", "Lekki Live Sessions", "Lekki Arena, Lagos", "Sat 3 Jan, 7:00 pm"],
 ];
-const sampleTicket = ([kind, name, venue, date]: [string, string, string, string]) => `/api/preview.svg?${new URLSearchParams({ kind, name, venue, date, price: "15 USDT" })}`;
+const sampleTicket = ([kind, name, venue, date]: [string, string, string, string]) => `/api/preview.svg?${new URLSearchParams({ kind, name, venue, date, price: "$15" })}`;
 function deck(live: PublicDrop | undefined): string {
   const cards = SAMPLES.filter(([k]) => k !== live?.kind).slice(0, live ? 5 : 6).map((s) => `<img class="tix" src="${sampleTicket(s)}" alt="" loading="lazy">`);
   if (live) cards.push(`<a href="/d/${esc(live.id)}" aria-label="${esc(live.name)}">${ticketImg(live.id)}<span class="live">${icon("zap", 14)} Live</span></a>`);
@@ -118,7 +118,7 @@ function deck(live: PublicDrop | undefined): string {
 
 /** "Our promise" to buyers, in the same list style as the organizer benefits. */
 const promise = () => `<div class="benefits">${[
-  ["lock", "The price is fixed before anyone pays", "In USDT, when the drop is published, so every buyer pays the same."],
+  ["lock", "The price is fixed before anyone pays", "In dollars, when the drop is published, so every buyer pays the same."],
   ["wallet", "Your money waits under a lock", "On Fiber, not with us and not with the organizer."],
   ["ticket", "The organizer is paid when you claim", "Not before, and not without your ticket."],
   ["refresh", "Every coin back if there's no ticket", "Not picked, didn't claim, or the sale was cancelled: it comes back on its own."],
@@ -126,9 +126,9 @@ const promise = () => `<div class="benefits">${[
 
 /** The ways to pay, in the same list style. */
 const payWays = () => `<div class="benefits">${[
-  ["wallet", "USDT from your wallet", "MetaMask, Trust Wallet or Binance Wallet, on BNB Smart Chain."],
-  ["zap", "USDT straight from an exchange", "Send it to the address we show you. No wallet to connect."],
-  ["shield", "CKB from your own wallet", "JoyID or Neuron. Refunds come back in CKB."],
+  ["zap", "CKB from your own wallet", "JoyID or Neuron, or CKB you withdrew from an exchange. Refunds come back in CKB."],
+  ["sparkle", "Demo money, no wallet needed", "Just trying it? Stubb pays in test CKB for you, and everything else runs for real."],
+  ["wallet", "USDT, coming soon", "From a wallet or straight from an exchange. It already works in our test runs."],
 ].map(([ic, t, x]) => `<div class="benefit">${icon(ic as never, 22)}<div><b>${t}</b><span>${x}</span></div></div>`).join("")}</div>`;
 
 export async function landing() {
@@ -137,9 +137,9 @@ export async function landing() {
     <div class="hero-copy">
       <span class="chip green"><i></i>Live on Fiber testnet</span>
       <h1>Your event's ticket office. <br><span class="gold">2% a ticket.</span></h1>
-      <p class="lead">Tickets that can't be faked, payments that can't bounce, and refunds that run themselves. Tell Stubb about your event in one message and it sets up the sale. Fans pay in USDT or CKB, and you're paid the moment each fan claims their ticket. No ticket, and they get every coin back.</p>
+      <p class="lead">Tickets that can't be faked, payments that can't bounce, and refunds that run themselves. Tell Stubb about your event in one message and it sets up the sale. Fans pay in CKB (USDT is coming soon), and you're paid the moment each fan claims their ticket. No ticket, and they get every coin back.</p>
       <div class="ctas"><a class="btn yellow lg" href="/app/create">Sell your tickets ${icon("arrow")}</a><a class="btn outline lg" href="/explore">Find an event</a></div>
-      <div class="hero-pills">${[["#how", "First come, first served"], ["/verify", "Fair draws"], ["#pay", "USDT or CKB"], ["/organizers", "Promoter links"]].map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</div>
+      <div class="hero-pills">${[["#how", "First come, first served"], ["/verify", "Fair draws"], ["#pay", "Pay in CKB"], ["/organizers", "Promoter links"]].map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</div>
     </div>
     <div class="hero-art"><div class="arc"></div><div class="ring"></div><figure class="hero-scene"><img src="/img/hero-gate.webp" width="900" height="900" alt="Guests walking through a giant golden ticket gate at a Lagos beach party" fetchpriority="high"></figure>${star("spark")}${star("spark two")}${heroTicket()}</div>
   </div></section>
@@ -160,7 +160,7 @@ export async function landing() {
   </div></section>
 
   <section data-reveal class="panel split" id="pay"><div class="wrap two">
-    <div><h2>Pay your way.</h2><p class="lead">USDT or CKB, whichever you hold. If there's no ticket for you, all of it comes back.</p>${payWays()}</div>
+    <div><h2>Pay your way.</h2><p class="lead">CKB from your own wallet, or demo money to try it. USDT is coming soon. If there's no ticket for you, all of it comes back.</p>${payWays()}</div>
     <div class="card pad"><h3>Our promise</h3>${promise()}</div>
   </div></section>
 
@@ -257,7 +257,7 @@ export function howItWorks() {
     <div class="card pad"><ol class="numbered"><li>Seed locked in at the start</li><li>Entry list frozen at close</li><li>A later Bitcoin block mixed in</li><li>Winners anyone can recompute</li></ol></div></div></section>
   <section class="panel"><div class="wrap two">
     <div><h2>Under the hood</h2><p>The payment is a <b>Fiber hold invoice</b>: held in a payment channel, not sent. The ticket is a <b>Spore item on CKB</b> under a lock that opens with the same secret. Your browser makes that secret, and claiming the ticket reveals it, which is exactly what lets the organizer collect.</p>
-      <p>Paying in USDT adds a third lock on BNB Smart Chain, tied to the same secret, so the hub that changes USDT into a Fiber payment can't keep it either.</p>
+      <p>Paying in USDT (coming soon) adds a third lock on BNB Smart Chain, tied to the same secret, so the hub that changes USDT into a Fiber payment can't keep it either.</p>
       <a class="btn outline" href="/docs/under-the-hood">How Stubb uses Fiber and CKB</a></div>
     <div class="card pad"><ol class="numbered"><li>Fiber holds the payment</li><li>CKB holds the ticket</li><li>One secret opens both</li><li>No secret, no money moves: it goes back</li></ol></div></div></section>`);
   motion();

@@ -140,7 +140,7 @@ function account(): string {
 
 export function header(active = ""): string {
   const a = (href: string, label: string) => `<a href="${href}" class="${active === href ? "on" : ""}">${label}</a>`;
-  return `<div class="test-bar">Running on public test networks: payments use test USDT and test CKB, not real money. <a href="/docs">Learn more</a></div><header class="site-head"><div class="wrap head-row">
+  return `<div class="test-bar">Running on public test networks: payments use test CKB, not real money. <a href="/docs">Learn more</a></div><header class="site-head"><div class="wrap head-row">
     ${logo()}
     <span class="vr"></span>
     <nav class="main-nav">

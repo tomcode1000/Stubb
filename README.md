@@ -1,7 +1,7 @@
 # Stubb
 
 [![CI](https://github.com/tomcode1000/fairlock/actions/workflows/ci.yml/badge.svg)](https://github.com/tomcode1000/fairlock/actions/workflows/ci.yml)
-![tests](https://img.shields.io/badge/tests-362%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-368%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
@@ -22,7 +22,8 @@ on CKB, unlocks with **the same secret** that releases the payment, so the organ
 moment the fan gets the ticket: not before, and not without it. Stubb never holds the money. Most sales
 are first come, first served: the ticket is made as soon as the payment is held. When demand beats
 supply, the organizer can choose a draw nobody can rig instead, and everyone not picked has their hold
-simply released. Fans pay in USDT (from a wallet, or sent straight from an exchange) or CKB.
+simply released. Fans pay in CKB from their own wallet, or try it with demo money (Stubb's test wallet pays for
+them). Paying in USDT is proven on the testnets (proofs 9, 11, 13) and opens in the app soon.
 
 **Tell Stubb, and it runs the sale.** An organizer describes the event in one message; the Stubb agent
 drafts the whole sale (details, sale type, price, ticket look), then, once the organizer presses
@@ -60,6 +61,7 @@ Every claim below links to evidence you can check yourself. Live = public testne
 | How it makes money: about 5% of each used ticket, 80%+ contribution, break-even at about 21 sold 300-person events a month | [docs/MARKET.md §6](docs/MARKET.md#6-revenue-and-costs) (pricing, cost per ticket, break-even, three-year scenario, every assumption marked) |
 | The back end runs a whole drop through its API on the testnets: entry, payment, draw, ticket, payout, gate | [Run record](docs/runs/2026-12-08-backend-testnet.json), [write-up](docs/PROOFS.md#the-back-end-on-the-public-testnets), [server code](src/server/) |
 | The Stubb agent drafts a sale from one organizer message (including the sale type), asks rather than guesses, ignores instructions hidden in the message, and can't publish or move money | [Live DeepSeek run](docs/runs/2026-12-10-agent-draft.json) (5 of 5, including a prompt injection), [agent rules](src/agent/agent.ts), [tests](test/agent.test.ts), [write-up](docs/STUDIO.md#the-stubb-agent) |
+| Anyone can try a purchase with no wallet: demo money pays the entry's own CKB lock, refunds go back to the demo wallet, 3 tickets a visitor a day | [Server tests](test/server.test.ts) ("demo money"), [the route](src/server/app.ts) |
 | What is real and what is not | [The table below](#what-is-real-and-what-is-not) |
 
 ## How it uses Fiber
@@ -143,7 +145,8 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | Ticket lock (Rust, CKB-VM) | **Real**, deployed and attacked on a local devnet and on the **public CKB testnet** |
 | The ticket | **Real Spore on CKB testnet.** It holds a small record (drop, number, design fingerprint: 368 CKB, returned at check-in, proof 12); proofs 6 and 11 stored the whole design. On the devnet (proof 5) a token-typed cell stands in |
 | USDT payment leg | **Real**, public BSC testnet: Boltz `ERC20Swap` and a "Test USDT" token we deployed (there is no official testnet USDT). Two ways to pay: connect a wallet (proof 9) or send to a deposit address from any exchange (proof 13) |
-| CKB payment leg | **Real**, public CKB testnet: buyers send CKB to their entry's lock address, priced at the live CKB rate (proof 14). From an exchange such as Binance, withdraw to your own CKB wallet first: direct exchange withdrawals to the lock's address format are not confirmed |
+| Demo money | **Real test CKB**: a visitor with no wallet picks "Try it with demo money" and Stubb's own test wallet sends the CKB to that entry's lock. The secret and ticket key are still made in the visitor's browser, and refunds go back to the demo wallet. Limited to 3 tickets a visitor a day and 3,000 CKB a ticket |
+| CKB payment leg | **Real**, public CKB testnet, and the default in the app: buyers send CKB to their entry's lock address, priced at the live CKB rate (proof 14). From an exchange such as Binance, withdraw to your own CKB wallet first: direct exchange withdrawals to the lock's address format are not confirmed |
 | RUSD payout to organizers | **Design only on testnet.** The testnet RUSD faucet and vault both fail on Stable++'s side ([evidence](docs/runs/2026-12-08-rusd-testnet-blocked.json), [Fiber issue #1826](https://github.com/nervosnetwork/fiber/issues/1826)), so testnet runs pay organizers in **CKB**. The payout asset is one hub setting |
 | Fiber leg of the USDT payment | **Real, public Fiber testnet.** A whole drop paid in USDT ran end to end with Fiber on testnet and Spore tickets on CKB testnet (proof 11); the same drop on the local devnet is proof 10 |
 | The organizer's Fiber node in the demo | Run by Stubb. In production, organizers connect their own node, or use a hosted account, which would be custodial and labelled as such |
@@ -163,7 +166,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 
 ```bash
 npm install
-npm test                 # 343 TypeScript tests
+npm test                 # 349 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes docs/runs/<date>-<proof>.json

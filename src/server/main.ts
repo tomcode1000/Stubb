@@ -94,6 +94,32 @@ async function main() {
     ckbChain = { client: ckbClient, hub: hubCkb, hubLock: (await hubCkb.getRecommendedAddressObj()).script, codeHash, dep };
   } else console.warn(`no hub CKB key at ${hubCkbKey}: paying in CKB is off`);
 
+  // Demo money: a separate test CKB wallet that pays for visitors with no wallet. One payment at a time,
+  // so two sends never pick the same cells.
+  const demoKey = env("STUBB_CKB_DEMO_KEY", "keys/testnet-demo.key");
+  let demo: { address: string; lockHash: Hex; pay(to: string, shannons: bigint): Promise<Hex>; maxShannons: bigint } | undefined;
+  if (ckbChain && existsSync(demoKey)) {
+    const signer = new ccc.SignerCkbPrivateKey(ckbClient, key(demoKey));
+    const addr = await signer.getRecommendedAddressObj();
+    let queue: Promise<unknown> = Promise.resolve();
+    demo = {
+      address: addr.toString(), lockHash: addr.script.hash() as Hex,
+      maxShannons: BigInt(env("STUBB_DEMO_MAX_CKB", "3000")) * 100_000_000n,
+      pay(to, shannons) {
+        const run = queue.then(async () => {
+          const { script } = await ccc.Address.fromString(to, ckbClient);
+          const tx = ccc.Transaction.from({ outputs: [{ lock: script, capacity: shannons }] });
+          await tx.completeInputsByCapacity(signer);
+          await tx.completeFeeBy(signer, 1000);
+          return (await signer.sendTransaction(tx)) as Hex;
+        });
+        queue = run.catch(() => undefined);
+        return run;
+      },
+    };
+    console.log(`demo money on: ${demo.address}`);
+  } else console.warn(`no demo CKB key at ${demoKey}: demo money is off`);
+
   mkdirSync(dirname(DB), { recursive: true });
   const store = new Store(DB);
   const hubNode = new FiberClient(env("STUBB_TESTNET_HUB_RPC", "http://127.0.0.1:8401"));
@@ -142,6 +168,7 @@ async function main() {
           return { script: { codeHash: script.codeHash as Hex, hashType: script.hashType as CkbScript["hashType"], args: script.args as Hex }, hash: script.hash() as Hex };
         },
         payAddress: (t) => payAddress(ckbChain!, t),
+        ...(demo ? { demo } : {}),
       },
     } : {}),
     rates: async (cur) => {
