@@ -21,6 +21,8 @@
  *   GET  /api/drops/:id/gate             gate staff: the drop's name and how many are in
  *   GET|POST /api/me/vault               a signed-in buyer's tickets, encrypted in their browser (Stubb can't read them)
  *   POST /api/agent/draft                signed-in organizer: the Stubb agent drafts a drop from one message (never publishes)
+ *   POST /api/studio/art                 signed-in organizer: AI background art for a ticket, checked before it is returned
+ *   POST /api/studio/preview             a ticket design with that art (create-drop preview); the art is checked again
  * Organizer routes take the owner's session (passkey sign-in) or "Authorization: Bearer <organizer key>";
  * the gate takes those or the drop's gate-only key. `tick` runs the background work.
  *
@@ -36,6 +38,7 @@ import { erc20SwapAbi, testTokenAbi } from "../hub/usdt-leg.js";
 import { renderTicket, type TicketText } from "../studio/ticket.js";
 import type { EventKind } from "../studio/themes.js";
 import { commitSeed } from "../drop/draw.js";
+import { DRAW_BUFFER_MS, maxEntryWindowMs, SETTLE_MARGIN_MS } from "../drop/rules.js";
 import { guaranteeFor, type Drop, type DropEngine } from "../drop/engine.js";
 import { INVOICE_EXPIRY_SECONDS } from "../drop/fiber-port.js";
 import { depositAddress, depositTerms, refundAddressProblems } from "../hub/deposit.js";
@@ -44,7 +47,9 @@ import { ckbPayTerms, MIN_PAY_CAPACITY, quoteCkb, SHANNONS, type CkbPayTerms, ty
 import type { Hub, HubEntry } from "../hub/hub.js";
 import { EVENT_KINDS } from "../studio/themes.js";
 import { activity, AgentError, buyerShouldBeReminded, claimReminder, draftDrop, finalReport, MAX_MESSAGE } from "../agent/agent.js";
-import type { Chat } from "../studio/design.js";
+import { designArt, type Chat } from "../studio/design.js";
+import { checkArt, MAX_ART_BYTES } from "../studio/svg.js";
+import { THEMES } from "../studio/themes.js";
 import type { Passkeys } from "./passkeys.js";
 import { shareCard, type ShareInfo } from "./share.js";
 import type { DropMeta, Store } from "./store.js";
@@ -82,8 +87,8 @@ export interface AppDeps {
   };
   /** What the organizer receives over Fiber for one ticket, fixed when the drop is published. */
   fiberPriceFor(priceUsdt: bigint): Promise<bigint>;
-  /** A Bitcoin block hash mined after the close (the draw's outside randomness). */
-  bitcoinBlockHash(): Promise<Hex>;
+  /** Bitcoin, the draw's outside randomness: the tip's height, and a block's hash once it is mined. */
+  bitcoin: { tipHeight(): Promise<number>; hashAt(height: number): Promise<Hex | undefined> };
   channels: number;
   payWindowSec: number;
   marginSec: number;
@@ -112,6 +117,8 @@ export interface AppDeps {
   };
   /** The Stubb agent's model. Absent: drafting from a message is refused (503); the feed, reminders and report still work. */
   agent?: { chat: Chat; draftsPerHour?: number };
+  /** The model that paints ticket backgrounds. Absent: tickets use their theme's own art (503 on /api/studio/art). */
+  studio?: { chat: Chat; artPerHour?: number };
   /** The gate: where a ticket is now, and how to read and send the holder's signed check-in. */
   gate?: {
     rule(ticketRef: string): Promise<CheckinRule | undefined>;
@@ -165,6 +172,7 @@ export function publicDrop(d: Drop, meta: DropMeta) {
     odds: entries > d.tickets ? `1 in ${Math.round((entries / d.tickets) * 10) / 10}` : "every entry wins",
     opensAt: d.opensAt, closesAt: d.closesAt, seedCommitment: d.seedCommitment,
     promoters: Object.keys(d.promoters),
+    ...(meta.drawHeight ? { drawBlock: meta.drawHeight } : {}),
     draw: d.draw ? { ...d.draw, verify: `npm run verify:draw` } : undefined,
   };
 }
@@ -258,16 +266,20 @@ export function createApp(deps: AppDeps) {
     const seed = `0x${randomBytes(32).toString("hex")}` as Hex;
     const organizerKey = randomBytes(24).toString("base64url");
     const claimWindowMs = int(b.claimWindowHours ?? 24, "claimWindowHours", 1, 72) * HOUR;
+    const waitlist = b.waitlist === undefined ? 0 : int(b.waitlist, "waitlist", 0, 10_000);
+    // Entries, the draw and every claim round must fit in one Fiber hold.
+    const maxMinutes = Math.floor(maxEntryWindowMs(claimWindowMs, waitlist > 0) / 60_000);
     const d = engine.create({
       id, name, price: await deps.fiberPriceFor(organizerUsdt), tickets: int(b.tickets, "tickets", 1, 10_000),
-      timing: { entryWindowMs: int(b.entryWindowMinutes, "entryWindowMinutes", 2, 14 * 24 * 60) * 60_000, drawBufferMs: 2 * HOUR, claimWindowMs, settleMarginMs: 2 * HOUR },
+      timing: { entryWindowMs: int(b.entryWindowMinutes, "entryWindowMinutes", 2, maxMinutes) * 60_000, drawBufferMs: DRAW_BUFFER_MS, claimWindowMs, settleMarginMs: SETTLE_MARGIN_MS },
       channels: deps.channels, seedCommitment: commitSeed(seed),
-      waitlist: b.waitlist === undefined ? 0 : int(b.waitlist, "waitlist", 0, 10_000),
+      waitlist,
       promoters: (b.promoters ?? {}) as Record<string, number>,
     });
+    const art = b.art === undefined || b.art === null || b.art === "" ? undefined : checkedArt(b.art);
     const date = b.date === undefined ? undefined : str(b.date, "date", 32);
     const venue = b.venue === undefined ? undefined : str(b.venue, "venue", 40);
-    const meta: DropMeta = { seed, organizerKeyHash: sha(organizerKey), priceUsdt, guaranteeUsdt, guaranteePaidBy, ticketKind: kind, claimWindowMs, ...(date ? { date } : {}), ...(venue ? { venue } : {}), ...(ownerId ? { ownerId } : {}), createdAt: now() };
+    const meta: DropMeta = { seed, organizerKeyHash: sha(organizerKey), priceUsdt, guaranteeUsdt, guaranteePaidBy, ticketKind: kind, ...(art ? { art } : {}), claimWindowMs, ...(date ? { date } : {}), ...(venue ? { venue } : {}), ...(ownerId ? { ownerId } : {}), createdAt: now() };
     store.saveDrop(d, meta);
     return { drop: publicDrop(d, meta), organizerKey, gateKey: gateKey(id) };
   }
@@ -387,7 +399,7 @@ export function createApp(deps: AppDeps) {
     return { admitted: true, ticketNo, txHash };
   }
 
-  const svg = (kind: string, text: TicketText, ticketNo: number, id: string) => new Raw(renderTicket({ kind: kind as EventKind, text, ticketNo, dropId: id }), "image/svg+xml");
+  const svg = (kind: string, text: TicketText, ticketNo: number, id: string, art?: string) => new Raw(renderTicket({ kind: kind as EventKind, text, ticketNo, dropId: id, ...(art ? { art } : {}) }), "image/svg+xml");
 
   function manage(id: string) {
     const { d, meta } = drop(id);
@@ -429,6 +441,61 @@ export function createApp(deps: AppDeps) {
     } catch (e) {
       throw new HttpError(e instanceof AgentError ? 422 : 502, e instanceof Error ? e.message : "Stubb couldn't make a draft");
     }
+  }
+
+  /** AI art from a client is never trusted: it passes the same allow-list as the model's output. */
+  function checkedArt(v: unknown): string {
+    if (typeof v !== "string" || v.length > MAX_ART_BYTES) throw new HttpError(400, `art must be an SVG of at most ${MAX_ART_BYTES} bytes`);
+    const c = checkArt(v);
+    if (!c.ok) throw new HttpError(400, `art rejected: ${c.errors.slice(0, 3).join("; ")}`);
+    return v;
+  }
+  const kindOf = (v: unknown) => {
+    const k = str(v, "kind", 20);
+    if (!(EVENT_KINDS as readonly string[]).includes(k)) throw new HttpError(400, `kind must be one of ${EVENT_KINDS.join(", ")}`);
+    return k as EventKind;
+  };
+
+  /** Paints a ticket background from a short style. Signed in and limited per hour: each one is a paid model call. */
+  const paints = new Map<string, number[]>();
+  async function studioArt(req: IncomingMessage) {
+    const accountId = accountOf(req);
+    if (!accountId) throw new HttpError(401, "sign in to paint a ticket background");
+    if (!deps.studio) throw new HttpError(503, "ticket backgrounds are not connected; the theme's own art is used");
+    const b = await body(req, 2_048);
+    const kind = kindOf(b.kind);
+    const brief = str(b.brief, "brief", 120);
+    const recent = (paints.get(accountId) ?? []).filter((x) => x > now() - HOUR);
+    if (recent.length >= (deps.studio.artPerHour ?? 12)) throw new HttpError(429, "you have painted a lot of backgrounds this hour; try again later");
+    paints.set(accountId, [...recent, now()]);
+    let r;
+    try {
+      r = await designArt(brief, THEMES[kind], deps.studio.chat);
+    } catch {
+      throw new HttpError(502, "the background could not be painted just now; try again, or keep the theme's art");
+    }
+    if (!r.check.ok) throw new HttpError(422, "the background didn't pass our checks; try another style, or keep the theme's art");
+    return { art: r.art, attempts: r.attempts, bytes: r.check.bytes };
+  }
+
+  /** Closes entries and fixes the draw's Bitcoin block: the first one mined after this moment. */
+  async function closeDrop(id: string) {
+    const height = await deps.bitcoin.tipHeight();
+    const entryListHash = await engine.close(id);
+    const meta = drop(id).meta;
+    store.updateMeta(id, { ...meta, drawHeight: height + 1 });
+    return { entryListHash, drawBlock: height + 1 };
+  }
+  class Waiting extends HttpError {}
+  /** Draws once the chosen Bitcoin block exists. Until then: 409, and the background work tries again. */
+  async function drawDrop(id: string) {
+    const meta = drop(id).meta;
+    const height = meta.drawHeight ?? (await deps.bitcoin.tipHeight()) + 1; // drops closed before heights were recorded
+    if (!meta.drawHeight) store.updateMeta(id, { ...meta, drawHeight: height });
+    const hash = await deps.bitcoin.hashAt(height);
+    if (!hash) throw new Waiting(409, `waiting for Bitcoin block ${height}, the first mined after entries closed (about 10 minutes); Stubb draws as soon as it arrives`);
+    const winners = await engine.draw(id, meta.seed, hash);
+    return { winners, draw: engine.get(id).draw, drawBlock: height };
   }
 
   function holderEntry(paymentHash: string) {
@@ -591,6 +658,13 @@ export function createApp(deps: AppDeps) {
       return { account, drops: store.dropsOwnedBy(account.id) };
     }
     if (req.method === "POST" && res === "agent" && id === "draft") return agentDraft(req);
+    if (req.method === "POST" && res === "studio" && id === "art") return studioArt(req);
+    if (req.method === "POST" && res === "studio" && id === "preview") {
+      const b = await body(req, 16_384);
+      const field = (k: string, fallback: string, max: number) => (typeof b[k] === "string" && (b[k] as string).trim() ? (b[k] as string).trim() : fallback).slice(0, max);
+      const art = b.art ? checkedArt(b.art) : undefined;
+      return { svg: renderTicket({ kind: kindOf(b.kind), text: { EVENT: field("name", "Your event", 40), DATE: field("date", "Date", 32), VENUE: field("venue", "Venue", 40), PRICE: field("price", "Price", 16) }, ticketNo: 1, dropId: "00000000a1b2c3d4", ...(art ? { art } : {}) }) };
+    }
     if (req.method === "POST" && res === "drops" && !id) return create(await body(req), accountOf(req));
     if (req.method === "GET" && res === "drops" && id && action === "gate") {
       gateStaff(req, id);
@@ -605,16 +679,16 @@ export function createApp(deps: AppDeps) {
     if (req.method === "GET" && res === "drops" && !id) return engine.list().flatMap((d) => { const m = store.meta(d.id); return m ? [publicDrop(d, m)] : []; }).sort((a, b) => b.opensAt - a.opensAt);
     if (req.method === "GET" && res === "drops" && id && action === "ticket.svg") {
       const { d, meta } = drop(id);
-      return svg(meta.ticketKind, ticketText(d, meta), 1, d.seedCommitment.slice(2, 18));
+      return svg(meta.ticketKind, ticketText(d, meta), 1, d.seedCommitment.slice(2, 18), meta.art);
     }
     if (req.method === "GET" && res === "drops" && id && action === "share.png") {
       const { d, meta } = drop(id);
-      return new Raw(shareCard(renderTicket({ kind: meta.ticketKind as EventKind, text: ticketText(d, meta), ticketNo: 1, dropId: d.seedCommitment.slice(2, 18) })), "image/png", "public, max-age=300");
+      return new Raw(shareCard(renderTicket({ kind: meta.ticketKind as EventKind, text: ticketText(d, meta), ticketNo: 1, dropId: d.seedCommitment.slice(2, 18), ...(meta.art ? { art: meta.art } : {}) })), "image/png", "public, max-age=300");
     }
     if (req.method === "GET" && res === "entries" && id && action === "ticket.svg") {
       const { h, e } = holderEntry(id);
       const { d, meta } = drop(h.dropId);
-      return svg(meta.ticketKind, ticketText(d, meta), e.ticketNo ?? 1, id.slice(2, 18)); // the design the ticket record hashes
+      return svg(meta.ticketKind, ticketText(d, meta), e.ticketNo ?? 1, id.slice(2, 18), meta.art); // the design the ticket record hashes
     }
     if (req.method === "GET" && res === "preview.svg") {
       const q = url.searchParams;
@@ -641,11 +715,8 @@ export function createApp(deps: AppDeps) {
     if (req.method === "GET" && res === "entries" && id) return status(id);
     if (res === "drops" && id && ["close", "draw", "report", "manage"].includes(action ?? "")) {
       organizer(req, id);
-      if (req.method === "POST" && action === "close") return { entryListHash: await engine.close(id) };
-      if (req.method === "POST" && action === "draw") {
-        const winners = await engine.draw(id, drop(id).meta.seed, await deps.bitcoinBlockHash());
-        return { winners, draw: engine.get(id).draw };
-      }
+      if (req.method === "POST" && action === "close") return closeDrop(id);
+      if (req.method === "POST" && action === "draw") return drawDrop(id);
       if (req.method === "GET" && action === "report") {
         const r = engine.report(id);
         const meta = drop(id).meta;
@@ -694,14 +765,24 @@ export function createApp(deps: AppDeps) {
     res.end(json(out));
   };
 
-  /** Background work, run every few seconds: payments, holds, the work after a draw, deadlines. */
+  let lastTickError: string | undefined;
+  /** Background work, run every few seconds: payments, holds, closing, the draw, the work after it, deadlines. */
   async function tick(): Promise<void> {
     const open = store.openEntries();
     for (const e of await deps.hub.tick(open)) store.saveEntry(e);
     for (const d of engine.list()) {
-      if (d.phase === "open") await engine.refresh(d.id);
-      if (d.phase === "closed") await engine.enforceSeedDeadline(d.id);
-      if (d.phase === "drawn") await engine.advance(d.id);
+      // Stubb runs the sale: it closes entries when the window ends and draws when the chosen block arrives.
+      // A failure on one drop (a node or Bitcoin source down) is retried next time and never stops the others.
+      try {
+        if (d.phase === "open") {
+          await engine.refresh(d.id);
+          if (now() >= d.closesAt && store.meta(d.id)) await closeDrop(d.id);
+        }
+        if (d.phase === "closed" && !(await engine.enforceSeedDeadline(d.id))) await drawDrop(d.id).catch((e) => { if (!(e instanceof Waiting)) throw e; });
+        if (d.phase === "drawn") await engine.advance(d.id);
+      } catch (e) {
+        lastTickError = `${d.id}: ${e instanceof Error ? e.message : String(e)}`;
+      }
       store.saveDrop(d);
     }
   }
@@ -725,5 +806,5 @@ export function createApp(deps: AppDeps) {
     };
   }
 
-  return { handler, tick, share };
+  return { handler, tick, share, lastTickError: () => lastTickError };
 }

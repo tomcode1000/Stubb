@@ -47,7 +47,10 @@ Code: [src/drop/draw.ts](../src/drop/draw.ts) (14 tests).
   (chi-square below the 1% critical value, 21.67).
 - **The organizer can't choose the seed after seeing entries**, because `sha256(seed)` is published first.
 - **They can't grind seeds or entries**, because the entry list is frozen and hashed at close and the
-  Bitcoin block hash it is mixed with doesn't exist yet.
+  Bitcoin block hash it is mixed with doesn't exist yet: at the close Stubb records the tip's height,
+  and the draw uses the block at that height + 1, so it waits until a block is mined after the close
+  (src/server/app.ts `closeDrop`, `drawDrop`; tested in test/server.test.ts). Before Dec 10 the server took
+  whatever the tip was when the draw ran, which could predate the close; that gap is closed.
 - **They can't profit by hiding a bad result**: if the seed isn't revealed, the drop is cancelled and
   every entry refunded.
 

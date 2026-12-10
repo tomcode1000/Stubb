@@ -97,7 +97,10 @@ Losing entries, refunds and no-shows' refunds pay nothing: every fee is taken on
 **Why buyers would pay 3%:**
 - Refund protection already sells at ticket checkouts for 7–10% of the price [R16, R17]. It covers
   cancellations only, not fake tickets.
-- Stubb's guarantee covers both, and it costs us nothing to honour: a refund is a cancelled hold, so no money moves [M1].
+- Stubb's guarantee covers fake tickets, and returns every entry in full if the sale is cancelled before
+  tickets are claimed. It costs us nothing to honour: a refund is a cancelled hold, so no money moves [M1].
+  It does not cover an event cancelled after tickets are claimed: by then the organizer has been paid
+  (README, Known limitations).
 
 **Against today's options:**
 - Stubb's 5% in total compares with 8% + ₦100 at Tix Africa [R11].

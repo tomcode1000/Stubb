@@ -69,7 +69,7 @@ async function checkoutLines(d: PublicDrop) {
   return `<div class="lines">
     <div class="kv"><span>Ticket</span><b>${usdt(c.ticket)} <small>${esc(await local(c.ticket))}</small></b></div>
     <details class="kv-d"><summary class="kv"><span>Ticket guarantee (3%) ${icon("info", 14)}</span><b>${c.guaranteePaidBy === "organizer" ? "Included by the organizer" : `${usdt(c.guarantee)} <small>${esc(await local(c.guarantee))}</small>`}</b></summary>
-      <p class="muted small">Ticket or your money back: no fake tickets, and a full refund if the event is cancelled. If you don't win, it comes back with everything else.</p></details>
+      <p class="muted small">Ticket or your money back: no fake tickets, and your money back in full if the sale is cancelled before you get your ticket. If you don't win, it comes back with everything else.</p></details>
     <div class="kv total"><span>Total held</span><b>${usdt(c.total)} <small>${esc(await local(c.total))}</small></b></div></div>`;
 }
 

@@ -1,6 +1,6 @@
 # Stubb
 
-![tests](https://img.shields.io/badge/tests-336%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-348%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
@@ -111,7 +111,8 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | The organizer's Fiber node in the demo | Run by Stubb. In production, organizers connect their own node, or use a hosted account, which would be custodial and labelled as such |
 | Back end (API + background work) | **Real**, runs on the public testnets (`npm run serve`): creates drops, takes entries paid from a wallet or to a deposit address, moves each payment USDT -> Fiber -> claim or refund, draws, mints, admits at the gate. State survives restarts (SQLite) |
 | Web app | **Real**, served by `npm run serve` at http://localhost:8787: landing, explore, drop page, enter and pay (wallet, exchange address, CKB), result, claim, door code, my tickets, verify a draw (recomputed in the browser), docs, and the organizer app (create, manage, payouts, settings, gate scanner). One passkey account for buyers and organizers. The buyer's secret and ticket key are made in their browser; signed in, they are kept in the account encrypted with a key only the passkey can make (Stubb can't read them). Not hosted yet |
-| Stubb agent | **Real**, live DeepSeek (`deepseek-chat`): on step 1 of Create drop, one message fills the form; the organizer checks it and presses Publish. The manage page shows Stubb's activity feed, a claim reminder near the deadline (also on the winner's ticket page) and the final report. Reminders are in the app only: no email or SMS yet |
+| Stubb agent | **Real**, live DeepSeek (`deepseek-chat`): on step 1 of Create drop, one message fills the form; the organizer checks it and presses Publish. Stubb then runs the sale: it closes entries when the window ends and draws with the first Bitcoin block mined after the close (organizers can still press Close or Draw themselves). The manage page shows its activity feed, a claim reminder near the deadline (also on the winner's ticket page) and the final report. Reminders are in the app only: no email or SMS yet |
+| Painted ticket backgrounds | **Real**, live DeepSeek: on the design step the organizer describes a look (the agent suggests one) and Stubb paints the background in the theme's colours. The server checks the art against an allow-list, again at publish; it is drawn on the drop's ticket, link preview and every minted ticket, and is part of the design fingerprint stored on chain |
 | Link previews | **Real**: a drop's link (and a ticket's, which shows only the drop) carries Open Graph tags and a 1200x630 PNG of its ticket at `/api/drops/:id/share.png`, so WhatsApp, X and Telegram show the ticket. Previews need a public address: they can't reach localhost. Set `STUBB_ORIGIN` to it |
 
 ## Requirements
@@ -124,7 +125,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 
 ```bash
 npm install
-npm test                 # 317 TypeScript tests
+npm test                 # 329 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes docs/runs/<date>-<proof>.json
@@ -191,10 +192,10 @@ The web server (`npm run serve`) also reads `STUBB_ORIGIN`, its public address (
 ## Known limitations
 
 - One channel holds at most 64 open entries; bigger drops need more channels (proof 3).
-- A drop's entry window must fit in a hold: at most ~13.7 days through one hub (proof 4).
+- Entries, the draw and the claim window must fit in one hold of at most 328 h (~13.7 days) through one hub (proof 4), so entries can stay open up to 12.5 days with a 24-hour claim window, less with a longer one or a waitlist. The app, the API and the agent all enforce this.
 - Stubb relies on cancelling a *held* invoice, which works on Fiber 0.10.1 but the docs say it
   shouldn't. Rerun proof 1 after any Fiber upgrade.
-- Stubb guarantees ticket-or-refund, not that the event happens.
+- Stubb guarantees ticket-or-refund, not that the event happens: once a winner claims, the organizer has been paid, so a later event cancellation is between buyer and organizer.
 - One hub, run by Stubb. If it is offline, losing USDT buyers get their refund after the timelock (hours), not at once.
 - The buyer's wallet pop-up is not ours: it may show the contract's own words ("lock") and a small network fee.
 

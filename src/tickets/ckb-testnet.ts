@@ -40,6 +40,8 @@ export interface TicketSpec {
   kind: EventKind;
   text: TicketText;
   timeoutBlocks: number;
+  /** The drop's checked AI background, if it has one: part of the design the record hashes. */
+  art?: string;
 }
 
 /** Finds our earlier deployment of the ticket lock on testnet, or deploys it. */
@@ -84,7 +86,7 @@ export class TestnetTickets implements TicketPort {
       hashType: "data1",
       args: encodeHtlcArgs({ paymentHash: t.paymentHash, claimLockHash: t.buyerLockHash, refundLockHash: this.organizerLock.hash(), timeoutSince: timeout }),
     });
-    const svg = renderTicket({ kind: spec.kind, text: spec.text, ticketNo: t.ticketNo, dropId: t.paymentHash.slice(2, 18) });
+    const svg = renderTicket({ kind: spec.kind, text: spec.text, ticketNo: t.ticketNo, dropId: t.paymentHash.slice(2, 18), ...(spec.art ? { art: spec.art } : {}) });
     const data = this.onChain === "svg"
       ? { contentType: "image/svg+xml", content: ccc.bytesFrom(svg, "utf8") }
       : { contentType: RECORD_CONTENT_TYPE, content: ccc.bytesFrom(encodeRecord(ticketRecord({ dropId: t.dropId, ticketNo: t.ticketNo, svg })), "utf8") };

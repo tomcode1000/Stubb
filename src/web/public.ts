@@ -52,7 +52,7 @@ async function dropCard(d: PublicDrop | undefined): Promise<string> {
 
 const faq = () => `<div class="faq">${[
   ["What if I don't win?", "All of it comes straight back, on its own: the ticket price and the guarantee. You don't have to ask."],
-  ["What is the 3% ticket guarantee?", "A small line at checkout that stands behind your ticket: no fake tickets, and a full refund if the event is cancelled. If you don't win, it comes back with everything else. Some organizers cover it for you."],
+  ["What is the 3% ticket guarantee?", "A small line at checkout that stands behind your ticket: no fake tickets, and your money back in full if the sale is cancelled before you get your ticket. If you don't win, it comes back with everything else. Some organizers cover it for you."],
   ["How long until I get my money back?", "Entries that aren't picked are refunded right after the draw, usually within minutes, in the same coin you paid with."],
   ["What if I win but can't go?", "Don't claim it. When the claim window ends your money comes back, and if the drop has a waitlist the next person gets the seat."],
   ["How do I know the draw is fair?", "Before entries open, the organizer's secret seed is locked in. The draw mixes it with a Bitcoin block mined after entries close and the frozen list of entries, so no one can pick the result. Anyone can recompute the winners on the Verify page."],
@@ -135,7 +135,7 @@ export function howItWorks() {
   <section class="panel"><div class="wrap">${stepsRow()}</div></section>
   <section class="panel"><div class="wrap two">
     <div><h2>Where your money is</h2><p>When you enter, your payment is locked, not sent. Stubb never holds it. It waits under a lock that only two things can open.</p>
-      <p>If you win and claim your ticket, the claim itself releases the payment to the organizer, at that moment and not before. If you're not picked, or the event is cancelled, the lock opens back to you and the money returns on its own. Nobody, including Stubb, can take it any other way.</p></div>
+      <p>If you win and claim your ticket, the claim itself releases the payment to the organizer, at that moment and not before. If you're not picked, or the sale is cancelled, the lock opens back to you and the money returns on its own. Nobody, including Stubb, can take it any other way.</p></div>
     <div class="card pad">${moneyFlow()}</div></div></section>
   <section class="panel"><div class="wrap two">
     <div><h2>How the draw stays fair</h2><p>When a drop is created, a secret seed is locked in and its fingerprint is published on the drop page. It can't be changed later without everyone seeing.</p>
@@ -156,7 +156,7 @@ export async function organizers() {
     <div><h2>What it costs</h2>
       <p><b>2% on tickets sold.</b> Typical platforms charge 8% plus ₦100 a ticket. Entries that aren't picked and refunds cost you nothing, ever.</p>
       <p><b>The 3% ticket guarantee.</b> Buyers add it at checkout as its own line, and get it back if they don't win. Or you cover it: buyers pay exactly your price and you keep about 95%.</p>
-      <p><b>Paid when the ticket is claimed.</b> Each winner's claim pays you over fast payments, in RUSD, a dollar stablecoin.</p></div>
+      <p><b>Paid when the ticket is claimed.</b> Each winner's claim pays you over fast payments, in RUSD, a dollar stablecoin (on testnet, CKB).</p></div>
     <form class="card pad calc" id="calc">
       <h3>Fee calculator</h3>
       <div class="row2"><label>Tickets<input name="n" type="number" min="1" value="500"></label><label>Price (${cur})<input name="p" type="number" min="1" value="${cur === "NGN" ? 20000 : 20}"></label></div>
@@ -166,10 +166,10 @@ export async function organizers() {
   <section class="panel"><div class="wrap two">
     <div><h2>Stubb runs the sale for you</h2>
       <p>Tell Stubb about your event in one message. It sets up the sale, runs it to the end, and the rules protect every payment.</p>
-      <p>It closes entries, runs the draw, refunds everyone who isn't picked, reminds winners to claim, and sends you a final report. You check the draft and press Publish: Stubb never publishes or moves money on its own.</p>
+      <p>It closes entries, runs the draw, refunds everyone who isn't picked, reminds winners to claim, and gives you a final report when it ends. You check the draft and press Publish: Stubb never publishes or moves money on its own.</p>
       <p class="muted small">Coming soon: venues, vendors and stays for your guests.</p></div>
     <div class="card pad agent-ask"><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small">"Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"</p></div></div>
-      <ul class="agent-lines"><li>Event: Owambe at Eko · Owambe ticket</li><li>Sat 28 Dec, 6:00 pm · Eko Hotel, Lagos</li><li>300 tickets at ₦15,000 · entries close two days before</li></ul>
+      <ul class="agent-lines"><li>Event: Owambe at Eko Hotel</li><li>Mon 28 Dec, 6:00 pm · Eko Hotel, Lagos</li><li>300 tickets at ₦15,000 · Owambe ticket design</li></ul>
       <a class="btn yellow sm" href="/app/create">Try it ${icon("arrow", 14)}</a></div></div></section>`);
   const form = document.getElementById("calc") as HTMLFormElement;
   const update = () => {
@@ -259,7 +259,7 @@ export async function verify(_p: string[], q: URLSearchParams) {
       return;
     }
     const checks = d.draw.entries
-      ? verifyDraw({ seed_commitment: d.seedCommitment, revealed_seed: d.draw.seed, entry_list_hash: d.draw.entryListHash, entries: d.draw.entries, tickets: d.tickets, bitcoin_block: { height: 0, hash: d.draw.blockHash }, winners: d.draw.winners, waitlist: d.draw.waitlist })
+      ? verifyDraw({ seed_commitment: d.seedCommitment, revealed_seed: d.draw.seed, entry_list_hash: d.draw.entryListHash, entries: d.draw.entries, tickets: d.tickets, bitcoin_block: { height: d.drawBlock ?? 0, hash: d.draw.blockHash }, winners: d.draw.winners, waitlist: d.draw.waitlist })
       : [];
     const ok = checks.length > 0 && checks.every((c) => c.ok);
     const label: Record<string, string> = {
@@ -275,7 +275,7 @@ export async function verify(_p: string[], q: URLSearchParams) {
       <details class="drawer"><summary>The proof ${icon("down")}</summary>
         <div class="kv"><span>Seed fingerprint</span><code>${esc(d.seedCommitment)}</code></div>
         <div class="kv"><span>Revealed seed</span><code>${esc(d.draw.seed)}</code></div>
-        <div class="kv"><span>Bitcoin block</span><a href="${explorer.btcBlock(d.draw.blockHash)}" target="_blank" rel="noopener"><code>${esc(d.draw.blockHash)}</code> ${icon("external", 14)}</a></div>
+        <div class="kv"><span>Bitcoin block${d.drawBlock ? ` #${d.drawBlock.toLocaleString()}, the first mined after entries closed` : ""}</span><a href="${explorer.btcBlock(d.draw.blockHash)}" target="_blank" rel="noopener"><code>${esc(d.draw.blockHash)}</code> ${icon("external", 14)}</a></div>
         <div class="kv"><span>Entry list fingerprint</span><code>${esc(d.draw.entryListHash)}</code></div>
         <div class="kv"><span>Check it yourself</span><code>npm run verify:draw</code></div>
       </details></div>`;

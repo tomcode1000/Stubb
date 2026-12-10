@@ -39,6 +39,8 @@ export interface PublicDrop {
   name: string;
   kind: string;
   phase: "open" | "closed" | "drawn" | "done" | "cancelled";
+  /** The Bitcoin block the draw uses: the first mined after entries closed. */
+  drawBlock?: number;
   tickets: number;
   waitlist: number;
   date?: string;

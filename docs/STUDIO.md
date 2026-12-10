@@ -32,6 +32,10 @@ the shrink-to-fit. `npm run studio:render` draws these.
 
 ## AI background art
 
+In the app (since Dec 10): step 2 of Create drop, "Background art". The agent suggests a style from the
+organizer's message; `POST /api/studio/art` (signed in, 12 an hour per account) paints it, and the art is
+checked again when the drop is published, so a browser can't slip in anything the allow-list refuses.
+
 The organizer types a style ("owambe, aso-ebi fabric folds, adire pattern"). DeepSeek paints the main
 panel's background in the theme's colours. Its output is checked before use
 ([src/studio/svg.ts](../src/studio/svg.ts)):
@@ -78,8 +82,9 @@ API `POST /api/agent/draft` (signed in, 20 drafts an hour per account).
    retry with the errors. If the model says the message lacks the date, venue, ticket count or price,
    Stubb asks for them instead of retrying, because a retry pushed the model to invent them (found in
    the live run below).
-2. **Runs the sale.** The background work (close, draw, mint, refunds) was already automatic; the
-   manage page now shows it as Stubb's activity feed, in plain words.
+2. **Runs the sale.** Stubb closes entries when the window ends and draws with the first Bitcoin block
+   mined after the close (it records the tip's height at close and waits for the next block). Minting,
+   payouts and refunds were already automatic. The manage page shows it all as Stubb's activity feed.
 3. **Claim reminders.** In the last quarter of the claim window (always in its last 6 hours), the
    organizer sees how many winners haven't claimed, and each such winner's ticket page says to claim soon.
 4. **Final report** when the drop ends: sold, refunded, checked in, promoter sales, what the organizer keeps.

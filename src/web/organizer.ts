@@ -3,6 +3,7 @@ import {
   CURRENCIES, api, clock, currency, download, esc, importOrganizerKeys, keyFor, left, me, money, myDropIds, organizerKeys, rate, removeOrganizerKey, saveOrganizerKey, setCurrency, usdt, when,
   type Currency, type PublicDrop,
 } from "./lib.js";
+import { maxEntryWindowMs } from "../drop/rules.js";
 import { kindLabel, ticketImg } from "./public.js";
 import { every, go, onLeave, render, root } from "./router.js";
 import { appPage, backLink, chip, copy, empty, failed, icon, loading, phaseChip, toast } from "./ui.js";
@@ -73,8 +74,8 @@ export async function dashboard(_p: string[], _q: URLSearchParams, listOnly = fa
   // The most urgent thing to do, if anything.
   const now = Date.now();
   const next = ok.map(({ m }) =>
-    m.phase === "open" && now >= m.closesAt ? { m, text: `Close entries for <b>${esc(m.name)}</b>: the entry window has ended` }
-    : m.phase === "closed" ? { m, text: `Reveal the seed and draw <b>${esc(m.name)}</b> in ${left(m.seedDeadline - now)}` }
+    m.phase === "open" && now >= m.closesAt ? { m, text: `Stubb is closing entries for <b>${esc(m.name)}</b>` }
+    : m.phase === "closed" ? { m, text: `Stubb draws <b>${esc(m.name)}</b> when the next Bitcoin block is mined, usually within 10 minutes` }
     : m.phase === "open" ? { m, text: `Entries for <b>${esc(m.name)}</b> close in ${left(m.closesAt - now)}` }
     : undefined).filter(Boolean)[0];
 
@@ -95,14 +96,16 @@ interface Draft {
   tickets: number; cur: Currency; price: number; closes: string; claimHours: number;
   waitlistOn: boolean; waitlist: number; promotersOn: boolean; promoters: { code: string; pct: number }[];
   guaranteePaidBy: "buyer" | "organizer";
+  /** A look for the AI background, and the checked art once painted ("" = the theme's own art). */
+  style: string; art: string;
 }
 const inDays = (d: number) => { const t = new Date(Date.now() + d * 86_400_000); t.setMinutes(0, 0, 0); return new Date(t.getTime() - t.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
-const fresh = (): Draft => ({ name: "", kind: "party", date: inDays(14), venue: "", city: "", tickets: 50, cur: currency(), price: 0, closes: inDays(2), claimHours: 24, waitlistOn: false, waitlist: 5, promotersOn: false, promoters: [], guaranteePaidBy: "buyer" });
+const fresh = (): Draft => ({ name: "", kind: "party", date: inDays(14), venue: "", city: "", tickets: 50, cur: currency(), price: 0, closes: inDays(2), claimHours: 24, waitlistOn: false, waitlist: 5, promotersOn: false, promoters: [], guaranteePaidBy: "buyer", style: "", art: "" });
 const loadDraft = (): Draft => { try { return { ...fresh(), ...JSON.parse(sessionStorage.getItem("stubb.draft") ?? "{}") }; } catch { return fresh(); } };
 const saveDraft = (d: Draft) => sessionStorage.setItem("stubb.draft", JSON.stringify(d));
 /** What Stubb asked the organizer to check, after it drafted from their message. */
 const agentNotes = (): string[] => { try { return JSON.parse(sessionStorage.getItem("stubb.agentNotes") ?? "[]"); } catch { return []; } };
-type AgentDraft = Pick<Draft, "name" | "kind" | "date" | "venue" | "city" | "tickets" | "cur" | "price" | "closes" | "claimHours" | "guaranteePaidBy"> & { waitlist: number };
+type AgentDraft = Pick<Draft, "name" | "kind" | "date" | "venue" | "city" | "tickets" | "cur" | "price" | "closes" | "claimHours" | "guaranteePaidBy" | "style"> & { waitlist: number };
 const notesCard = (title: string) => { const n = agentNotes(); return n.length ? `<div class="notice soft agent-notes">${icon("sparkle", 16)}<div><b>${title}</b><ul>${n.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div>` : ""; };
 const ticketDate = (v: string) => (v ? new Date(v).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) : "Date");
 const ticketVenue = (d: Draft) => [d.venue.trim(), d.city.trim()].filter(Boolean).join(", ");
@@ -113,7 +116,21 @@ async function priceUsdt(d: Draft): Promise<{ usdt: string; asOf: number } | und
   const r = await rate(d.cur);
   return { usdt: (Math.ceil((d.price / r.perUsdt) * 100 - 1e-6) / 100).toFixed(2), asOf: r.asOf };
 }
-const previewUrl = (d: Draft, price?: string) => `/api/preview.svg?${new URLSearchParams({ kind: d.kind, name: d.name || "Your event", date: ticketDate(d.date), venue: ticketVenue(d) || "Venue", price: price ? `${price} USDT` : "Price" })}`;
+const previewFields = (d: Draft, price?: string) => ({ kind: d.kind, name: d.name || "Your event", date: ticketDate(d.date), venue: ticketVenue(d) || "Venue", price: price ? `${price} USDT` : "Price" });
+const previewUrl = (d: Draft, price?: string) => `/api/preview.svg?${new URLSearchParams(previewFields(d, price))}`;
+/** Shows the draft's ticket in each [data-pv] image: with its painted background when it has one. */
+async function showPreviews(d: Draft) {
+  const imgs = Array.from(document.querySelectorAll<HTMLImageElement>("img[data-pv]"));
+  if (!d.art) return imgs.forEach((i) => (i.src = previewUrl(d, i.dataset.price || undefined)));
+  for (const i of imgs) {
+    try {
+      const r = await api<{ svg: string }>("/studio/preview", { body: { ...previewFields(d, i.dataset.price || undefined), art: d.art } });
+      i.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(r.svg)}`;
+    } catch {
+      i.src = previewUrl(d, i.dataset.price || undefined);
+    }
+  }
+}
 
 export async function createDrop(_p: string[], q: URLSearchParams) {
   const step = Math.min(4, Math.max(1, Number(q.get("step") ?? 1)));
@@ -122,12 +139,12 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
   const head = (title: string, sub: string) => `${backLink(step === 1 ? "/app" : `/app/create?step=${step - 1}`)}<h1>${title}</h1><p class="muted">${sub}</p>${bar}`;
   const count = (name: keyof Draft, max: number) => `<small class="count" data-for="${name}">${String(d[name] ?? "").length}/${max}</small>`;
   const next = (label = "Next step") => `<div class="wiz-foot"><button class="btn yellow" id="next">${label} ${icon("arrow", 16)}</button></div>`;
-  const preview = (price?: string) => `<div class="preview-panel"><span class="muted small">Live preview</span><img id="pv" class="tix" src="${previewUrl(d, price)}" alt="Ticket preview"></div>`;
+  const preview = (price?: string) => `<div class="preview-panel"><span class="muted small">Live preview</span><img id="pv" class="tix" data-pv data-price="${price ?? ""}" src="${previewUrl(d, price)}" alt="Ticket preview"></div>`;
   let body = "";
 
   if (step === 1) {
     const ask = `<div class="card pad agent-ask"><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small">Tell Stubb about your event in one message. It sets up the sale for you to check. It never publishes or touches money.</p></div></div>
-      <textarea id="ask" maxlength="600" rows="2" placeholder="Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"></textarea>
+      <textarea id="ask" maxlength="600" rows="2" aria-label="Your event in one message" placeholder="Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"></textarea>
       <div class="row-btns"><button class="btn dark sm" id="ask-go">${icon("sparkle", 14)} Draft it</button><small class="muted" id="ask-state"></small></div></div>`;
     body = `${head("Event details", "Tell us about your event.")}${ask}${notesCard("Stubb filled this in. Please check:")}<div class="wiz"><form class="wiz-form" id="f">
       <label>Event name *<input name="name" maxlength="40" required value="${esc(d.name)}" placeholder="Detty Beach Night">${count("name", 40)}</label>
@@ -138,7 +155,10 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
       <p class="hint">${icon("info", 14)} Your ticket prints the name, date, venue and city, so each has a length limit.</p></form>
       ${preview()}</div>${next()}`;
   } else if (step === 2) {
-    body = `${head("Design your ticket", "Choose a style for your ticket.")}<div class="wiz"><div class="themes">${KINDS.map((k) => `<button class="theme ${k === d.kind ? "on" : ""}" data-kind="${k}"><img src="${previewUrl({ ...d, kind: k })}" alt=""><span>${kindLabel(k)}${k === d.kind ? icon("checkCircle", 16) : ""}</span></button>`).join("")}</div>
+    body = `${head("Design your ticket", "Choose a style for your ticket.")}<div class="wiz"><div><div class="themes">${KINDS.map((k) => `<button class="theme ${k === d.kind ? "on" : ""}" data-kind="${k}"><img src="${previewUrl({ ...d, kind: k })}" alt=""><span>${kindLabel(k)}${k === d.kind ? icon("checkCircle", 16) : ""}</span></button>`).join("")}</div>
+      <div class="card pad paint"><div class="agent-head">${icon("sparkle", 20)}<div><b>Background art ${chip("Optional", "gray")}</b><p class="muted small">Describe a look and Stubb paints the background in your theme's colours. The event details, barcode and stamp stay the same.</p></div></div>
+        <div class="paint-row"><input id="style" maxlength="120" value="${esc(d.style)}" placeholder="Aso-ebi fabric folds, gold and purple" aria-label="Background style"><button class="btn dark sm" id="paint">${icon("sparkle", 14)} ${d.art ? "Paint again" : "Paint it"}</button>${d.art ? `<button class="btn outline sm" id="unpaint">Use the theme's art</button>` : ""}</div>
+        <small class="muted" id="paint-state">${d.art ? "Your ticket uses this painted background." : ""}</small></div></div>
       ${preview()}</div>${next()}`;
   } else if (step === 3) {
     body = `${head("Sale settings", "Set up your ticket sales.")}<div class="wiz"><form class="wiz-form" id="f">
@@ -161,7 +181,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     const perTicket = d.guaranteePaidBy === "organizer" ? price - guarantee : price;
     const youGet = d.tickets * perTicket * 0.98;
     body = `${head("Review & publish", "Check your details before going live.")}${notesCard("Stubb drafted this sale. Before you publish, check:")}<div class="wiz review">
-      <div class="card pad"><h3>Event summary</h3><div class="sum">${`<img class="tix" src="${previewUrl(d, p?.usdt)}" alt="">`}<div><b>${esc(d.name)}</b>${chip(kindLabel(d.kind), "yellow")}<p class="meta">${icon("calendar", 14)} ${esc(ticketDate(d.date))}</p><p class="meta">${icon("pin", 14)} ${esc(ticketVenue(d))}</p></div></div>
+      <div class="card pad"><h3>Event summary</h3><div class="sum">${`<img class="tix" data-pv data-price="${p?.usdt ?? ""}" src="${previewUrl(d, p?.usdt)}" alt="">`}<div><b>${esc(d.name)}</b>${chip(kindLabel(d.kind), "yellow")}<p class="meta">${icon("calendar", 14)} ${esc(ticketDate(d.date))}</p><p class="meta">${icon("pin", 14)} ${esc(ticketVenue(d))}</p></div></div>
         <div class="kv"><span>Total tickets</span><b>${d.tickets.toLocaleString()}</b></div>
         <div class="kv"><span>Ticket price</span><b>${money(d.price, d.cur)} <small>${usdt(price)}, ${p ? `rate ${clock(p.asOf)}` : "rate loading"}</small></b></div>
         <div class="kv"><span>Entries close</span><b>${esc(when(new Date(d.closes).getTime()))}</b></div>
@@ -169,14 +189,13 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
         <div class="kv"><span>Ticket guarantee (3%)</span><b><span class="seg"><button data-g="buyer" class="${d.guaranteePaidBy === "buyer" ? "on" : ""}">Buyers pay it</button><button data-g="organizer" class="${d.guaranteePaidBy === "organizer" ? "on" : ""}">I'll cover it</button></span></b></div>
         <p class="muted small">${d.guaranteePaidBy === "buyer" ? `Buyers pay ${usdt(price + guarantee)}: ${usdt(price)} + ${usdt(guarantee)} guarantee, all returned if they don't win.` : `Buyers pay exactly ${usdt(price)}; you receive ${usdt(perTicket)} a ticket.`}</p>
         <div class="kv total"><span>You'll receive if every ticket sells</span><b>${usdt(youGet)}</b></div></div>
-      <aside><div class="card pad commit">${icon("shieldCheck", 34)}<div><b>Security commitment</b><p class="muted small">A fair draw anyone can check. A secret seed is locked in when you publish; you reveal it after entries close, by ${esc(when(new Date(d.closes).getTime() + 2 * 3_600_000))}.</p></div></div>
+      <aside><div class="card pad commit">${icon("shieldCheck", 34)}<div><b>Security commitment</b><p class="muted small">A fair draw anyone can check. A secret seed is locked in when you publish. After entries close, Stubb reveals it and draws with the first Bitcoin block mined after the close, usually within 10 minutes.</p></div></div>
         <div class="card pad"><span class="muted small">Seed commitment</span><code>Locked in when you publish</code></div>
         <button class="btn yellow block lg" id="publish">${icon("rocket")} Publish drop</button></aside></div>`;
   }
   root().innerHTML = appPage("/app/create", `<div class="wizard">${body}</div>`);
 
   const f = document.getElementById("f") as HTMLFormElement | null;
-  const pv = document.getElementById("pv") as HTMLImageElement | null;
   const read = () => {
     if (!f) return;
     for (const el of Array.from(f.elements) as HTMLInputElement[]) {
@@ -203,7 +222,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
       }
     }
     clearTimeout(pvTimer);
-    pvTimer = window.setTimeout(() => pv && (pv.src = previewUrl(d)), 250);
+    pvTimer = window.setTimeout(() => void showPreviews(d), 250);
   };
   if (f) {
     f.oninput = () => { read(); void refresh(); };
@@ -235,7 +254,36 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     }
   });
   document.getElementById("addp")?.addEventListener("click", () => { read(); d.promoters.push({ code: "", pct: 5 }); saveDraft(d); void render(); });
-  document.querySelectorAll<HTMLButtonElement>("[data-kind]").forEach((b) => (b.onclick = () => { d.kind = b.dataset.kind!; saveDraft(d); void render(); }));
+  document.querySelectorAll<HTMLButtonElement>("[data-kind]").forEach((b) => (b.onclick = () => {
+    if (d.art && d.kind !== b.dataset.kind) toast("Background cleared: it was painted in the other theme's colours. Paint it again if you like.");
+    if (d.kind !== b.dataset.kind) d.art = "";
+    d.kind = b.dataset.kind!; saveDraft(d); void render();
+  }));
+  void showPreviews(d);
+  document.getElementById("paint")?.addEventListener("click", async (ev) => {
+    const b = ev.currentTarget as HTMLButtonElement;
+    const style = (document.getElementById("style") as HTMLInputElement).value.trim();
+    if (!style) return toast("Describe a look first, like \"neon grid, sound waves\"", "err");
+    if (!(await me())) {
+      toast("Sign in to paint a background: your draft is kept");
+      return go(`/signin?next=${encodeURIComponent("/app/create?step=2")}`);
+    }
+    b.disabled = true;
+    const state = document.getElementById("paint-state")!;
+    state.textContent = "Painting… this takes a few seconds.";
+    try {
+      const r = await api<{ art: string }>("/studio/art", { body: { kind: d.kind, brief: style } });
+      Object.assign(d, { style, art: r.art });
+      saveDraft(d);
+      toast("Background painted");
+      void render();
+    } catch (e) {
+      state.textContent = "";
+      toast((e as Error).message, "err");
+      b.disabled = false;
+    }
+  });
+  document.getElementById("unpaint")?.addEventListener("click", () => { d.art = ""; saveDraft(d); void render(); });
   document.querySelectorAll<HTMLButtonElement>("[data-g]").forEach((b) => (b.onclick = () => { d.guaranteePaidBy = b.dataset.g as Draft["guaranteePaidBy"]; saveDraft(d); void render(); }));
   document.getElementById("next")?.addEventListener("click", () => {
     read();
@@ -243,7 +291,8 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     if (step === 1 && ticketVenue(d).length > 40) return toast("Venue and city together must fit 40 characters", "err");
     if (step === 3) {
       const mins = Math.round((new Date(d.closes).getTime() - Date.now()) / 60_000);
-      if (mins < 2 || mins > 14 * 24 * 60) return toast("Entries must close between 2 minutes and 14 days from now", "err");
+      const maxMins = Math.floor(maxEntryWindowMs(d.claimHours * 3_600_000, d.waitlistOn && d.waitlist > 0) / 60_000);
+      if (mins < 2 || mins > maxMins) return toast(`Entries must close between 2 minutes and ${Math.floor(maxMins / 144) / 10} days from now. With a ${d.claimHours} hour claim window${d.waitlistOn ? " and a waitlist" : ""}, a payment can't be held longer than that.`, "err");
       if (!(d.price > 0)) return toast("Set a ticket price", "err");
     }
     go(`/app/create?step=${step + 1}`);
@@ -262,7 +311,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
       const res = await api<{ drop: PublicDrop; organizerKey: string; gateKey: string }>("/drops", { body: {
         name: d.name.trim(), kind: d.kind, priceUsdt: p.usdt, tickets: d.tickets, guaranteePaidBy: d.guaranteePaidBy,
         entryWindowMinutes: Math.round((new Date(d.closes).getTime() - Date.now()) / 60_000), claimWindowHours: d.claimHours,
-        waitlist: d.waitlistOn ? d.waitlist : 0, promoters, date: ticketDate(d.date), venue: ticketVenue(d),
+        waitlist: d.waitlistOn ? d.waitlist : 0, promoters, date: ticketDate(d.date), venue: ticketVenue(d), ...(d.art ? { art: d.art } : {}),
       } });
       saveOrganizerKey({ dropId: res.drop.id, name: res.drop.name, key: res.organizerKey, at: Date.now() });
       sessionStorage.removeItem("stubb.draft");
@@ -317,15 +366,15 @@ export async function manageDrop([id]: string[]) {
         <p class="meta">${icon("calendar", 15)} ${esc(m.date ?? when(m.closesAt))}${m.venue ? ` <span class="dot">•</span> ${icon("pin", 15)} ${esc(m.venue)}` : ""}</p>
         <a class="btn outline sm" href="/d/${esc(m.id)}" target="_blank" rel="noopener">View public page ${icon("external", 14)}</a></div>
       ${m.agent.reminder ? `<div class="notice soft">${icon("clock")} <span>${esc(m.agent.reminder.text)} Window ends ${esc(when(m.agent.reminder.claimBy))}.</span></div>` : ""}
-      ${m.phase === "closed" && m.seedDeadline - now < 3_600_000 ? `<div class="notice warn">${icon("alert")} Draw before ${esc(clock(m.seedDeadline))}: if the seed isn't revealed by then, the drop is cancelled and everyone is refunded.</div>` : ""}
+      ${m.phase === "closed" ? `<div class="notice soft">${icon("clock")} <span>Entries are closed. Stubb draws as soon as Bitcoin block ${m.drawBlock ? `#${m.drawBlock.toLocaleString()}` : ""} is mined, usually within 10 minutes. If the draw can't happen by ${esc(clock(m.seedDeadline))}, the drop is cancelled and everyone is refunded.</span></div>` : ""}
       <div class="mg-top"><div class="tiles four">
         <div class="tile">${icon("clock", 20)}<b>${m.phase === "open" ? left(m.closesAt - now) : "Closed"}</b><span>${m.phase === "open" ? "Ends in" : "Entries"}</span></div>
         <div class="tile">${icon("users", 20)}<b>${m.entries.filter((e) => e.state !== "invoiced" && e.state !== "unpaid").length.toLocaleString()}</b><span>Entries</span></div>
         <div class="tile">${icon("ticket", 20)}<b>${m.tickets.toLocaleString()}</b><span>Tickets</span></div>
         <div class="tile">${icon("chart", 20)}<b>${esc(m.odds.replace("every entry wins", "Everyone"))}</b><span>Odds</span></div></div>
         <div class="mg-actions">
-          <button class="btn outline block" id="close" ${canClose ? "" : "disabled"}>Close entries</button>
-          <button class="btn yellow block" id="draw" ${m.phase === "closed" ? "" : "disabled"}>Reveal seed &amp; draw</button>
+          <button class="btn outline block" id="close" ${canClose ? "" : "disabled"}>Close now</button>
+          <button class="btn yellow block" id="draw" ${m.phase === "closed" ? "" : "disabled"}>Draw now</button>
           ${m.phase === "drawn" || m.phase === "done" ? `<a class="btn dark block" href="/gate/${esc(m.id)}">${icon("scan", 16)} Gate scanner</a>` : `<p class="muted small">${m.phase === "open" ? (canClose ? "The entry window has ended." : `You can close entries at ${esc(when(m.closesAt))}.`) : ""}</p>`}</div></div>
       <div class="mg-grid">
         <div class="card pad"><h3>Sale progress</h3><div class="bar"><i style="width:${pct}%"></i></div><p class="muted small">${paidN.toLocaleString()} / ${m.tickets.toLocaleString()} tickets paid · ${pct}%</p>

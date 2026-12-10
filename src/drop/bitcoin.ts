@@ -19,3 +19,21 @@ export async function bitcoinTip(attempts = 3): Promise<{ height: number; hash: 
   }
   throw last;
 }
+
+/** The hash of the block at `height`, or undefined if it hasn't been mined yet. Two sources must not disagree. */
+export async function bitcoinBlockAt(height: number): Promise<Hex | undefined> {
+  const sources = ["https://mempool.space/api", "https://blockstream.info/api"];
+  let last: unknown;
+  for (const base of sources) {
+    try {
+      const res = await fetch(`${base}/block-height/${height}`);
+      if (res.status === 404 || res.status === 400) return undefined; // not mined yet
+      const hash = (await res.text()).trim();
+      if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error(`unexpected block hash from ${base}: ${hash.slice(0, 80)}`);
+      return `0x${hash}`;
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last;
+}

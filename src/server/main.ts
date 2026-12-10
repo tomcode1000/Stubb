@@ -22,7 +22,7 @@ import { ccc } from "@ckb-ccc/core";
 import { createPublicClient, createWalletClient, fallback, http, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { bscTestnet } from "viem/chains";
-import { bitcoinTip } from "../drop/bitcoin.js";
+import { bitcoinBlockAt, bitcoinTip } from "../drop/bitcoin.js";
 import { DropEngine } from "../drop/engine.js";
 import { fiberPort } from "../drop/fiber-port.js";
 import { FiberClient } from "../fiber/rpc.js";
@@ -41,6 +41,18 @@ import { withShareTags } from "./share.js";
 import { webauthnPasskeys } from "./passkeys.js";
 import { Store } from "./store.js";
 
+/** Bitcoin block hashes by height; the background work asks every few seconds, so ask the sources at most every 30 s. */
+const btcHashes = new Map<number, `0x${string}`>();
+let btcLastMiss = 0;
+async function bitcoinCache(height: number): Promise<`0x${string}` | undefined> {
+  const known = btcHashes.get(height);
+  if (known) return known;
+  if (Date.now() - btcLastMiss < 30_000) return undefined;
+  const hash = await bitcoinBlockAt(height);
+  if (hash) btcHashes.set(height, hash);
+  else btcLastMiss = Date.now();
+  return hash;
+}
 const env = (name: string, fallbackValue: string) => process.env[name] ?? fallbackValue;
 /** The Stubb agent's model key: from the environment, or .env (gitignored). Only this one value is read from .env. */
 const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY ?? (existsSync(".env") ? parseEnv(readFileSync(".env", "utf8")).DEEPSEEK_API_KEY : undefined);
@@ -94,6 +106,7 @@ async function main() {
     return {
       kind: meta.ticketKind as EventKind,
       text: ticketText(d, meta),
+      ...(meta.art ? { art: meta.art } : {}),
       timeoutBlocks: Math.max(10, Math.floor(meta.claimWindowMs / 1000 / ckbSec)),
     };
   });
@@ -110,11 +123,14 @@ async function main() {
     engine, hub, store,
     chain: { chainId: bscTestnet.id, token: contracts.token, swap: contracts.swap, factory: contracts.depositFactory, hub: hubAccount.address, blockTimeSec: bscBlockSec, currentBlock: () => bsc.getBlockNumber() },
     fiberPriceFor: async (usdt) => (usdt * SHANNONS_PER_USDT) / 10n ** 18n,
-    bitcoinBlockHash: async () => (await bitcoinTip()).hash,
+    bitcoin: { tipHeight: async () => (await bitcoinTip()).height, hashAt: (h) => bitcoinCache(h) },
     channels: 1, payWindowSec: PAY_WINDOW_SEC, marginSec: MARGIN_SEC,
     passkeys: webauthnPasskeys({ id: new URL(ORIGIN).hostname, origin: ORIGIN }),
     requireSignIn: true, secureCookies: ORIGIN.startsWith("https://"), trustProxy: process.env.STUBB_TRUST_PROXY === "1",
-    ...(DEEPSEEK_KEY ? { agent: { chat: openAiChat({ url: "https://api.deepseek.com/chat/completions", key: DEEPSEEK_KEY, model: env("AGENT_MODEL", "deepseek-chat"), temperature: 0, maxTokens: 600 }) } } : {}),
+    ...(DEEPSEEK_KEY ? {
+      agent: { chat: openAiChat({ url: "https://api.deepseek.com/chat/completions", key: DEEPSEEK_KEY, model: env("AGENT_MODEL", "deepseek-chat"), temperature: 0, maxTokens: 600 }) },
+      studio: { chat: openAiChat({ url: "https://api.deepseek.com/chat/completions", key: DEEPSEEK_KEY, model: env("STUDIO_MODEL", "deepseek-chat") }) },
+    } : {}),
     ...(ckbChain ? {
       ckb: {
         hubLockHash: ckbChain.hubLock.hash() as Hex,

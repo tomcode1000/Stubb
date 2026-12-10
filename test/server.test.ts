@@ -116,6 +116,8 @@ class FakeCkb implements CkbPort {
 const HUB_LOCK = lockHash(0x4b);
 
 let gate: FakeGate;
+/** The fake Bitcoin chain: the tip's height, and how far blocks are mined (ahead of the tip by default, so draws don't wait). */
+let btcTip = 900_000, btcMined = Infinity;
 let ckb: FakeCkb;
 let fiberPrices: bigint[];
 let holder: FakeHolder;
@@ -126,7 +128,7 @@ function build(existing?: Store) {
   store = existing ?? new Store(":memory:");
   const engine = new DropEngine(fiber, tickets, () => t); // createApp loads saved drops into it
   const hub = new Hub(usdt, fiber, { token: chainCfg.token, hub: chainCfg.hub, blockTimeSec: 0.45, marginSec: 1_800, ckbBlockTimeSec: 8 }, ckb);
-  app = createApp({ engine, hub, store, chain: chainCfg, fiberPriceFor: async (p) => (fiberPrices.push(p), p / 10n ** 10n), bitcoinBlockHash: async () => BLOCK, channels: 1, payWindowSec: 900, marginSec: 1_800, now: () => t, gate, holder, rates: async (cur) => ({ perUsdt: cur === "NGN" ? 1500 : 1, asOf: 1_700_000_000_000 }),
+  app = createApp({ engine, hub, store, chain: chainCfg, fiberPriceFor: async (p) => (fiberPrices.push(p), p / 10n ** 10n), bitcoin: { tipHeight: async () => btcTip, hashAt: async (h) => (h <= btcMined ? BLOCK : undefined) }, channels: 1, payWindowSec: 900, marginSec: 1_800, now: () => t, gate, holder, rates: async (cur) => ({ perUsdt: cur === "NGN" ? 1500 : 1, asOf: 1_700_000_000_000 }),
     ckb: {
       hubLockHash: HUB_LOCK, blockTimeSec: 8, tipBlock: async () => ckb.tip,
       usdPerCkb: async () => ({ price: 0.005, asOf: 1_700_000_000 }),
@@ -160,6 +162,8 @@ beforeEach(async () => {
   gate = new FakeGate();
   ckb = new FakeCkb();
   fiberPrices = [];
+  btcTip = 900_000;
+  btcMined = Infinity;
   holder = new FakeHolder();
   extra = {};
   build();
@@ -196,6 +200,10 @@ describe("API: creating a drop", () => {
     expect((await newDrop({ priceUsdt: "0" })).body.error).toMatch(/positive/);
     expect((await newDrop({ tickets: 0 })).body.error).toMatch(/tickets/);
     expect((await newDrop({ name: "x".repeat(41) })).body.error).toMatch(/name/);
+    // Entries, the draw and the claim must fit in one hold: 300 h with a 24 h claim window, 178 h with 72 h and a waitlist.
+    expect((await newDrop({ entryWindowMinutes: 300 * 60 })).status).toBe(200);
+    expect((await newDrop({ entryWindowMinutes: 300 * 60 + 1 })).body.error).toMatch(/entryWindowMinutes must be a whole number from 2 to 18000/);
+    expect((await newDrop({ entryWindowMinutes: 179 * 60, claimWindowHours: 72, waitlist: 5 })).body.error).toMatch(/from 2 to 10680/);
     expect((await call("GET", "/api/drops/nope")).status).toBe(404);
   });
 });
@@ -768,5 +776,172 @@ describe("API: the Stubb agent", () => {
     expect(end.agent.reminder).toBeUndefined();
     expect(end.agent.activity.map((x: { kind: string }) => x.kind)).toEqual(["setup", "close", "draw", "refund", "done"]);
     expect(end.agent.final).toMatchObject({ outcome: "finished", entries: 1, sold: 0, refunded: 1, checkedIn: 0 });
+  });
+});
+
+describe("API: AI ticket backgrounds", () => {
+  const ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 320"><rect width="650" height="320" fill="#2a1450"/><circle cx="560" cy="80" r="40" fill="#f2c14e"/></svg>`;
+  const req = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const res = await fetch(base + path, { method, headers: { "content-type": "application/json", ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    return { status: res.status, text: await res.text() };
+  };
+  let replies: string[], sent: number;
+  async function rebuild(more: Partial<AppDeps> = {}) {
+    await new Promise<void>((r) => server.close(() => r()));
+    sent = 0;
+    extra = { passkeys: new FakePasskeys(), studio: { chat: async () => replies[Math.min(sent++, replies.length - 1)]! }, ...more };
+    build(store);
+    await listen();
+  }
+  async function signedIn(id = "pk-1") {
+    const o = JSON.parse((await req("POST", "/api/auth/register/options", { name: "Tide Events" })).text);
+    const res = await fetch(`${base}/api/auth/register/verify`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ flow: o.flow, response: { id, challenge: o.options.challenge } }) });
+    return { cookie: (res.headers.get("set-cookie") ?? "").split(";")[0]! };
+  }
+  const paint = (s?: Record<string, string>, b: Record<string, unknown> = { kind: "owambe", brief: "aso-ebi folds, gold" }) => req("POST", "/api/studio/art", b, s);
+  beforeEach(() => { replies = [ART]; });
+
+  it("paints a checked background for a signed-in organizer", async () => {
+    await rebuild();
+    expect((await paint()).status).toBe(401);
+    const r = await paint(await signedIn());
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.text)).toMatchObject({ art: ART, attempts: 1 });
+  });
+
+  it("never returns art that fails the checks, after the model's retries", async () => {
+    await rebuild();
+    replies = [ART.replace("<circle", '<text x="1" y="1">BUY</text><circle')];
+    const r = await paint(await signedIn());
+    expect(r.status).toBe(422);
+    expect(r.text).not.toContain("<svg");
+    expect(sent).toBe(3);
+  });
+
+  it("refuses a bad kind or brief, says when painting isn't connected, and limits it per hour", async () => {
+    await rebuild({ studio: { chat: async () => ART, artPerHour: 1 } });
+    const s = await signedIn();
+    expect((await paint(s, { kind: "wedding", brief: "x" })).status).toBe(400);
+    expect((await paint(s, { kind: "party", brief: "x".repeat(121) })).status).toBe(400);
+    expect((await paint(s)).status).toBe(200);
+    expect((await paint(s)).status).toBe(429);
+    await rebuild({ studio: undefined });
+    expect((await paint(await signedIn("pk-9"))).status).toBe(503);
+  });
+
+  it("publishes a drop with its background: the drop's ticket, link preview and every entry's ticket draw it", async () => {
+    const r = await newDrop({ kind: "owambe", art: ART });
+    expect(r.status).toBe(200);
+    const id = r.body.drop.id as string;
+    const ticket = await req("GET", `/api/drops/${id}/ticket.svg`);
+    expect(ticket.text).toContain('fill="#2a1450"');
+    expect((await req("GET", `/api/drops/${id}/share.png`)).status).toBe(200);
+    const s = newBuyerSecret();
+    await enter(id, s, "wallet", 1);
+    expect(store.meta(id)!.art).toBe(ART);
+    const plain = (await newDrop({ kind: "owambe" })).body.drop.id as string;
+    expect((await req("GET", `/api/drops/${plain}/ticket.svg`)).text).not.toContain('fill="#2a1450"');
+  });
+
+  it("checks art from the browser again: scripts, links, text and oversize art are refused", async () => {
+    for (const bad of [
+      ART.replace("<circle", "<script>alert(1)</script><circle"),
+      ART.replace("<circle", '<a href="https://evil.example"><rect width="1" height="1"/></a><circle'),
+      ART.replace("<circle", '<text x="1" y="1">FAKE</text><circle'),
+      ART.replace("</svg>", `${'<rect width="1" height="1"/>'.repeat(300)}</svg>`),
+      42,
+    ]) {
+      const r = await newDrop({ art: bad });
+      expect(r.status, String(bad).slice(0, 60)).toBe(400);
+      expect(r.body.error).toMatch(/^art /);
+    }
+    expect(store.drops()).toHaveLength(0);
+  });
+
+  it("previews a ticket with art, checking it the same way", async () => {
+    const ok = await call("POST", "/api/studio/preview", { kind: "rave", name: "Warehouse", date: "Fri", venue: "Lagos", price: "10 USDT", art: ART });
+    expect(ok.body.svg).toContain("Warehouse");
+    expect(ok.body.svg).toContain('fill="#2a1450"');
+    expect((await call("POST", "/api/studio/preview", { kind: "rave", art: "<svg><script/></svg>" })).status).toBe(400);
+    expect((await call("POST", "/api/studio/preview", { kind: "nope" })).status).toBe(400);
+  });
+});
+
+describe("API: Stubb closes and draws on its own", () => {
+  async function paidEntry(id: string, n: number) {
+    const s = newBuyerSecret();
+    await enter(id, s, "wallet", n);
+    usdt.locked.add(swapKey(store.entry(s.paymentHash)!.terms!));
+    return s;
+  }
+
+  it("closes entries when the window ends and fixes the draw's block as the first mined after the close", async () => {
+    const { drop } = (await newDrop({ tickets: 1 })).body;
+    await paidEntry(drop.id, 1);
+    await paidEntry(drop.id, 2);
+    btcMined = btcTip; // no block after the tip yet
+    await app.tick();
+    await app.tick();
+    expect((await call("GET", `/api/drops/${drop.id}`)).body.phase).toBe("open"); // the window hasn't ended
+    t += 61 * 60_000;
+    await app.tick();
+    const closed = (await call("GET", `/api/drops/${drop.id}`)).body;
+    expect(closed).toMatchObject({ phase: "closed", drawBlock: 900_001 });
+    expect(closed.draw).toBeUndefined();
+
+    // The block isn't mined: neither Stubb nor the organizer can draw yet.
+    await app.tick();
+    expect((await call("GET", `/api/drops/${drop.id}`)).body.phase).toBe("closed");
+    const early = await call("POST", `/api/drops/${drop.id}/draw`, {}, (await newDrop()).body.organizerKey);
+    expect(early.status).toBe(401);
+    btcTip = 900_001;
+    btcMined = 900_001; // the block arrives
+    await app.tick();
+    const drawn = (await call("GET", `/api/drops/${drop.id}`)).body;
+    expect(drawn.phase).toMatch(/drawn|done/);
+    expect(drawn.draw.blockHash).toBe(BLOCK);
+    expect(drawn.drawBlock).toBe(900_001);
+  });
+
+  it("an organizer pressing Draw before the block exists is told to wait", async () => {
+    const { drop, organizerKey } = (await newDrop({ tickets: 1 })).body;
+    await paidEntry(drop.id, 1);
+    await app.tick();
+    btcMined = btcTip;
+    t += 61 * 60_000;
+    expect((await call("POST", `/api/drops/${drop.id}/close`, {}, organizerKey)).body).toMatchObject({ drawBlock: 900_001 });
+    const r = await call("POST", `/api/drops/${drop.id}/draw`, {}, organizerKey);
+    expect(r).toMatchObject({ status: 409, body: { error: expect.stringMatching(/waiting for Bitcoin block 900001/) } });
+  });
+
+  it("cancels and refunds everyone if no block arrives before the seed deadline", async () => {
+    const { drop } = (await newDrop({ tickets: 1 })).body;
+    await paidEntry(drop.id, 1);
+    await app.tick();
+    btcMined = btcTip;
+    t += 61 * 60_000;
+    await app.tick();
+    t += 2 * 3_600_000 + 1;
+    await app.tick();
+    expect((await call("GET", `/api/drops/${drop.id}`)).body.phase).toBe("cancelled");
+  });
+
+  it("a failure on one drop doesn't stop the others", async () => {
+    const a = (await newDrop({ tickets: 1 })).body.drop.id as string;
+    const b = (await newDrop({ tickets: 1 })).body.drop.id as string;
+    t += 61 * 60_000;
+    let calls = 0;
+    const tip = btcTip;
+    extra = { bitcoin: { tipHeight: async () => { if (calls++ === 0) throw new Error("mempool down"); return tip; }, hashAt: async () => BLOCK } };
+    await new Promise<void>((r) => server.close(() => r()));
+    build(store);
+    await listen();
+    await app.tick();
+    const phases = [a, b].map((id) => store.drops().find((d) => d.id === id)!.phase);
+    expect(phases.filter((p) => p === "open")).toHaveLength(1); // the first hit the outage
+    expect(phases.filter((p) => p !== "open")).toHaveLength(1);
+    expect(app.lastTickError()).toMatch(/mempool down/);
+    await app.tick(); // and it is retried
+    expect([a, b].map((id) => store.drops().find((d) => d.id === id)!.phase)).not.toContain("open");
   });
 });

@@ -22,11 +22,15 @@ export interface DropMeta {
   guaranteeUsdt?: bigint;
   guaranteePaidBy?: "buyer" | "organizer";
   ticketKind: string;
+  /** AI background art for the ticket's main panel, checked by src/studio/svg.ts. Absent: the theme's own art. */
+  art?: string;
   /** Printed on the ticket. */
   date?: string;
   venue?: string;
   /** How long a winner has to claim; the ticket lock's timeout is set from it. */
   claimWindowMs: number;
+  /** The Bitcoin block whose hash the draw uses: the first mined after entries closed (tip at close + 1). */
+  drawHeight?: number;
   createdAt: number;
   /** The organizer account that published it (signed in with a passkey). Drops made with only a key have none. */
   ownerId?: string;
@@ -62,6 +66,11 @@ export class Store {
   saveDrop(d: Drop, meta?: DropMeta): void {
     if (meta) this.db.prepare("INSERT INTO drops (id, drop_json, meta_json) VALUES (?, ?, ?)").run(d.id, encode(d), encode(meta));
     else this.db.prepare("UPDATE drops SET drop_json = ? WHERE id = ?").run(encode(d), d.id);
+  }
+
+  /** Records what is decided after publishing (the draw's Bitcoin block). */
+  updateMeta(id: string, meta: DropMeta): void {
+    this.db.prepare("UPDATE drops SET meta_json = ? WHERE id = ?").run(encode(meta), id);
   }
 
   drops(): Drop[] {

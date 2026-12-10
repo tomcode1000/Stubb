@@ -33,6 +33,18 @@ export function holdMs(t: DropTiming, claimRounds: 1 | 2 = 1): number {
   return t.entryWindowMs + t.drawBufferMs + claimRounds * (t.claimWindowMs + t.settleMarginMs);
 }
 
+/** The time after entries close: to reveal the seed and draw, and to settle each claim. */
+export const DRAW_BUFFER_MS = 2 * HOUR;
+export const SETTLE_MARGIN_MS = 2 * HOUR;
+
+/**
+ * The longest a drop's entries can stay open: what is left of the longest hold after the draw and the
+ * claim rounds (two with a waitlist). With a 24-hour claim window and no waitlist: 300 h, 12.5 days.
+ */
+export function maxEntryWindowMs(claimWindowMs: number, waitlist: boolean): number {
+  return MAX_HOLD_MS - DRAW_BUFFER_MS - (waitlist ? 2 : 1) * (claimWindowMs + SETTLE_MARGIN_MS);
+}
+
 /** Throws unless the hold fits what Fiber allows; returns the hold length. */
 export function checkTiming(t: DropTiming, claimRounds: 1 | 2 = 1): number {
   const ms = holdMs(t, claimRounds);

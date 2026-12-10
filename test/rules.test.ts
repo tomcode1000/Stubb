@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { channelsFor, checkTiming, ENTRIES_PER_CHANNEL, holdMs, MAX_HOLD_MS, maxEntries, MIN_HOLD_MS } from "../src/drop/rules.js";
+import { channelsFor, checkTiming, ENTRIES_PER_CHANNEL, holdMs, MAX_HOLD_MS, maxEntries, maxEntryWindowMs, MIN_HOLD_MS } from "../src/drop/rules.js";
 
 const HOUR = 3_600_000;
 const timing = { entryWindowMs: 48 * HOUR, drawBufferMs: 2 * HOUR, claimWindowMs: 24 * HOUR, settleMarginMs: 2 * HOUR };
@@ -29,5 +29,16 @@ describe("drop limits (docs/MATH.md §2, §3)", () => {
     expect(channelsFor(500)).toBe(8);
     expect(channelsFor(64)).toBe(1);
     expect(() => maxEntries(0)).toThrow(/channels/);
+  });
+});
+
+describe("how long entries can stay open", () => {
+  it("leaves room in the 328 h hold for the draw and every claim round", () => {
+    expect(maxEntryWindowMs(24 * HOUR, false)).toBe(300 * HOUR); // 12.5 days
+    expect(maxEntryWindowMs(24 * HOUR, true)).toBe(274 * HOUR);
+    expect(maxEntryWindowMs(72 * HOUR, true)).toBe(178 * HOUR);
+    expect(maxEntryWindowMs(6 * HOUR, false)).toBe(318 * HOUR);
+    expect(() => checkTiming({ entryWindowMs: 300 * HOUR, drawBufferMs: 2 * HOUR, claimWindowMs: 24 * HOUR, settleMarginMs: 2 * HOUR })).not.toThrow();
+    expect(() => checkTiming({ entryWindowMs: 301 * HOUR, drawBufferMs: 2 * HOUR, claimWindowMs: 24 * HOUR, settleMarginMs: 2 * HOUR })).toThrow(/328 h/);
   });
 });

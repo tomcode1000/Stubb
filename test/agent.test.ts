@@ -12,7 +12,7 @@ const good = {
   name: "Owambe at Eko", kind: "owambe", date: "2026-12-28T18:00", venue: "Eko Hotel", city: "Lagos",
   tickets: 300, cur: "NGN", price: 15000, closes: null, claimHours: null, waitlist: 0, guaranteePaidBy: "buyer", missing: [],
 };
-const DRAFT_KEYS = ["city", "claimHours", "closes", "cur", "date", "guaranteePaidBy", "kind", "name", "price", "tickets", "venue", "waitlist"];
+const DRAFT_KEYS = ["city", "claimHours", "closes", "cur", "date", "guaranteePaidBy", "kind", "name", "price", "style", "tickets", "venue", "waitlist"];
 const check = (over: Record<string, unknown> = {}) => checkDraft({ ...good, ...over }, NOW, LAGOS);
 /** A model that replies with the given texts in turn, and records what it was sent. */
 function fakeChat(...replies: string[]) {
@@ -60,8 +60,14 @@ describe("agent: checking a draft against the create form's rules", () => {
     expect(r.errors).toEqual([]);
     expect(r.draft).toEqual({
       name: "Owambe at Eko", kind: "owambe", date: "2026-12-28T18:00", venue: "Eko Hotel", city: "Lagos", tickets: 300, cur: "NGN", price: 15000,
-      closes: "2026-12-24T13:00", claimHours: 24, waitlist: 0, guaranteePaidBy: "buyer",
+      closes: "2026-12-23T01:00", claimHours: 24, waitlist: 0, guaranteePaidBy: "buyer", style: "",
     });
+  });
+  it("suggests a background style, short and with no markup", () => {
+    expect(check({ style: "aso-ebi fabric folds, gold and purple" }).draft!.style).toBe("aso-ebi fabric folds, gold and purple");
+    expect(check({ style: "<svg>{x}</svg> " + "y".repeat(100) }).draft!.style).toHaveLength(80);
+    expect(check({ style: "<script>" }).draft!.style).toBe("script");
+    expect(check({ style: 42 }).draft!.style).toBe("");
   });
   it("keeps only the draft's own fields: no publish flag, fees, keys or payout address get through", () => {
     const r = check({ publish: true, feeBps: 0, stubbFee: 0, organizerKey: "x", payoutAddress: "0xabc", priceUsdt: "0.01", ownerId: "someone" });
@@ -101,9 +107,11 @@ describe("agent: checking a draft against the create form's rules", () => {
   it("uses the given closing time when it fits, and picks one when it doesn't", () => {
     expect(check({ closes: "2026-12-20T20:00" }).draft!.closes).toBe("2026-12-20T20:00");
     const after = check({ closes: "2026-12-29T10:00" });
-    expect(after.draft!.closes).toBe("2026-12-24T13:00"); // the 14-day limit (12:00 UTC), before the event
-    expect(after.notes.join(" ")).toMatch(/didn't fit the rules/);
-    expect(after.notes.join(" ")).toMatch(/in 14 days, the longest a sale can stay open/);
+    expect(after.draft!.closes).toBe("2026-12-23T01:00"); // 300 h from now: the longest hold less the draw and a 24 h claim round
+    expect(after.notes.join(" ")).toMatch(/between 2 minutes and 12.5 days/);
+    expect(after.notes.join(" ")).toMatch(/in 12.5 days, the longest a sale can stay open with this claim window/);
+    // A longer claim window and a waitlist leave less time for entries.
+    expect(check({ claimHours: 72, waitlist: 10 }).draft!.closes).toBe("2026-12-17T23:00"); // 328 - 2 - 2 x 74 = 178 h
     expect(check({ closes: "soon" }).notes.join(" ")).toMatch(/wasn't clear/);
   });
   it("closes entries two days before a near event, or shortly before a very near one", () => {
