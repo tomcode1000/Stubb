@@ -62,6 +62,13 @@ async function dropCard(d: PublicDrop | undefined): Promise<string> {
     <div class="price"><b>${usdt(d.checkout.ticket)}</b><span>${esc(await local(d.checkout.ticket))}</span></div></div></a>`;
 }
 
+/** The cases that started Stubb, each with its source (docs/REFERENCES.md R3, R4, R8, R6). */
+const WHY: [string, string, [string, string][]][] = [
+  ["Jakarta, 2023", "Police linked one Coldplay ticket scam suspect to <b>2,268 tickets worth Rp5.1 billion</b>. Fans paid a stranger first.", [["The Star, 22 Nov 2023", "https://www.thestar.com.my/aseanplus/aseanplus-news/2023/11/22/indonesian-police-arrest-suspect-in-coldplay-ticket-scam"]]],
+  ["Lagos, Detty December", "Lagos' consumer protection agency warned December visitors about <b>fake event tickets and booking fraud</b>.", [["Business Post Nigeria", "https://businesspost.ng/?p=219234"]]],
+  ["Nigeria, 2025", "<b>₦25.85 billion</b> lost to digital payment fraud. Fake bank alerts hit clubs, lounges and restaurants hardest: there, the seller goes first and hopes the alert is real.", [["NIBSS, via Nairametrics", "https://nairametrics.com/2026/07/25/nigerias-digital-payment-fraud-losses-plunge-50-to-n25-8-billion-but-ai-threats-intensify/"], ["ThisDay, 28 Jun 2025", "https://www.thisdaylive.com/2025/06/28/how-not-to-fall-prey-to-fake-bank-alerts"]]],
+];
+
 const faq = () => `<div class="faq">${[
   ["Do I always have to enter a draw?", "No. Most sales are first come, first served: your ticket is ready as soon as your payment is held. Organizers pick a draw only when they expect to sell out."],
   ["What can I pay with?", "USDT, from your own wallet or sent straight from an exchange to the address we show you, or CKB from your own CKB wallet. Refunds go back in the same coin."],
@@ -87,6 +94,12 @@ export async function landing() {
   </div></section>
 
   <section class="problem"><div class="wrap"><p>Fake tickets and fake bank alerts happen for one reason: someone has to pay first and hope. <b>With Stubb, nobody does.</b></p></div></section>
+
+  <section class="panel why"><div class="wrap">
+    <div class="panel-head"><div><h2>Why we built Stubb</h2><p class="lead">It keeps happening, on both sides of the sale.</p></div></div>
+    <div class="why-grid">${WHY.map(([where, fact, srcs]) => `<article class="card pad why-card"><span class="why-where">${where}</span><p>${fact}</p><span class="why-src">${srcs.map(([src, href]) => `<a class="ul small" href="${href}" target="_blank" rel="noopener noreferrer">${src} ${icon("external", 12)}</a>`).join("")}</span></article>`).join("")}</div>
+    <p class="why-end">Fans get fake tickets. Organizers get fake payments. Both happen because someone has to pay first. <b>Stubb takes that step away.</b></p>
+  </div></section>
 
   <section class="panel" id="how"><div class="wrap">
     <div class="panel-head"><div><h2>Nobody goes first.</h2><p class="lead">Your payment and your ticket change hands in one move: the secret that opens your ticket is the only thing that releases the organizer's money.</p></div><a class="btn yellow" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div>
@@ -122,7 +135,8 @@ export async function landing() {
     const drops = await api<PublicDrop[]>("/drops");
     const live = drops.filter((d) => d.phase === "open").sort((a, b) => b.entries - a.entries)[0] ?? drops[0];
     document.getElementById("featured")!.innerHTML = await dropCard(live);
-    if (live?.entries) document.getElementById("interest")!.innerHTML = `${icon("users", 16)} ${live.entries.toLocaleString()} ${live.entries === 1 ? "person has" : "people have"} entered ${esc(live.name)}`;
+    if (live?.mode === "instant" && live.sold) document.getElementById("interest")!.innerHTML = `${icon("ticket", 16)} ${live.sold.toLocaleString()} ${live.sold === 1 ? "ticket" : "tickets"} sold for ${esc(live.name)}, ${(live.left ?? 0).toLocaleString()} left`;
+    else if (live?.mode !== "instant" && live?.entries) document.getElementById("interest")!.innerHTML = `${icon("users", 16)} ${live.entries.toLocaleString()} ${live.entries === 1 ? "person has" : "people have"} entered ${esc(live.name)}`;
   } catch (e) {
     document.getElementById("featured")!.innerHTML = failed((e as Error).message);
   }
@@ -234,7 +248,7 @@ export async function explore(_p: string[], q: URLSearchParams) {
     shown.sort((a, b) => order(a) - order(b) || a.closesAt - b.closesAt);
     const rows = await Promise.all(shown.map(async (d) => `<a class="drop-row" href="/d/${esc(d.id)}">${ticketImg(d.id)}
       <div class="dr-main"><b>${esc(d.name)}</b><span>${icon("calendar", 14)} ${when2(d)} ${d.venue ? `· ${icon("pin", 14)} ${esc(d.venue)}` : ""}</span></div>
-      <div class="dr-nums"><span><b>${d.tickets.toLocaleString()}</b> tickets</span><span><b>${d.entries.toLocaleString()}</b> entered</span><span><b>${esc(d.odds)}</b></span></div>
+      <div class="dr-nums"><span><b>${d.tickets.toLocaleString()}</b> tickets</span>${d.mode === "instant" ? `<span><b>${(d.sold ?? 0).toLocaleString()}</b> sold</span><span><b>${(d.left ?? 0).toLocaleString()}</b> left</span>` : `<span><b>${d.entries.toLocaleString()}</b> entered</span><span><b>${esc(d.odds)}</b></span>`}</div>
       <div class="dr-price"><b>${usdt(d.checkout.ticket)}</b><span>${esc(await local(d.checkout.ticket))}</span></div>
       <div class="dr-end">${phaseChip(d.phase)}<span class="muted small">${d.phase === "open" ? `Closes in ${left(d.closesAt - Date.now())}` : ""}</span></div></a>`));
     document.getElementById("list")!.innerHTML = rows.length ? `<div class="drop-list">${rows.join("")}</div>` : empty("No drops yet", "Nothing matches. Try another search, or create the first drop.", `<a class="btn yellow" href="/app/create">Create a drop</a>`);

@@ -9,6 +9,10 @@
 
 **Ticketing where nobody has to go first.** When you buy a ticket from someone you don't know, somebody
 pays first and hopes: today it's the fan, which is where fake tickets and fake bank alerts come from.
+In Jakarta, police linked one Coldplay ticket scam suspect to 2,268 tickets worth Rp5.1bn
+([R3](docs/REFERENCES.md)). In Lagos, the state's consumer agency warned Detty December visitors about fake
+event tickets ([R4](docs/REFERENCES.md)), and fake bank alerts hit the clubs and lounges that sell to them
+([R6](docs/REFERENCES.md)): Nigerians lost ₦25.85bn to payment fraud in 2025 ([R8](docs/REFERENCES.md)).
 Ticketing platforms fix that by holding everyone's money in the middle, for 8% + ₦100 a ticket
 ([R11](docs/REFERENCES.md)), so you trust them instead.
 
