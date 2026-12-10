@@ -48,6 +48,7 @@ import { admit, type CheckinRule, type TxView } from "../gate/checkin.js";
 import { ckbPayTerms, MIN_PAY_CAPACITY, quoteCkb, SHANNONS, type CkbPayTerms, type CkbScript } from "../hub/ckb-leg.js";
 import type { Hub, HubEntry } from "../hub/hub.js";
 import { EVENT_KINDS } from "../studio/themes.js";
+import { CURRENCIES, type Currency } from "../money/rates.js";
 import { activity, AgentError, buyerShouldBeReminded, claimReminder, draftDrop, finalReport, MAX_MESSAGE } from "../agent/agent.js";
 import { designArt, type Chat } from "../studio/design.js";
 import { checkArt, MAX_ART_BYTES } from "../studio/svg.js";
@@ -481,7 +482,10 @@ export function createApp(deps: AppDeps) {
     if (recent.length >= (deps.agent.draftsPerHour ?? 20)) throw new HttpError(429, "Stubb has drafted a lot for you this hour; try again later or fill the form by hand");
     drafts.set(accountId, [...recent, now()]);
     try {
-      const r = await draftDrop(b.message, deps.agent.chat, { now: now(), offsetMin });
+      const cur = typeof b.cur === "string" && (CURRENCIES as readonly string[]).includes(b.cur) ? (b.cur as Currency) : undefined;
+      const ckb = deps.ckb;
+      const usdPerCkb = ckb ? async () => (await ckb.usdPerCkb()).price : undefined;
+      const r = await draftDrop(b.message, deps.agent.chat, { now: now(), offsetMin, cur, usdPerCkb });
       return { draft: r.draft, notes: r.notes, publish: "review each step, then press Publish: Stubb never publishes for you" };
     } catch (e) {
       throw new HttpError(e instanceof AgentError ? 422 : 502, e instanceof Error ? e.message : "Stubb couldn't make a draft");

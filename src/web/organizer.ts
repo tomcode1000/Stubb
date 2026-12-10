@@ -193,7 +193,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
       <div class="card pad"><h3>Event summary</h3><div class="sum">${`<img class="tix" data-pv data-price="${p?.usdt ?? ""}" src="${previewUrl(d, p?.usdt)}" alt="">`}<div><b>${esc(d.name)}</b>${chip(kindLabel(d.kind), "yellow")}<p class="meta">${icon("calendar", 14)} ${esc(ticketDate(d.date))}</p><p class="meta">${icon("pin", 14)} ${esc(ticketVenue(d))}</p></div></div>
         <div class="kv"><span>How tickets sell</span><b>${inst ? "First come, first served" : "Fair draw"}</b></div>
         <div class="kv"><span>Total tickets</span><b>${d.tickets.toLocaleString()}</b></div>
-        <div class="kv"><span>Ticket price</span><b>${money(d.price, d.cur)} <small>${usdt(price)}, ${p ? `rate ${clock(p.asOf)}` : "rate loading"}</small></b></div>
+        <div class="kv"><span>Ticket price</span><b>${money(d.price, d.cur)} <small>${usdt(price)}, ${p ? `rate as of ${clock(p.asOf)}` : "rate loading"}</small></b></div>
         <div class="kv"><span>${inst ? "Sales end" : "Entries close"}</span><b>${esc(when(new Date(d.closes).getTime()))}</b></div>
         <div class="kv"><span>Platform fee (2%)</span><b>${usdt(d.tickets * perTicket * 0.02)}</b></div>
         <div class="kv"><span>Ticket guarantee (3%)</span><b><span class="seg"><button data-g="buyer" class="${d.guaranteePaidBy === "buyer" ? "on" : ""}">Buyers pay it</button><button data-g="organizer" class="${d.guaranteePaidBy === "organizer" ? "on" : ""}">I'll cover it</button></span></b></div>
@@ -226,7 +226,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     if (u) {
       try {
         const p = await priceUsdt(d);
-        u.textContent = p ? `= ${usdt(p.usdt)}, rate ${clock(p.asOf)}. Fixed at publish, so every buyer pays the same.` : "";
+        u.textContent = p ? `= ${usdt(p.usdt)} at the rate as of ${clock(p.asOf)}. Fixed at publish, so every buyer pays the same.` : "";
       } catch {
         u.textContent = "Rate unavailable right now: try USD.";
       }
@@ -253,7 +253,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     const state = document.getElementById("ask-state")!;
     state.textContent = "Stubb is reading your message…";
     try {
-      const r = await api<{ draft: AgentDraft; notes: string[] }>("/agent/draft", { body: { message, offsetMin: -new Date().getTimezoneOffset() } });
+      const r = await api<{ draft: AgentDraft; notes: string[] }>("/agent/draft", { body: { message, offsetMin: -new Date().getTimezoneOffset(), cur: currency() } });
       const { waitlist, ...fields } = r.draft;
       Object.assign(d, { mode: "instant" }, fields, { waitlistOn: waitlist > 0, waitlist: waitlist || d.waitlist });
       saveDraft(d);

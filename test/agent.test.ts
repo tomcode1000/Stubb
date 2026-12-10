@@ -174,10 +174,44 @@ describe("agent: drafting from one message", () => {
   });
   it("asks for what only the organizer knows instead of letting the model guess (no retry)", async () => {
     const { chat, seen } = fakeChat(JSON.stringify({ name: "Party", kind: "party", date: null, venue: "", tickets: null, cur: null, price: null, missing: ["date", "venue", "tickets", "cur", "price"] }));
-    await expect(draftDrop("party next week, should be fun", chat, opts)).rejects.toThrow("Tell Stubb the date, the venue, how many tickets, the ticket price and the price's currency, and it will draft the rest.");
+    await expect(draftDrop("party next week, should be fun", chat, opts)).rejects.toThrow("Tell Stubb the date, the venue, how many tickets and the ticket price, and it will draft the rest.");
     expect(seen).toHaveLength(1);
     const one = fakeChat(JSON.stringify({ ...good, missing: ["venue", "city"] }));
     await expect(draftDrop("Owambe, Dec 28, 300 at 15k naira", one.chat, opts)).rejects.toThrow("Tell Stubb the venue, and it will draft the rest.");
+  });
+  it("no currency in the message: uses the organizer's own currency and says so, never a guess from the city", async () => {
+    const { chat } = fakeChat(JSON.stringify({ ...good, cur: null, price: 300, missing: ["cur"] }));
+    const r = await draftDrop("Owambe at Eko Hotel, Lagos, Dec 28, 300 tickets at 300", chat, { ...opts, cur: "USD" });
+    expect(r.draft).toMatchObject({ cur: "USD", price: 300 });
+    expect(r.notes[0]).toBe("Your message didn't name a currency, so Stubb used USD, the currency you picked on the site. Change it on step 3 if you meant another.");
+    const ghs = fakeChat(JSON.stringify({ ...good, cur: "", price: 50 }));
+    expect((await draftDrop("x", ghs.chat, { ...opts, cur: "GHS" })).draft.cur).toBe("GHS");
+    const none = fakeChat(JSON.stringify({ ...good, cur: "XYZ" }));
+    expect((await draftDrop("x", none.chat, opts)).draft.cur).toBe("USD"); // no organizer currency: dollars
+  });
+  it("a currency the message names wins over the organizer's own", async () => {
+    const { chat } = fakeChat(JSON.stringify(good));
+    const r = await draftDrop("300 tickets at ₦15,000", chat, { ...opts, cur: "USD" });
+    expect(r.draft).toMatchObject({ cur: "NGN", price: 15000 });
+    expect(r.notes.join(" ")).not.toMatch(/didn't name a currency/);
+  });
+  it("a price in CKB becomes dollars at today's rate, with a note", async () => {
+    const { chat } = fakeChat(JSON.stringify({ ...good, cur: "ckb", price: 300 }));
+    const r = await draftDrop("300 tickets at 300 CKB", chat, { ...opts, usdPerCkb: async () => 0.0046 });
+    expect(r.draft).toMatchObject({ cur: "USD", price: 1.38 });
+    expect(r.notes[0]).toBe("300 CKB is about $1.38 today, so the ticket is priced at $1.38. Each buyer pays it in CKB at the rate when they pay.");
+    const tiny = fakeChat(JSON.stringify({ ...good, cur: "CKB", price: 1 }));
+    expect((await draftDrop("x", tiny.chat, { ...opts, usdPerCkb: async () => 0.0001 })).draft.price).toBe(0.01); // never below a cent
+  });
+  it("a price in CKB with no CKB rate asks for another currency instead of guessing", async () => {
+    const { chat } = fakeChat(JSON.stringify({ ...good, cur: "CKB", price: 300 }));
+    await expect(draftDrop("x", chat, opts)).rejects.toThrow(/couldn't get today's CKB price/);
+    const down = fakeChat(JSON.stringify({ ...good, cur: "CKB", price: 300 }));
+    await expect(draftDrop("x", down.chat, { ...opts, usdPerCkb: async () => { throw new Error("down"); } })).rejects.toThrow(/couldn't get today's CKB price/);
+  });
+  it("tells the model to read the currency from the message, never from the place", () => {
+    expect(draftPrompt("x")).toMatch(/Never pick it from the city or country/);
+    expect(draftPrompt("x")).toMatch(/"CKB" when the price is in CKB/);
   });
   it("tells the model never to invent the details only the organizer knows", () => {
     expect(draftPrompt("x")).toMatch(/Never invent a venue, ticket count, price, currency or date/);

@@ -13,7 +13,7 @@
  */
 import type { Drop, DropReport } from "../drop/engine.js";
 import type { Chat } from "../studio/design.js";
-import { CURRENCIES } from "../money/rates.js";
+import { CURRENCIES, type Currency } from "../money/rates.js";
 import { EVENT_KINDS } from "../studio/themes.js";
 import { maxEntryWindowMs } from "../drop/rules.js";
 
@@ -54,7 +54,8 @@ export interface DraftResult {
 export class AgentError extends Error {}
 
 /** Fields the organizer must give: if the model says one is missing, Stubb asks for it instead of guessing. */
-const MUST_GIVE: Record<string, string> = { date: "the date", venue: "the venue", tickets: "how many tickets", price: "the ticket price", cur: "the price's currency" };
+// The currency is not on this list: with none named, Stubb uses the organizer's own (see settleCurrency).
+const MUST_GIVE: Record<string, string> = { date: "the date", venue: "the venue", tickets: "how many tickets", price: "the ticket price" };
 /** The required fields the model itself says the message didn't give. */
 export function mustAsk(raw: unknown): string[] {
   const missing = raw && typeof raw === "object" && Array.isArray((raw as { missing?: unknown }).missing) ? ((raw as { missing: unknown[] }).missing) : [];
@@ -71,8 +72,8 @@ Fields:
 - "date": when the event starts. If no time is given use 18:00. If no year, the next time that date comes.
 - "venue": the venue name, at most 28 characters. "city": the city, at most 20 characters ("" if unknown).
 - "tickets": how many tickets, a whole number from 1 to 10000.
-- "cur": the price currency, one of ${CURRENCIES.join(", ")} (₦ or naira = NGN, £ = GBP, $ = USD unless another country is clear).
-- "price": the price of one ticket in that currency, a number. Expand "15k" to 15000.
+- "cur": the price currency, one of ${CURRENCIES.join(", ")}, or "CKB" when the price is in CKB. Read it only from a symbol, code or word for money in the message (₦ or naira = NGN, GH₵ or cedis = GHS, KSh or shillings = KES, £ = GBP, € = EUR, $ or dollars = USD, CKB). Never pick it from the city or country. If the message names no currency, use null and do not list it in "missing": Stubb then uses the organizer's own currency.
+- "price": the price of one ticket in that currency, a number. Expand "15k" to 15000 and "1.5m" to 1500000. "Free" is not a price: use null and list "price" in "missing".
 - "closes": when entries close, before the event. If not given, null.
 - "claimHours": hours winners have to claim, one of ${CLAIM_HOURS.join(", ")}. If not given, null.
 - "waitlist": waitlist size, a whole number, 0 if not mentioned.
@@ -203,7 +204,51 @@ export function checkDraft(raw: unknown, now: number, offsetMin: number): { draf
 }
 
 /** Drafts a drop from one organizer message. Tries again once with the problems; then gives up with an error. */
-export async function draftDrop(message: string, chat: Chat, opts: { now: number; offsetMin: number; maxAttempts?: number }): Promise<DraftResult> {
+export interface DraftOptions {
+  now: number;
+  offsetMin: number;
+  maxAttempts?: number;
+  /** The organizer's currency on the site: used when the message names none. Defaults to USD. */
+  cur?: Currency;
+  /** Today's dollars per CKB, for a price given in CKB. */
+  usdPerCkb?: () => Promise<number>;
+}
+
+const plain = (n: number) => n.toLocaleString("en", { maximumFractionDigits: 8 });
+
+/**
+ * Settles the price's currency before the checks, in the reply itself:
+ * a CKB price becomes dollars at today's rate (sales are priced in dollars and paid in CKB),
+ * and no currency means the organizer's own instead of a guess from the city.
+ * Returns the notes that tell the organizer what Stubb did.
+ */
+export async function settleCurrency(raw: unknown, opts: Pick<DraftOptions, "cur" | "usdPerCkb">): Promise<string[]> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const r = raw as Record<string, unknown>;
+  if (Array.isArray(r.missing)) r.missing = r.missing.filter((m) => m !== "cur");
+  const cur = typeof r.cur === "string" ? r.cur.trim().toUpperCase() : "";
+  const price = typeof r.price === "number" && Number.isFinite(r.price) && r.price > 0 ? r.price : undefined;
+  if (cur === "CKB") {
+    if (price === undefined) return [];
+    let usd: number | undefined;
+    try {
+      usd = opts.usdPerCkb ? await opts.usdPerCkb() : undefined;
+    } catch {
+      usd = undefined;
+    }
+    if (!(usd !== undefined && Number.isFinite(usd) && usd > 0)) throw new AgentError("Stubb couldn't get today's CKB price. Give the ticket price in dollars or your own currency, or fill the form by hand.");
+    const dollars = Math.max(0.01, Math.round(price * usd * 100) / 100);
+    r.cur = "USD";
+    r.price = dollars;
+    return [`${plain(price)} CKB is about $${dollars.toFixed(2)} today, so the ticket is priced at $${dollars.toFixed(2)}. Each buyer pays it in CKB at the rate when they pay.`];
+  }
+  if ((CURRENCIES as readonly string[]).includes(cur)) return [];
+  const mine = opts.cur ?? "USD";
+  r.cur = mine;
+  return price === undefined ? [] : [`Your message didn't name a currency, so Stubb used ${mine}, the currency you picked on the site. Change it on step 3 if you meant another.`];
+}
+
+export async function draftDrop(message: string, chat: Chat, opts: DraftOptions): Promise<DraftResult> {
   const msg = message.trim();
   if (!msg) throw new AgentError("Tell Stubb about your event first.");
   if (msg.length > MAX_MESSAGE) throw new AgentError(`Keep it under ${MAX_MESSAGE} characters.`);
@@ -229,8 +274,9 @@ export async function draftDrop(message: string, chat: Chat, opts: { now: number
       // The model says the message lacks something only the organizer knows: ask, don't push it to guess.
       const ask = mustAsk(raw);
       if (ask.length) throw new AgentError(`Tell Stubb ${list(ask)}, and it will draft the rest.`);
+      const money = await settleCurrency(raw, opts);
       const c = checkDraft(raw, opts.now, opts.offsetMin);
-      if (c.draft) return { draft: c.draft, notes: c.notes, attempts: attempt };
+      if (c.draft) return { draft: c.draft, notes: [...money, ...c.notes], attempts: attempt };
       last = c.errors;
     }
     messages.push({ role: "assistant", content: reply }, { role: "user", content: `Rejected. Fix these and reply with the whole JSON object again:\n- ${last.join("\n- ")}` });

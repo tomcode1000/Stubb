@@ -148,7 +148,7 @@ export async function enterPage([id]: string[], q: URLSearchParams) {
     const address: string = ckb ? res.address : res.depositAddress;
     const amount = ckb ? `${Number(res.amount).toLocaleString()} CKB` : usdt(res.amount);
     root().innerHTML = shell(`<h2>Send exactly ${esc(amount)}</h2>
-      ${ckb ? `<p class="muted">${esc(amount)} = ${usdt(res.lines.totalUsdt)}, rate ${clock(res.rate.asOf * 1000)}; fixed for this entry.</p>` : `<p class="muted">On BNB Smart Chain (BEP20) only.</p>`}
+      ${ckb ? `<p class="muted">${esc(amount)} = ${usdt(res.lines.totalUsdt)} at the rate as of ${clock(res.rate.asOf * 1000)}; fixed for this entry.</p>` : `<p class="muted">On BNB Smart Chain (BEP20) only.</p>`}
       <div class="pay-box"><div class="qr">${qr(address)}</div>
         <div class="pay-fields"><div class="field-copy"><span>Amount</span><b>${esc(amount)}</b><button class="icon-btn" data-copy="${esc(ckb ? res.amount : res.amount)}" aria-label="Copy amount">${icon("copy")}</button></div>
         <div class="field-copy"><span>Network</span><b>${ckb ? "CKB" : "BNB Smart Chain (BEP20)"}</b></div>
