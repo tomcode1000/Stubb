@@ -236,6 +236,9 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     f.oninput = (ev) => { read(); if ((ev.target as HTMLInputElement).name === "mode") return void render(); void refresh(); };
     void refresh();
   }
+  const asked = sessionStorage.getItem("stubb.ask");
+  const askBox = document.getElementById("ask") as HTMLTextAreaElement | null;
+  if (asked && askBox) { askBox.value = asked; sessionStorage.removeItem("stubb.ask"); askBox.focus(); }
   document.getElementById("ask-go")?.addEventListener("click", async (ev) => {
     const b = ev.currentTarget as HTMLButtonElement;
     const message = (document.getElementById("ask") as HTMLTextAreaElement).value.trim();

@@ -81,12 +81,28 @@ const faq = () => `<div class="faq">${[
   ["Is this real money?", "Not yet. Stubb runs on public test networks: payments use test USDT and test CKB, so nothing you try here costs real money."],
 ].map(([q, a]) => `<details><summary>${q}${icon("down")}</summary><p>${a}</p></details>`).join("")}</div>`;
 
+/** "Our promise" to buyers, in the same list style as the organizer benefits. */
+const promise = () => `<div class="benefits">${[
+  ["lock", "The price is fixed before anyone pays", "In USDT, when the drop is published, so every buyer pays the same."],
+  ["wallet", "Your money waits under a lock", "On Fiber, not with us and not with the organizer."],
+  ["ticket", "The organizer is paid when you claim", "Not before, and not without your ticket."],
+  ["refresh", "Every coin back if there's no ticket", "Not picked, didn't claim, or the sale was cancelled: it comes back on its own."],
+].map(([ic, t, x]) => `<div class="benefit">${icon(ic as never, 22)}<div><b>${t}</b><span>${x}</span></div></div>`).join("")}</div>`;
+
+/** The ways to pay, in the same list style. */
+const payWays = () => `<div class="benefits">${[
+  ["wallet", "USDT from your wallet", "MetaMask, Trust Wallet or Binance Wallet, on BNB Smart Chain."],
+  ["zap", "USDT straight from an exchange", "Send it to the address we show you. No wallet to connect."],
+  ["shield", "CKB from your own wallet", "JoyID or Neuron. Refunds come back in CKB."],
+].map(([ic, t, x]) => `<div class="benefit">${icon(ic as never, 22)}<div><b>${t}</b><span>${x}</span></div></div>`).join("")}</div>`;
+
 export async function landing() {
   root().innerHTML = publicPage("/", `
   <section class="hero"><div class="wrap hero-grid">
     <div class="hero-copy">
-      <h1>Get a ticket or<br><span class="gold">get your money back.</span></h1>
-      <p class="lead">Your payment is locked, not sent. It pays the organizer the moment the ticket is yours, and comes straight back if it isn't.</p>
+      <span class="chip green"><i></i>Live on Fiber testnet</span>
+      <h1>Get a ticket or <br><span class="gold">get your money back.</span></h1>
+      <p class="lead">Buy from any organizer, even one you've never heard of. Pay in USDT or CKB, and your money is locked, not sent. The moment you claim your ticket, the organizer is paid. No ticket, and every coin comes back on its own.</p>
       <div class="ctas"><a class="btn yellow lg" href="/explore">Explore drops ${icon("arrow")}</a><a class="btn outline lg" href="/app/create">Create a drop</a></div>
       <ul class="hero-points"><li>${icon("checkCircle", 16)} Tickets that can't be faked</li><li>${icon("checkCircle", 16)} Refunds that run themselves</li><li>${icon("checkCircle", 16)} 2% for organizers, not 8%</li></ul>
     </div>
@@ -102,8 +118,13 @@ export async function landing() {
   </div></section>
 
   <section class="panel" id="how"><div class="wrap">
-    <div class="panel-head"><div><h2>Nobody goes first.</h2><p class="lead">Your payment and your ticket change hands in one move: the secret that opens your ticket is the only thing that releases the organizer's money.</p></div><a class="btn yellow" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div>
+    <div class="panel-head"><div><h2>Four steps. Nobody pays first.</h2><p class="lead">Your payment and your ticket change hands in one move: the secret that opens your ticket is the only thing that releases the organizer's money.</p></div><a class="btn yellow" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div>
     ${stepsRow()}
+  </div></section>
+
+  <section class="panel split"><div class="wrap two">
+    <div><h2>Pay your way.</h2><p class="lead">USDT or CKB, whichever you hold. If there's no ticket for you, all of it comes back.</p>${payWays()}</div>
+    <div class="card pad"><h3>Our promise</h3>${promise()}</div>
   </div></section>
 
   <section class="panel split"><div class="wrap two">
@@ -119,8 +140,18 @@ export async function landing() {
   </div><div class="wrap">${blackBar()}</div></section>
 
   <section class="panel split"><div class="wrap two">
-    <div><h2>Tell Stubb.<br>It runs the sale.</h2>${agentPitch()}<a class="btn yellow" href="/app/create">Try it ${icon("arrow", 16)}</a></div>
+    <div><h2>An AI runs the sale.<br>The lock keeps the money honest.</h2>${agentPitch()}<a class="btn yellow" href="/app/create">Try it ${icon("arrow", 16)}</a></div>
     <div>${agentCard()}</div>
+  </div></section>
+
+  <section class="panel split"><div class="wrap two">
+    <div><h2>Every money path, run in public.</h2><p class="lead">We haven't sold to the public yet. What we have done: run whole drops on public test networks, with every payment, refund and ticket linked so anyone can check it.</p>
+      <a class="btn yellow" href="https://github.com/tomcode1000/fairlock/blob/main/docs/PROOFS.md" target="_blank" rel="noopener noreferrer">See the proofs ${icon("arrow", 16)}</a></div>
+    <div class="benefits">${[
+      ["checkCircle", "13 proofs recorded", "Each with its raw results, and explorer links for every testnet step."],
+      ["refresh", "500 payments refunded within 41 seconds", "Every coin back, on a local Fiber network."],
+      ["shield", "362 tests", "On every rule, money path and failure path, run on every change."],
+    ].map(([ic, t, x]) => `<div class="benefit">${icon(ic as never, 22)}<div><b>${t}</b><span>${x}</span></div></div>`).join("")}</div>
   </div></section>
 
   <section class="panel split"><div class="wrap two">
@@ -129,8 +160,16 @@ export async function landing() {
   </div></section>
 
   <section class="panel"><div class="wrap narrow"><h2 class="center-t">Questions</h2>${faq()}</div></section>
-  <section class="closing"><div class="wrap"><h2>Sell your next event. Nobody has to go first.</h2><a class="btn yellow lg" href="/app/create">Create a drop ${icon("arrow")}</a></div></section>`);
+  <section class="closing"><div class="wrap"><h2>What are you selling tickets for?</h2>
+    <p>Say it in one sentence. Stubb drafts the sale; you check it and publish.</p>
+    <form class="start-box" id="start"><textarea id="start-msg" maxlength="600" rows="2" aria-label="Your event in one sentence" placeholder="Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"></textarea><button class="btn yellow lg">Draft my sale ${icon("arrow")}</button></form></div></section>`);
   bindVerify();
+  document.getElementById("start")!.onsubmit = (ev) => {
+    ev.preventDefault();
+    const msg = (document.getElementById("start-msg") as HTMLTextAreaElement).value.trim();
+    if (msg) sessionStorage.setItem("stubb.ask", msg);
+    go("/app/create");
+  };
   try {
     const drops = await api<PublicDrop[]>("/drops");
     const live = drops.filter((d) => d.phase === "open").sort((a, b) => b.entries - a.entries)[0] ?? drops[0];

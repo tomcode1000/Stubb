@@ -116,7 +116,9 @@ export function header(active = ""): string {
         <div class="dd-menu"><a href="/explore">All drops</a><a href="/tickets">My tickets</a><a href="/verify">Verify a draw</a></div></div>
       ${a("/docs", "Docs")}
     </nav>
-    <div class="head-end">${currencyPicker()}<span class="vr"></span>${account()}<a class="btn yellow" href="/app/create">Create a drop</a></div>
+    <div class="head-end">${currencyPicker()}<span class="vr"></span>${account()}<a class="btn yellow" href="/app/create">Create a drop</a>
+      <details class="m-menu"><summary aria-label="Menu"><i></i><i></i><i></i></summary>
+        <nav><a href="/how-it-works">How it works</a><a href="/explore">Explore drops</a><a href="/tickets">My tickets</a><a href="/verify">Verify a draw</a><a href="/organizers">For organizers</a><a href="/app">Dashboard</a><a href="/docs">Docs</a><a class="btn yellow" href="/app/create">Create a drop</a></nav></details></div>
   </div></header>`;
 }
 
