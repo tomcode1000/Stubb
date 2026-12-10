@@ -12,7 +12,7 @@ const good = {
   name: "Owambe at Eko", kind: "owambe", date: "2026-12-28T18:00", venue: "Eko Hotel", city: "Lagos",
   tickets: 300, cur: "NGN", price: 15000, closes: null, claimHours: null, waitlist: 0, guaranteePaidBy: "buyer", missing: [],
 };
-const DRAFT_KEYS = ["city", "claimHours", "closes", "cur", "date", "guaranteePaidBy", "kind", "name", "price", "style", "tickets", "venue", "waitlist"];
+const DRAFT_KEYS = ["city", "claimHours", "closes", "cur", "date", "guaranteePaidBy", "kind", "mode", "name", "price", "style", "tickets", "venue", "waitlist"];
 const check = (over: Record<string, unknown> = {}) => checkDraft({ ...good, ...over }, NOW, LAGOS);
 /** A model that replies with the given texts in turn, and records what it was sent. */
 function fakeChat(...replies: string[]) {
@@ -59,9 +59,18 @@ describe("agent: checking a draft against the create form's rules", () => {
     const r = check();
     expect(r.errors).toEqual([]);
     expect(r.draft).toEqual({
-      name: "Owambe at Eko", kind: "owambe", date: "2026-12-28T18:00", venue: "Eko Hotel", city: "Lagos", tickets: 300, cur: "NGN", price: 15000,
+      mode: "instant", name: "Owambe at Eko", kind: "owambe", date: "2026-12-28T18:00", venue: "Eko Hotel", city: "Lagos", tickets: 300, cur: "NGN", price: 15000,
       closes: "2026-12-23T01:00", claimHours: 24, waitlist: 0, guaranteePaidBy: "buyer", style: "",
     });
+  });
+  it("sells first come, first served unless the message points to a sell-out", () => {
+    expect(check({ mode: "draw" }).draft!.mode).toBe("draw");
+    expect(check({ mode: "auction" }).draft!.mode).toBe("instant");
+    const r = check({ mode: "instant", waitlist: 20 });
+    expect(r.draft!.waitlist).toBe(0);
+    expect(r.notes.join(" ")).toMatch(/Waitlists are for draws/);
+    expect(check({ mode: "draw", waitlist: 20 }).draft!.waitlist).toBe(20);
+    expect(draftPrompt("x")).toMatch(/"mode": "draw" only if/);
   });
   it("suggests a background style, short and with no markup", () => {
     expect(check({ style: "aso-ebi fabric folds, gold and purple" }).draft!.style).toBe("aso-ebi fabric folds, gold and purple");
@@ -111,7 +120,7 @@ describe("agent: checking a draft against the create form's rules", () => {
     expect(after.notes.join(" ")).toMatch(/between 2 minutes and 12.5 days/);
     expect(after.notes.join(" ")).toMatch(/in 12.5 days, the longest a sale can stay open with this claim window/);
     // A longer claim window and a waitlist leave less time for entries.
-    expect(check({ claimHours: 72, waitlist: 10 }).draft!.closes).toBe("2026-12-17T23:00"); // 328 - 2 - 2 x 74 = 178 h
+    expect(check({ mode: "draw", claimHours: 72, waitlist: 10 }).draft!.closes).toBe("2026-12-17T23:00"); // 328 - 2 - 2 x 74 = 178 h
     expect(check({ closes: "soon" }).notes.join(" ")).toMatch(/wasn't clear/);
   });
   it("closes entries two days before a near event, or shortly before a very near one", () => {
@@ -127,7 +136,7 @@ describe("agent: checking a draft against the create form's rules", () => {
     expect(check({ claimHours: 5 }).draft!.claimHours).toBe(24);
     expect(check({ claimHours: 48 }).draft!.claimHours).toBe(48);
     expect(check({ waitlist: -1 }).draft!.waitlist).toBe(0);
-    expect(check({ waitlist: 20 }).draft!.waitlist).toBe(20);
+    expect(check({ mode: "draw", waitlist: 20 }).draft!.waitlist).toBe(20);
     expect(check({ guaranteePaidBy: "nobody" }).draft!.guaranteePaidBy).toBe("buyer");
     expect(check({ guaranteePaidBy: "organizer" }).draft!.guaranteePaidBy).toBe("organizer");
   });
@@ -204,6 +213,16 @@ describe("agent: the activity feed", () => {
     { at: 7, event: "done" },
     { at: 8, event: "something internal" },
   ];
+  it("describes an instant sale's own steps", () => {
+    const a = activity([{ at: 1, event: "created: 50 tickets, instant sale, commitment 0x" }, { at: 2, event: "ticket 7 sold" }, { at: 3, event: "sales ended: 48 tickets sold" }]);
+    expect(a.map((x) => x.text)).toEqual(["Opened the sale: 50 tickets, first come, first served.", "Sold ticket #7. The payment is held until the buyer claims it.", "Ended the sale with 48 tickets sold."]);
+  });
+  it("reminds about instant-sale buyers whose own claim window is ending", () => {
+    const H = 3_600_000;
+    const d = { mode: "instant" as const, phase: "open" as const, log: [], entries: [{ state: "ticket", mintedAt: 0 }, { state: "ticket", mintedAt: 10 * H }, { state: "paid", mintedAt: 0 }] as never };
+    expect(claimReminder(d, 24 * H, 19 * H)).toMatchObject({ unclaimed: 1, claimBy: 24 * H, text: expect.stringMatching(/^1 buyer hasn't claimed/) });
+    expect(claimReminder(d, 24 * H, 10 * H)).toBeUndefined();
+  });
   it("turns each log line into what Stubb did, in plain words", () => {
     const a = activity(log);
     expect(a.map((x) => x.kind)).toEqual(["setup", "close", "draw", "paid", "refund", "waitlist", "done"]);

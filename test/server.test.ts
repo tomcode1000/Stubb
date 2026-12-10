@@ -945,3 +945,65 @@ describe("API: Stubb closes and draws on its own", () => {
     expect([a, b].map((id) => store.drops().find((d) => d.id === id)!.phase)).not.toContain("open");
   });
 });
+
+describe("API: first come, first served sales", () => {
+  async function buy(id: string, n: number) {
+    const s = newBuyerSecret();
+    const r = await enter(id, s, "wallet", n);
+    if (r.status === 200) usdt.locked.add(swapKey(store.entry(s.paymentHash)!.terms!));
+    return { s, r };
+  }
+
+  it("refuses a waitlist on an instant sale, and a sale type that isn't instant or draw", async () => {
+    expect((await newDrop({ mode: "instant", waitlist: 3 })).status).toBe(400);
+    expect((await newDrop({ mode: "auction" })).status).toBe(400);
+    expect((await newDrop()).body.drop.mode).toBe("draw");
+  });
+
+  it("gives the buyer a ticket as soon as the payment is held, no draw, and pays the organizer when they claim", async () => {
+    const { drop, organizerKey } = (await newDrop({ mode: "instant", tickets: 2, claimWindowHours: 24 })).body;
+    expect(drop).toMatchObject({ mode: "instant", sold: 0, left: 2, odds: "first come, first served" });
+    const { s } = await buy(drop.id, 1);
+    await app.tick(); // the hub pays the hold
+    await app.tick(); // the organizer's node sees it: ticket assigned and minted
+    await app.tick();
+    const st = (await call("GET", `/api/entries/${s.paymentHash}`)).body;
+    expect(st).toMatchObject({ entry: "ticket", ticketNo: 1 });
+    expect(st.claimBy).toBeGreaterThan(t);
+    expect(st.claimBy).toBeLessThanOrEqual(t + 24 * 3_600_000);
+    expect((await call("GET", `/api/drops/${drop.id}`)).body).toMatchObject({ phase: "open", sold: 1, left: 1 });
+
+    tickets.claims.set(st.ticketRef, s.preimage); // the buyer claims on CKB
+    await app.tick();
+    await app.tick();
+    expect(usdt.claimed).toEqual([s.paymentHash]);
+    expect((await call("GET", `/api/entries/${s.paymentHash}`)).body).toMatchObject({ entry: "paid", payment: "claimed" });
+    expect((await call("GET", `/api/drops/${drop.id}/report`, undefined, organizerKey)).body.ticketsPaid).toBe(1);
+  });
+
+  it("stops selling when every ticket is taken, counting checkouts in progress", async () => {
+    const { drop } = (await newDrop({ mode: "instant", tickets: 1 })).body;
+    expect((await buy(drop.id, 1)).r.status).toBe(200);
+    const second = (await buy(drop.id, 2)).r;
+    expect(second.status).toBeGreaterThanOrEqual(400);
+    expect(second.body.error).toMatch(/sold out|checkout/);
+    expect((await call("GET", `/api/drops/${drop.id}`)).body.left).toBe(0);
+  });
+
+  it("has no close or draw: the organizer can't run one, and Stubb ends sales when the time is up", async () => {
+    const { drop, organizerKey } = (await newDrop({ mode: "instant", tickets: 3 })).body;
+    await buy(drop.id, 1);
+    await app.tick();
+    await app.tick();
+    t += 61 * 60_000;
+    expect((await call("POST", `/api/drops/${drop.id}/close`, {}, organizerKey)).status).toBeGreaterThanOrEqual(400);
+    expect((await call("POST", `/api/drops/${drop.id}/draw`, {}, organizerKey)).status).toBeGreaterThanOrEqual(400);
+    await app.tick();
+    const ended = (await call("GET", `/api/drops/${drop.id}`)).body;
+    expect(ended.phase).toBe("drawn");
+    expect(ended.draw).toBeUndefined();
+    expect((await enter(drop.id, newBuyerSecret(), "wallet", 9)).status).toBeGreaterThanOrEqual(400);
+    const log = (await call("GET", `/api/drops/${drop.id}/manage`, undefined, organizerKey)).body;
+    expect(log.agent.activity.map((x: { text: string }) => x.text).join(" ")).toMatch(/Ended the sale with 1 ticket/);
+  });
+});

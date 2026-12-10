@@ -158,11 +158,11 @@ export const PHASE: Record<string, [string, Tone]> = { open: ["Live", "green"], 
 export const phaseChip = (phase: string) => chip(...(PHASE[phase] ?? [phase, "gray"]), true);
 
 /** The buyer's view of an entry, from the payment and the drop's record of it. */
-export function ticketStatus(s: { payment?: string; entry?: string; usedAt?: number }): { label: string; tone: Tone; icon: keyof typeof P; note: string; active: boolean } {
+export function ticketStatus(s: { payment?: string; entry?: string; usedAt?: number }, mode?: "instant" | "draw"): { label: string; tone: Tone; icon: keyof typeof P; note: string; active: boolean } {
   if (s.usedAt) return { label: "Used", tone: "blue", icon: "ticket", note: "Checked in at the event.", active: false };
   switch (s.entry) {
     case "won":
-    case "ticket": return { label: "Won", tone: "yellow", icon: "trophy", note: "You've been selected.", active: true };
+    case "ticket": return mode === "instant" ? { label: "Bought", tone: "yellow", icon: "ticket", note: "Your ticket is ready to claim.", active: true } : { label: "Won", tone: "yellow", icon: "trophy", note: "You've been selected.", active: true };
     case "paid": return { label: "Claimed", tone: "green", icon: "checkCircle", note: "Ticket is yours.", active: true };
     case "held": return { label: "Held", tone: "yellow", icon: "clock", note: "Entry confirmed, awaiting draw.", active: true };
     case "waitlist": return { label: "Waitlist", tone: "purple", icon: "users", note: "You're in line for a ticket.", active: true };

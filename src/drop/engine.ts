@@ -46,15 +46,26 @@ export interface Entry {
   promoter?: string;
   ticketNo?: number;
   ticketRef?: string;
-  /** 1 = won in the draw, 2 = got a no-show's seat from the waitlist. */
+  /** 1 = won in the draw (or bought in an instant sale), 2 = got a no-show's seat from the waitlist. */
   round?: 1 | 2;
+  /** When the ticket was made: an instant sale's claim window runs from here. */
+  mintedAt?: number;
   /** Last error from Fiber or CKB; the step is retried on the next call. */
   error?: string;
 }
 
+/**
+ * How tickets are given out. "draw": everyone enters, a fair draw picks winners after entries close (for
+ * sell-outs). "instant": first come, first served; each paid entry gets the next ticket straight away, until
+ * they run out. In both, the payment is held until the buyer claims the ticket, or it goes back.
+ */
+export type SaleMode = "draw" | "instant";
+
 export interface Drop {
   id: string;
   name: string;
+  /** Absent on drops made before instant sales existed: those are draws. */
+  mode?: SaleMode;
   price: bigint;
   tickets: number;
   opensAt: number;
@@ -84,6 +95,7 @@ export interface CreateDrop {
   seedCommitment: Hex;
   waitlist?: number;
   promoters?: Record<string, number>;
+  mode?: SaleMode;
 }
 
 /** Stubb's fee: 2% of each ticket that is claimed and paid. Losing and refunded entries pay nothing. */
@@ -147,8 +159,10 @@ export class DropEngine {
     if (!Number.isInteger(c.tickets) || c.tickets < 1) throw new RangeError("tickets must be a positive integer");
     if (c.price <= 0n) throw new RangeError("price must be positive");
     if (!HASH.test(c.seedCommitment)) throw new Error("seed commitment must be a 32-byte hex hash");
+    const mode: SaleMode = c.mode ?? "draw";
     const waitlist = c.waitlist ?? 0;
     if (!Number.isInteger(waitlist) || waitlist < 0) throw new RangeError("waitlist must be a non-negative integer");
+    if (mode === "instant" && waitlist > 0) throw new RangeError("an instant sale has no waitlist: a seat that isn't claimed goes back on sale");
     const promoters = c.promoters ?? {};
     for (const [code, bps] of Object.entries(promoters)) {
       if (!PROMOTER.test(code)) throw new Error(`promoter code "${code}" must be 2-24 lowercase letters, digits or dashes`);
@@ -158,12 +172,12 @@ export class DropEngine {
     const opensAt = this.now();
     const closesAt = opensAt + c.timing.entryWindowMs;
     const d: Drop = {
-      id: c.id, name: c.name.trim(), price: c.price, tickets: c.tickets, opensAt, closesAt,
+      id: c.id, name: c.name.trim(), mode, price: c.price, tickets: c.tickets, opensAt, closesAt,
       seedDeadline: closesAt + c.timing.drawBufferMs, holdMs: hold, maxEntries: maxEntries(c.channels),
       seedCommitment: c.seedCommitment, waitlist, promoters: { ...promoters }, phase: "open", entries: [], log: [],
     };
     this.drops.set(d.id, d);
-    this.note(d, `created: ${d.tickets} tickets${waitlist ? `, waitlist ${waitlist}` : ""}, commitment ${d.seedCommitment}`);
+    this.note(d, `created: ${d.tickets} tickets${mode === "instant" ? ", instant sale" : ""}${waitlist ? `, waitlist ${waitlist}` : ""}, commitment ${d.seedCommitment}`);
     return d;
   }
 
@@ -175,21 +189,61 @@ export class DropEngine {
     if (e.promoter !== undefined && !(e.promoter in d.promoters)) throw new Error(`unknown promoter link "${e.promoter}"`);
     if (d.entries.some((x) => x.paymentHash === e.paymentHash)) throw new Error("this payment hash already entered");
     if (d.entries.filter((x) => x.state !== "unpaid").length >= d.maxEntries) throw new Error("the drop is full: the organizer's channels can't hold more entries");
+    if (d.mode === "instant" && this.seatsTaken(d) >= d.tickets) {
+      throw new Error(d.entries.some((x) => x.state === "invoiced") ? "sold out for now: the last tickets are in other buyers' checkouts; try again in a few minutes" : "sold out");
+    }
     const invoice = await this.fiber.holdInvoice({ paymentHash: e.paymentHash, amount: d.price, holdMs: d.holdMs, description: `${d.name} entry` });
     d.entries.push({ paymentHash: e.paymentHash, buyerLockHash: e.buyerLockHash, ...(e.promoter ? { promoter: e.promoter } : {}), invoice, state: "invoiced" });
     return invoice;
   }
 
-  /** Marks entries whose payment is now held. */
+  /**
+   * Marks entries whose payment is now held. In an instant sale a held payment gets the next free ticket
+   * at once, and a checkout that lapsed gives its seat back.
+   */
   async refresh(id: string): Promise<void> {
-    for (const e of this.get(id).entries.filter((x) => x.state === "invoiced")) {
-      if ((await this.fiber.invoiceStatus(e.paymentHash)) === "Received") e.state = "held";
+    const d = this.get(id);
+    for (const e of d.entries.filter((x) => x.state === "invoiced")) {
+      const status = await this.fiber.invoiceStatus(e.paymentHash);
+      if (status === "Received") {
+        if (d.mode !== "instant") e.state = "held";
+        else {
+          const taken = new Set(d.entries.filter((x) => x !== e && x.ticketNo && ["won", "ticket", "paid"].includes(x.state)).map((x) => x.ticketNo));
+          let n = 1;
+          while (taken.has(n)) n++;
+          Object.assign(e, { state: "won", ticketNo: n, round: 1 });
+          this.note(d, `ticket ${n} sold`);
+        }
+      } else if (d.mode === "instant" && (status === "Cancelled" || status === "Expired")) e.state = "unpaid";
     }
+  }
+
+  /** Seats in an instant sale that are sold or held in a checkout. */
+  seatsTaken(d: Drop): number {
+    return d.entries.filter((x) => ["invoiced", "held", "won", "ticket", "paid"].includes(x.state)).length;
+  }
+
+  /** Ends an instant sale when its window closes: open checkouts are cancelled; sold tickets carry on to their claim. */
+  async endSales(id: string): Promise<void> {
+    const d = this.get(id);
+    if (d.mode !== "instant") throw new Error("only an instant sale ends this way; a draw closes and draws");
+    if (d.phase !== "open") throw new Error(`drop is ${d.phase}`);
+    if (this.now() < d.closesAt) throw new Error("the sale window has not ended");
+    await this.refresh(id);
+    for (const e of d.entries.filter((x) => x.state === "invoiced")) {
+      e.state = "unpaid";
+      await this.tryStep(e, async () => {
+        if ((await this.fiber.invoiceStatus(e.paymentHash)) === "Open") await this.fiber.cancel(e.paymentHash);
+      });
+    }
+    d.phase = "drawn";
+    this.note(d, `sales ended: ${d.entries.filter((x) => ["won", "ticket", "paid"].includes(x.state)).length} tickets sold`);
   }
 
   /** Freezes the entry list. Only held entries are in the draw; unpaid invoices are cancelled. */
   async close(id: string): Promise<Hex> {
     const d = this.get(id);
+    if (d.mode === "instant") throw new Error("an instant sale has no draw; it ends on its own when the sale window closes");
     if (d.phase !== "open") throw new Error(`drop is ${d.phase}`);
     if (this.now() < d.closesAt) throw new Error("the entry window has not ended");
     await this.refresh(id);
@@ -236,7 +290,8 @@ export class DropEngine {
    */
   async advance(id: string): Promise<Drop> {
     const d = this.get(id);
-    if (d.phase !== "drawn") return d;
+    // An instant sale makes and settles tickets while it is still selling.
+    if (d.phase !== "drawn" && !(d.mode === "instant" && d.phase === "open")) return d;
     for (const e of d.entries) {
       if (e.error && (e.state === "lost" || e.state === "unpaid" || e.state === "expired")) {
         await this.tryStep(e, () => this.fiber.cancel(e.paymentHash));
@@ -244,6 +299,7 @@ export class DropEngine {
         await this.tryStep(e, async () => {
           e.ticketRef = await this.tickets.mint({ dropId: d.id, ticketNo: e.ticketNo!, paymentHash: e.paymentHash, buyerLockHash: e.buyerLockHash });
           e.state = "ticket";
+          e.mintedAt = this.now();
         });
       } else if (e.state === "ticket") {
         await this.tryStep(e, async () => {
@@ -258,7 +314,7 @@ export class DropEngine {
             e.state = "expired";
             await this.fiber.cancel(e.paymentHash);
             this.note(d, `ticket ${e.ticketNo} not claimed: taken back, buyer refunded`);
-            if (e.round === 1) this.refill(d, e.ticketNo!);
+            if (e.round === 1 && d.mode !== "instant") this.refill(d, e.ticketNo!);
           }
         });
       }
@@ -270,7 +326,7 @@ export class DropEngine {
         await this.tryStep(e, () => this.fiber.cancel(e.paymentHash));
       }
     }
-    if (d.entries.every((e) => ["paid", "lost", "unpaid", "expired", "refunded"].includes(e.state) && !e.error)) {
+    if (d.phase === "drawn" && d.entries.every((e) => ["paid", "lost", "unpaid", "expired", "refunded"].includes(e.state) && !e.error)) {
       d.phase = "done";
       this.note(d, "done");
     }
@@ -281,7 +337,7 @@ export class DropEngine {
   async cancel(id: string, reason: string): Promise<void> {
     const d = this.get(id);
     if (d.phase === "done" || d.phase === "cancelled") throw new Error(`drop is ${d.phase}`);
-    if (d.phase === "drawn" && d.entries.some((e) => e.state === "ticket" || e.state === "paid")) {
+    if (d.entries.some((e) => e.state === "ticket" || e.state === "paid")) {
       throw new Error("tickets are already issued; finish the drop instead");
     }
     for (const e of d.entries.filter((x) => ["invoiced", "held", "won", "waitlist"].includes(x.state))) {

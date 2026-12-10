@@ -81,12 +81,16 @@ API `POST /api/agent/draft` (signed in, 20 drafts an hour per account).
    days ahead and before the event). Only the draft's own fields are kept. A format problem gets one
    retry with the errors. If the model says the message lacks the date, venue, ticket count or price,
    Stubb asks for them instead of retrying, because a retry pushed the model to invent them (found in
-   the live run below).
-2. **Runs the sale.** Stubb closes entries when the window ends and draws with the first Bitcoin block
+   the live run below). It also picks the sale type: first come, first served unless the message points
+   to a sell-out (a ballot, a presale, "everyone wants in"), then a fair draw. A waitlist is dropped from
+   a first come, first served draft with a note, because there an unclaimed ticket goes back on sale.
+2. **Runs the sale.** In a first come, first served sale, each ticket is made as soon as its payment is
+   held and Stubb ends sales at the set time. In a draw, Stubb closes entries when the window ends and draws with the first Bitcoin block
    mined after the close (it records the tip's height at close and waits for the next block). Minting,
    payouts and refunds were already automatic. The manage page shows it all as Stubb's activity feed.
 3. **Claim reminders.** In the last quarter of the claim window (always in its last 6 hours), the
    organizer sees how many winners haven't claimed, and each such winner's ticket page says to claim soon.
+   In a first come, first served sale each buyer's window starts when their ticket is made.
 4. **Final report** when the drop ends: sold, refunded, checked in, promoter sales, what the organizer keeps.
 
 **What it can't do:** publish (it returns a draft; only the organizer's Publish press creates a drop),

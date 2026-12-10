@@ -163,13 +163,17 @@ async function body(req: IncomingMessage, max = 16_384): Promise<Record<string, 
 export function publicDrop(d: Drop, meta: DropMeta) {
   const pay = checkout(meta);
   const entries = d.entries.filter((e) => e.state !== "invoiced" && e.state !== "unpaid").length;
+  const mode = d.mode ?? "draw";
+  const sold = d.entries.filter((e) => ["won", "ticket", "paid"].includes(e.state)).length;
+  const reserved = d.entries.filter((e) => ["invoiced", "held", "won", "ticket", "paid"].includes(e.state)).length;
   return {
-    id: d.id, name: d.name, kind: meta.ticketKind, phase: d.phase, tickets: d.tickets, waitlist: d.waitlist,
+    id: d.id, name: d.name, kind: meta.ticketKind, mode, phase: d.phase,
+    ...(mode === "instant" ? { sold, left: Math.max(0, d.tickets - reserved) } : {}), tickets: d.tickets, waitlist: d.waitlist,
     date: meta.date, venue: meta.venue, claimWindowHours: meta.claimWindowMs / HOUR, maxEntries: d.maxEntries,
     priceUsdt: formatUnits(meta.priceUsdt, USDT_DECIMALS),
     checkout: { ticket: formatUnits(pay.ticket, USDT_DECIMALS), guarantee: formatUnits(pay.guarantee, USDT_DECIMALS), total: formatUnits(pay.total, USDT_DECIMALS), guaranteePaidBy: meta.guaranteePaidBy ?? "organizer" },
     entries,
-    odds: entries > d.tickets ? `1 in ${Math.round((entries / d.tickets) * 10) / 10}` : "every entry wins",
+    odds: mode === "instant" ? "first come, first served" : entries > d.tickets ? `1 in ${Math.round((entries / d.tickets) * 10) / 10}` : "every entry wins",
     opensAt: d.opensAt, closesAt: d.closesAt, seedCommitment: d.seedCommitment,
     promoters: Object.keys(d.promoters),
     ...(meta.drawHeight ? { drawBlock: meta.drawHeight } : {}),
@@ -266,14 +270,17 @@ export function createApp(deps: AppDeps) {
     const seed = `0x${randomBytes(32).toString("hex")}` as Hex;
     const organizerKey = randomBytes(24).toString("base64url");
     const claimWindowMs = int(b.claimWindowHours ?? 24, "claimWindowHours", 1, 72) * HOUR;
+    const mode = b.mode === undefined || b.mode === "draw" ? "draw" : b.mode === "instant" ? "instant" : undefined;
+    if (!mode) throw new HttpError(400, "mode must be \"instant\" (first come, first served) or \"draw\"");
     const waitlist = b.waitlist === undefined ? 0 : int(b.waitlist, "waitlist", 0, 10_000);
+    if (mode === "instant" && waitlist > 0) throw new HttpError(400, "an instant sale has no waitlist: a seat that isn't claimed goes back on sale");
     // Entries, the draw and every claim round must fit in one Fiber hold.
     const maxMinutes = Math.floor(maxEntryWindowMs(claimWindowMs, waitlist > 0) / 60_000);
     const d = engine.create({
       id, name, price: await deps.fiberPriceFor(organizerUsdt), tickets: int(b.tickets, "tickets", 1, 10_000),
       timing: { entryWindowMs: int(b.entryWindowMinutes, "entryWindowMinutes", 2, maxMinutes) * 60_000, drawBufferMs: DRAW_BUFFER_MS, claimWindowMs, settleMarginMs: SETTLE_MARGIN_MS },
       channels: deps.channels, seedCommitment: commitSeed(seed),
-      waitlist,
+      waitlist, mode,
       promoters: (b.promoters ?? {}) as Record<string, number>,
     });
     const art = b.art === undefined || b.art === null || b.art === "" ? undefined : checkedArt(b.art);
@@ -366,7 +373,8 @@ export function createApp(deps: AppDeps) {
     const d = engine.get(h.dropId);
     const e = d.entries.find((x) => x.paymentHash === paymentHash);
     // When the draw ran: winners have the claim window from then.
-    const drawnAt = d.log.find((l) => l.event.startsWith("drawn"))?.at;
+    // A draw's winners have the claim window from the draw; an instant sale's buyers from when their ticket was made.
+    const drawnAt = d.mode === "instant" ? e?.mintedAt : d.log.find((l) => l.event.startsWith("drawn"))?.at;
     const claimWindowMs = store.meta(h.dropId)?.claimWindowMs;
     const waitlistAt = d.draw?.waitlist.indexOf(paymentHash as Hex) ?? -1;
     return {
@@ -776,7 +784,10 @@ export function createApp(deps: AppDeps) {
       try {
         if (d.phase === "open") {
           await engine.refresh(d.id);
-          if (now() >= d.closesAt && store.meta(d.id)) await closeDrop(d.id);
+          if (d.mode === "instant") {
+            await engine.advance(d.id); // tickets are made and paid for while the sale runs
+            if (now() >= d.closesAt) await engine.endSales(d.id);
+          } else if (now() >= d.closesAt && store.meta(d.id)) await closeDrop(d.id);
         }
         if (d.phase === "closed" && !(await engine.enforceSeedDeadline(d.id))) await drawDrop(d.id).catch((e) => { if (!(e instanceof Waiting)) throw e; });
         if (d.phase === "drawn") await engine.advance(d.id);

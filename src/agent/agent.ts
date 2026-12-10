@@ -24,6 +24,8 @@ const HOUR = 3_600_000;
 
 /** What the agent hands the create form. The same fields the organizer fills by hand, nothing more. */
 export interface AgentDraft {
+  /** "instant": first come, first served (most events). "draw": a fair draw, for sell-outs. */
+  mode: "instant" | "draw";
   name: string;
   kind: (typeof EVENT_KINDS)[number];
   /** Event start, "YYYY-MM-DDTHH:mm" in the organizer's local time (the form's datetime-local value). */
@@ -63,6 +65,7 @@ export function draftPrompt(today: string): string {
   return `You set up ticket sales for event organizers on Stubb. Read the organizer's message and reply with ONE JSON object and nothing else.
 Today is ${today}. Dates are in the organizer's local time, format "YYYY-MM-DDTHH:mm".
 Fields:
+- "mode": "draw" only if the message says demand will beat supply (sell-out, hyped, ballot, raffle, fair draw, presale, "everyone wants in"); otherwise "instant" (first come, first served).
 - "name": the event name, at most 40 characters.
 - "kind": one of ${EVENT_KINDS.map((k) => `"${k}"`).join(", ")}. "owambe" is a Nigerian party (weddings, birthdays). Pick the closest.
 - "date": when the event starts. If no time is given use 18:00. If no year, the next time that date comes.
@@ -151,8 +154,13 @@ export function checkDraft(raw: unknown, now: number, offsetMin: number): { draf
   const price = r.price;
   if (typeof price !== "number" || !Number.isFinite(price) || price <= 0 || price > 100_000_000) errors.push("price must be a positive number");
 
+  const mode: AgentDraft["mode"] = r.mode === "draw" ? "draw" : "instant";
   const claimHours = (CLAIM_HOURS as readonly unknown[]).includes(r.claimHours) ? (r.claimHours as AgentDraft["claimHours"]) : 24;
-  const waitlist = Number.isInteger(r.waitlist) && (r.waitlist as number) >= 0 && (r.waitlist as number) <= 10_000 ? (r.waitlist as number) : 0;
+  let waitlist = Number.isInteger(r.waitlist) && (r.waitlist as number) >= 0 && (r.waitlist as number) <= 10_000 ? (r.waitlist as number) : 0;
+  if (mode === "instant" && waitlist > 0) {
+    notes.push("Waitlists are for draws. In a first come, first served sale, an unclaimed ticket goes back on sale instead.");
+    waitlist = 0;
+  }
   // Entries close: the model's value if it fits, else two days before the event. Entries, the draw and the
   // claim window(s) must fit in one payment hold, so how long a sale can stay open depends on both.
   const maxWindow = maxEntryWindowMs(claimHours * HOUR, waitlist > 0);
@@ -186,7 +194,7 @@ export function checkDraft(raw: unknown, now: number, offsetMin: number): { draf
   if (errors.length) return { notes, errors };
   return {
     draft: {
-      name, kind: kind as AgentDraft["kind"], date, venue, city, tickets: tickets as number, cur: cur as AgentDraft["cur"], price: price as number,
+      mode, name, kind: kind as AgentDraft["kind"], date, venue, city, tickets: tickets as number, cur: cur as AgentDraft["cur"], price: price as number,
       closes: toLocal(closes!, offsetMin), claimHours, waitlist, guaranteePaidBy, style,
     },
     notes,
@@ -236,7 +244,7 @@ export interface Activity {
   at: number;
   /** What Stubb did, in plain words. */
   text: string;
-  kind: "setup" | "close" | "draw" | "paid" | "refund" | "waitlist" | "done" | "cancel";
+  kind: "setup" | "sold" | "close" | "draw" | "paid" | "refund" | "waitlist" | "done" | "cancel";
 }
 
 /** The drop's log, as what Stubb did. Unknown lines are left out. */
@@ -244,7 +252,10 @@ export function activity(log: { at: number; event: string }[]): Activity[] {
   const out: Activity[] = [];
   for (const { at, event } of log) {
     let m: RegExpExecArray | null;
-    if ((m = /^created: (\d+) tickets(?:, waitlist (\d+))?/.exec(event))) out.push({ at, kind: "setup", text: `Opened the sale: ${m[1]} tickets${m[2] ? `, waitlist of ${m[2]}` : ""}. The draw's secret seed is locked in.` });
+    if ((m = /^created: (\d+) tickets, instant sale/.exec(event))) out.push({ at, kind: "setup", text: `Opened the sale: ${m[1]} tickets, first come, first served.` });
+    else if ((m = /^created: (\d+) tickets(?:, waitlist (\d+))?/.exec(event))) out.push({ at, kind: "setup", text: `Opened the sale: ${m[1]} tickets${m[2] ? `, waitlist of ${m[2]}` : ""}. The draw's secret seed is locked in.` });
+    else if ((m = /^ticket (\d+) sold$/.exec(event))) out.push({ at, kind: "sold", text: `Sold ticket #${m[1]}. The payment is held until the buyer claims it.` });
+    else if ((m = /^sales ended: (\d+) tickets sold/.exec(event))) out.push({ at, kind: "close", text: `Ended the sale with ${plural(+m[1]!, "ticket", "tickets")} sold.` });
     else if ((m = /^closed: (\d+) entries/.exec(event))) out.push({ at, kind: "close", text: `Closed entries at ${plural(+m[1]!, "entry", "entries")} and froze the list.` });
     else if ((m = /^drawn: (\d+) winners, (\d+) on the waitlist, (\d+) refunded/.exec(event))) out.push({ at, kind: "draw", text: `Ran the draw: ${plural(+m[1]!, "winner", "winners")}${+m[2]! ? `, ${m[2]} on the waitlist` : ""}. Refunded ${plural(+m[3]!, "entry", "entries")} that weren't picked.` });
     else if ((m = /^ticket (\d+) claimed and paid$/.exec(event))) out.push({ at, kind: "paid", text: `Ticket #${m[1]} claimed. You were paid for it.` });
@@ -273,7 +284,14 @@ export interface Reminder {
 }
 
 /** For the organizer: winners near the end of the claim window who haven't claimed yet. */
-export function claimReminder(d: Pick<Drop, "entries" | "log" | "phase">, claimWindowMs: number, now: number): Reminder | undefined {
+export function claimReminder(d: Pick<Drop, "entries" | "log" | "phase"> & { mode?: Drop["mode"] }, claimWindowMs: number, now: number): Reminder | undefined {
+  if (d.mode === "instant") {
+    // Each buyer's window runs from when their ticket was made; remind about those near their end.
+    if (d.phase !== "open" && d.phase !== "drawn") return undefined;
+    const due = d.entries.filter((e) => e.state === "ticket" && e.mintedAt !== undefined).map((e) => e.mintedAt! + claimWindowMs).filter((by) => now >= remindFrom(by, claimWindowMs) && now < by);
+    if (!due.length) return undefined;
+    return { unclaimed: due.length, claimBy: Math.min(...due), text: `${plural(due.length, "buyer hasn't", "buyers haven't")} claimed their ticket yet. Stubb is reminding them on their ticket page. An unclaimed ticket is refunded and goes back on sale.` };
+  }
   if (d.phase !== "drawn") return undefined;
   const drawnAt = d.log.find((l) => l.event.startsWith("drawn"))?.at;
   if (drawnAt === undefined) return undefined;

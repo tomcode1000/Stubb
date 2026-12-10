@@ -39,6 +39,11 @@ export interface PublicDrop {
   name: string;
   kind: string;
   phase: "open" | "closed" | "drawn" | "done" | "cancelled";
+  /** "instant": first come, first served; "draw": a fair draw. */
+  mode: "instant" | "draw";
+  /** Instant sales only: tickets sold, and tickets still on sale. */
+  sold?: number;
+  left?: number;
   /** The Bitcoin block the draw uses: the first mined after entries closed. */
   drawBlock?: number;
   tickets: number;

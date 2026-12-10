@@ -465,3 +465,114 @@ describe("ticket guarantee (3%)", () => {
     expect(() => guaranteeFor(CENT, 0n)).toThrow(RangeError);
   });
 });
+
+describe("instant sale: first come, first served", () => {
+  const instant = (over: Partial<CreateDrop> = {}) => engine.create(drop({ mode: "instant", ...over }));
+  async function buy(n: number) {
+    const s = newBuyerSecret();
+    await engine.enter("lagos-1", { paymentHash: s.paymentHash, buyerLockHash: lockHash(n) });
+    return s;
+  }
+
+  it("gives each paid buyer the next ticket at once, with no draw", async () => {
+    instant();
+    const a = await buy(1), b = await buy(2);
+    fiber.pay(b.paymentHash); // b pays first
+    await engine.refresh("lagos-1");
+    fiber.pay(a.paymentHash);
+    await engine.refresh("lagos-1");
+    const d = engine.get("lagos-1");
+    expect(d.entries.find((e) => e.paymentHash === b.paymentHash)).toMatchObject({ state: "won", ticketNo: 1 });
+    expect(d.entries.find((e) => e.paymentHash === a.paymentHash)).toMatchObject({ state: "won", ticketNo: 2 });
+    expect(d.phase).toBe("open");
+    expect(d.draw).toBeUndefined();
+    await engine.advance("lagos-1"); // tickets are made while the sale is still open
+    expect(d.entries.every((e) => e.state === "ticket" && e.mintedAt === t)).toBe(true);
+  });
+
+  it("pays the organizer when the buyer claims, while the sale is still open", async () => {
+    instant();
+    const a = await buy(1);
+    fiber.pay(a.paymentHash);
+    await engine.refresh("lagos-1");
+    await engine.advance("lagos-1");
+    tickets.minted.get(tickets.refFor(a.paymentHash)!)!.claim = a.preimage;
+    await engine.advance("lagos-1");
+    expect(fiber.settled.get(a.paymentHash)).toBe(a.preimage);
+    expect(engine.report("lagos-1").ticketsPaid).toBe(1);
+    expect(engine.get("lagos-1").phase).toBe("open");
+  });
+
+  it("stops selling at the ticket count, counting checkouts in progress, and frees a seat when a checkout lapses", async () => {
+    instant();
+    const a = await buy(1);
+    await buy(2);
+    await expect(buy(3)).rejects.toThrow(/other buyers' checkouts/);
+    fiber.status.set(a.paymentHash, "Expired"); // buyer 1 never paid
+    await engine.refresh("lagos-1");
+    expect(engine.get("lagos-1").entries[0]!.state).toBe("unpaid");
+    const c = await buy(3); // the seat is back on sale
+    fiber.pay(c.paymentHash);
+    await engine.refresh("lagos-1");
+    expect(engine.get("lagos-1").entries.find((e) => e.paymentHash === c.paymentHash)!.ticketNo).toBe(1);
+  });
+
+  it("says sold out once every ticket is paid", async () => {
+    instant({ tickets: 1 });
+    const a = await buy(1);
+    fiber.pay(a.paymentHash);
+    await engine.refresh("lagos-1");
+    await expect(buy(2)).rejects.toThrow(/^sold out$/);
+  });
+
+  it("refunds an unclaimed ticket and puts its seat back on sale", async () => {
+    instant({ tickets: 1 });
+    const a = await buy(1);
+    fiber.pay(a.paymentHash);
+    await engine.refresh("lagos-1");
+    await engine.advance("lagos-1");
+    tickets.minted.get(tickets.refFor(a.paymentHash)!)!.expired = true;
+    await engine.advance("lagos-1");
+    expect(fiber.cancelled).toContain(a.paymentHash);
+    expect(engine.get("lagos-1").entries[0]!.state).toBe("expired");
+    const b = await buy(2);
+    fiber.pay(b.paymentHash);
+    await engine.refresh("lagos-1");
+    expect(engine.get("lagos-1").entries[1]).toMatchObject({ state: "won", ticketNo: 1 });
+  });
+
+  it("ends when the window closes: open checkouts are cancelled, sold tickets finish, then it is done", async () => {
+    instant();
+    const a = await buy(1), b = await buy(2);
+    fiber.pay(a.paymentHash);
+    await engine.refresh("lagos-1");
+    await engine.advance("lagos-1");
+    await expect(engine.endSales("lagos-1")).rejects.toThrow(/not ended/);
+    t += 49 * HOUR;
+    await engine.endSales("lagos-1");
+    const d = engine.get("lagos-1");
+    expect(d.phase).toBe("drawn");
+    expect(d.entries.find((e) => e.paymentHash === b.paymentHash)!.state).toBe("unpaid");
+    expect(fiber.cancelled).toContain(b.paymentHash);
+    expect(d.log.at(-1)!.event).toBe("sales ended: 1 tickets sold");
+    tickets.minted.get(tickets.refFor(a.paymentHash)!)!.claim = a.preimage;
+    await engine.advance("lagos-1");
+    expect(d.phase).toBe("done");
+  });
+
+  it("has no draw, no close and no waitlist, and can't be cancelled once tickets are out", async () => {
+    expect(() => instant({ waitlist: 3 })).toThrow(/no waitlist/);
+    instant();
+    t += 49 * HOUR;
+    await expect(engine.close("lagos-1")).rejects.toThrow(/no draw/);
+    t -= 49 * HOUR;
+    const a = await buy(1);
+    fiber.pay(a.paymentHash);
+    await engine.refresh("lagos-1");
+    await engine.advance("lagos-1");
+    await expect(engine.cancel("lagos-1", "x")).rejects.toThrow(/already issued/);
+    const d2 = engine.create(drop({ id: "lagos-2" }));
+    await expect(engine.endSales(d2.id)).rejects.toThrow(/only an instant sale/);
+    expect(d2.mode).toBe("draw");
+  });
+});

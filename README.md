@@ -1,6 +1,6 @@
 # Stubb
 
-![tests](https://img.shields.io/badge/tests-348%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-362%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![testnet ticket](https://img.shields.io/badge/CKB%20testnet%20ticket-pass-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
@@ -14,8 +14,9 @@ Ticketing platforms fix that by holding everyone's money in the middle, for 8% +
 
 Stubb removes the "first". The fan's payment is **locked on Fiber, not sent**. The ticket, a single item
 on CKB, unlocks with **the same secret** that releases the payment, so the organizer is paid at the
-moment the fan gets the ticket: not before, and not without it. Stubb never holds the money. When demand
-beats supply, a draw nobody can rig picks who gets in, and everyone else's hold is simply released.
+moment the fan gets the ticket: not before, and not without it. Stubb never holds the money. Most sales
+are first come, first served; when demand beats supply, the organizer can choose a draw nobody can rig,
+and everyone not picked has their hold simply released.
 
 **Why Fiber:** hold invoices are payments that are locked, not sent, until the buyer reveals a secret.
 That is the one primitive this needs, and we have measured its real limits ([proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be)).
@@ -101,6 +102,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | Part | Status |
 |---|---|
 | Hold, cancel, settle, tranches, 500-entry refund | **Real**, local Fiber 0.10.1 network (buyer -> hub -> organizer) |
+| Sale types | **Real**: first come, first served (the ticket is made as soon as the payment is held; a lapsed checkout or unclaimed ticket goes back on sale; Stubb ends sales at the set time) or a fair draw for sell-outs. Same hold, same claim, same refunds |
 | Drop engine: create, enter, close, draw, mint, settle, refund | **Real**, a whole drop run on the local Fiber network and CKB devnet (proof 7) |
 | Ticket lock (Rust, CKB-VM) | **Real**, deployed and attacked on a local devnet and on the **public CKB testnet** |
 | The ticket | **Real Spore on CKB testnet.** It holds a small record (drop, number, design fingerprint: 368 CKB, returned at check-in, proof 12); proofs 6 and 11 stored the whole design. On the devnet (proof 5) a token-typed cell stands in |
@@ -125,7 +127,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 
 ```bash
 npm install
-npm test                 # 329 TypeScript tests
+npm test                 # 343 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
 npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes docs/runs/<date>-<proof>.json

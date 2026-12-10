@@ -15,7 +15,7 @@ const stepsRow = () => `<ol class="steps">
   ${[
     ["zap", "Enter the drop", "Pick a drop and confirm your entry."],
     ["wallet", "Pay in USDT or CKB", "Your payment is locked, not sent. Not picked? It comes straight back."],
-    ["trophy", "See if you're in", "Enough tickets for everyone? You're in. Sold out? A draw nobody can rig decides."],
+    ["trophy", "Get your ticket", "Most sales are first come, first served: your ticket is ready at once. Sold out? A draw nobody can rig decides."],
     ["ticket", "Claim your ticket", "Claiming it is what pays the organizer. Show it at the door."],
   ].map(([ic, t, s], i) => `<li class="step"><div class="step-top"><b>${i + 1}</b><span class="badge-ic">${icon(ic as never)}</span></div><h4>${t}</h4><p>${s}</p></li>`).join(`<li class="step-arrow" aria-hidden="true">${icon("arrow")}</li>`)}
 </ol>`;
@@ -51,6 +51,7 @@ async function dropCard(d: PublicDrop | undefined): Promise<string> {
 }
 
 const faq = () => `<div class="faq">${[
+  ["Do I always have to enter a draw?", "No. Most sales are first come, first served: your ticket is ready as soon as your payment is held. Organizers pick a draw only when they expect to sell out."],
   ["What if I don't win?", "All of it comes straight back, on its own: the ticket price and the guarantee. You don't have to ask."],
   ["What is the 3% ticket guarantee?", "A small line at checkout that stands behind your ticket: no fake tickets, and your money back in full if the sale is cancelled before you get your ticket. If you don't win, it comes back with everything else. Some organizers cover it for you."],
   ["How long until I get my money back?", "Entries that aren't picked are refunded right after the draw, usually within minutes, in the same coin you paid with."],
@@ -166,7 +167,7 @@ export async function organizers() {
   <section class="panel"><div class="wrap two">
     <div><h2>Stubb runs the sale for you</h2>
       <p>Tell Stubb about your event in one message. It sets up the sale, runs it to the end, and the rules protect every payment.</p>
-      <p>It closes entries, runs the draw, refunds everyone who isn't picked, reminds winners to claim, and gives you a final report when it ends. You check the draft and press Publish: Stubb never publishes or moves money on its own.</p>
+      <p>It picks the sale type: first come, first served for most events, a fair draw if you expect to sell out. Then it ends sales or runs the draw, refunds everyone who doesn't get a ticket, reminds buyers to claim, and gives you a final report when it ends. You check the draft and press Publish: Stubb never publishes or moves money on its own.</p>
       <p class="muted small">Coming soon: venues, vendors and stays for your guests.</p></div>
     <div class="card pad agent-ask"><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small">"Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"</p></div></div>
       <ul class="agent-lines"><li>Event: Owambe at Eko Hotel</li><li>Mon 28 Dec, 6:00 pm · Eko Hotel, Lagos</li><li>300 tickets at ₦15,000 · Owambe ticket design</li></ul>
