@@ -71,7 +71,7 @@ Art and tickets: [studio/ai/](studio/ai/). Full record, including the prompt:
 
 ## The Stubb agent
 
-The organizer's front door: "Tell Stubb about your event in one message. It sets up the sale, runs it to
+The organizer's front door: "Tell the Stubb agent about your event in one message. It sets up the sale, runs it to
 the end, and the rules protect every payment." Code: [src/agent/agent.ts](../src/agent/agent.ts);
 API `POST /api/agent/draft` (signed in, 20 drafts an hour per account).
 
@@ -84,6 +84,9 @@ API `POST /api/agent/draft` (signed in, 20 drafts an hour per account).
    the live run below). It also picks the sale type: first come, first served unless the message points
    to selling out (a ballot, a presale, "everyone wants in"), then a fair draw. A waitlist is dropped from
    a first come, first served draft with a note, because there an unclaimed ticket goes back on sale.
+   The currency comes only from the message (a symbol, code or word), never from the city: with none
+   named, Stubb uses the organizer's currency on the site and says so. A price in CKB becomes dollars at
+   today's CKB price, with a note, because sales are priced in dollars and paid in CKB.
 2. **Runs the sale.** In a first come, first served sale, each ticket is made as soon as its payment is
    held and Stubb ends sales at the set time. In a draw, Stubb closes entries when the window ends and draws with the first Bitcoin block
    mined after the close (it records the tip's height at close and waits for the next block). Minting,
@@ -92,6 +95,13 @@ API `POST /api/agent/draft` (signed in, 20 drafts an hour per account).
    organizer sees how many winners haven't claimed, and each such winner's ticket page says to claim soon.
    In a first come, first served sale each buyer's window starts when their ticket is made.
 4. **Final report** when the drop ends: sold, refunded, checked in, promoter sales, what the organizer keeps.
+
+**What the AI can see and touch:** only the organizer's message, and only to return a draft (and, on the
+design step, a background picture that is checked against an allow-list). The model is called in two
+places, [draftDrop](../src/agent/agent.ts) and [designArt](../src/studio/design.ts), and neither is given
+a key, a wallet, a balance, a payment or a drop's state. Steps 2 to 4 above are fixed code in the drop
+engine, not the model: the same rules every time. The money itself sits in the Fiber hold and the CKB
+lock, which open only with the buyer's secret or after the refund timeout.
 
 **What it can't do:** publish (it returns a draft; only the organizer's Publish press creates a drop),
 set fees or payouts (a draft has no such fields), or change a published drop (nothing in it writes to

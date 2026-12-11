@@ -25,10 +25,13 @@ supply, the organizer can choose a draw nobody can rig instead, and everyone not
 simply released. Fans pay in CKB from their own wallet, or try it with demo money (Stubb's test wallet pays for
 them). Paying in USDT is proven on the testnets (proofs 9, 11, 13) and opens in the app soon.
 
-**Tell Stubb, and it runs the sale.** An organizer describes the event in one message; the Stubb agent
+**Tell the Stubb agent, and it runs the sale.** An organizer describes the event in one message; the Stubb agent
 drafts the whole sale (details, sale type, price, ticket look), then, once the organizer presses
 Publish, ends sales or runs the draw on time, refunds everyone who doesn't get a ticket, reminds buyers
 to claim and sends a final report. It can't publish, set fees or move money on its own.
+The AI model only ever sees the organizer's message and returns form fields: it holds no keys and never
+sees balances, payments or a sale's state. Running the sale after Publish is fixed code with set rules,
+not the model, and every payment is held by the Fiber hold and the on-chain lock, which no AI can open.
 
 **Why Fiber:** hold invoices are payments that are locked, not sent, until the buyer reveals a secret.
 That is the one primitive this needs, and we have measured its real limits ([proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be)).
