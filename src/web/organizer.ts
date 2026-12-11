@@ -147,10 +147,10 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
   let body = "";
 
   if (step === 1) {
-    const ask = `<div class="card pad agent-ask"><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small">Tell Stubb about your event in one message. It sets up the sale for you to check. It never publishes or touches money.</p></div></div>
+    const ask = `<div class="card pad agent-ask"><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask the Stubb agent</b><p class="muted small">Tell the Stubb agent about your event in one message. It sets up the sale for you to check. It never publishes or touches money.</p></div></div>
       <textarea id="ask" maxlength="600" rows="2" aria-label="Your event in one message" placeholder="Owambe at Eko Hotel, Dec 28, 300 tickets at ₦15,000"></textarea>
       <div class="row-btns"><button class="btn dark sm" id="ask-go">${icon("sparkle", 14)} Draft it</button><small class="muted" id="ask-state"></small></div></div>`;
-    body = `${head("Event details", "Tell us about your event.")}${ask}${notesCard("Stubb filled this in. Please check:")}<div class="wiz"><form class="wiz-form" id="f">
+    body = `${head("Event details", "Tell us about your event.")}${ask}${notesCard("The Stubb agent filled this in. Please check:")}<div class="wiz"><form class="wiz-form" id="f">
       <label>Event name *<input name="name" maxlength="40" required value="${esc(d.name)}" placeholder="Detty Beach Night">${count("name", 40)}</label>
       <div class="row3"><label>Category *<select name="kind">${KINDS.map((k) => `<option value="${k}" ${k === d.kind ? "selected" : ""}>${kindLabel(k)}</option>`).join("")}</select></label>
       <label>Event date *<input name="date" type="datetime-local" required value="${esc(d.date)}"></label>
@@ -189,7 +189,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     const perTicket = d.guaranteePaidBy === "organizer" ? price - guarantee : price;
     const youGet = d.tickets * perTicket * 0.98;
     const inst = d.mode === "instant";
-    body = `${head("Review & publish", "Check your details before going live.")}${notesCard("Stubb drafted this sale. Before you publish, check:")}<div class="wiz review">
+    body = `${head("Review & publish", "Check your details before going live.")}${notesCard("The Stubb agent drafted this sale. Before you publish, check:")}<div class="wiz review">
       <div class="card pad"><h3>Event summary</h3><div class="sum">${`<img class="tix" data-pv data-price="${p?.usdt ?? ""}" src="${previewUrl(d, p?.usdt)}" alt="">`}<div><b>${esc(d.name)}</b>${chip(kindLabel(d.kind), "yellow")}<p class="meta">${icon("calendar", 14)} ${esc(ticketDate(d.date))}</p><p class="meta">${icon("pin", 14)} ${esc(ticketVenue(d))}</p></div></div>
         <div class="kv"><span>How tickets sell</span><b>${inst ? "First come, first served" : "Fair draw"}</b></div>
         <div class="kv"><span>Total tickets</span><b>${d.tickets.toLocaleString()}</b></div>
@@ -244,21 +244,21 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
   document.getElementById("ask-go")?.addEventListener("click", async (ev) => {
     const b = ev.currentTarget as HTMLButtonElement;
     const message = (document.getElementById("ask") as HTMLTextAreaElement).value.trim();
-    if (!message) return toast("Tell Stubb about your event first", "err");
+    if (!message) return toast("Tell the Stubb agent about your event first", "err");
     if (!(await me())) {
-      toast("Sign in to ask Stubb: your draft is kept");
+      toast("Sign in to ask the Stubb agent: your draft is kept");
       return go(`/signin?next=${encodeURIComponent("/app/create")}`);
     }
     b.disabled = true;
     const state = document.getElementById("ask-state")!;
-    state.textContent = "Stubb is reading your message…";
+    state.textContent = "The Stubb agent is reading your message…";
     try {
       const r = await api<{ draft: AgentDraft; notes: string[] }>("/agent/draft", { body: { message, offsetMin: -new Date().getTimezoneOffset(), cur: currency() } });
       const { waitlist, ...fields } = r.draft;
       Object.assign(d, { mode: "instant" }, fields, { waitlistOn: waitlist > 0, waitlist: waitlist || d.waitlist });
       saveDraft(d);
       sessionStorage.setItem("stubb.agentNotes", JSON.stringify(r.notes));
-      toast("Stubb filled in your sale. Check each step, then publish.");
+      toast("The Stubb agent filled in your sale. Check each step, then publish.");
       void render();
     } catch (e) {
       state.textContent = "";

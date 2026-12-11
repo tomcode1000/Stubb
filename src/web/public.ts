@@ -68,7 +68,7 @@ const samplePrice = (s: Sample, usd: number) => roundPrice(usd * s.perUsdt);
 const whole = (x: number, cur: Currency) => money(x, cur).replace(/\.00$/, "");
 const askText = (s: Sample) => `Owambe at Eko Hotel, Dec 28, 300 tickets at ${whole(samplePrice(s, 10), s.cur)}`;
 
-const agentCard = (s: Sample) => `<div class="card pad agent-ask" data-anim><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask Stubb</b><p class="muted small type" data-type="&quot;${esc(askText(s))}&quot;">"${esc(askText(s))}"</p></div></div>
+const agentCard = (s: Sample) => `<div class="card pad agent-ask" data-anim><div class="agent-head">${icon("sparkle", 20)}<div><b>Ask the Stubb agent</b><p class="muted small type" data-type="&quot;${esc(askText(s))}&quot;">"${esc(askText(s))}"</p></div></div>
   <ul class="agent-lines">${["Event: Owambe at Eko Hotel", "Mon 28 Dec, 6:00 pm · Eko Hotel, Lagos", `300 tickets at ${whole(samplePrice(s, 10), s.cur)} · first come, first served`, "Owambe ticket design · aso-ebi gold and purple"].map((x, i) => `<li style="--n:${i}">${esc(x)}</li>`).join("")}</ul></div>`;
 
 /** The core idea as a moving picture: the fan's coin goes into the lock; then the ticket and the payment change hands together. */
@@ -159,7 +159,8 @@ export async function landing() {
     <div class="hero-copy">
       <span class="chip green"><i></i>Live on Fiber testnet</span>
       <h1>Your event's ticket office. <br><span class="gold">2% a ticket.</span></h1>
-      <p class="lead">Tickets that can't be faked, payments that can't bounce, and refunds that run themselves. Tell Stubb about your event in one message and it sets up the sale. Fans pay in CKB (USDT is coming soon), and you're paid the moment each fan claims their ticket. No ticket, and they get every coin back.</p>
+      <a class="hero-agent" href="/app/create">${icon("sparkle", 18)}<span>Tell the Stubb agent about your event. It sets up the sale.</span></a>
+      <p class="lead">Tickets that can't be faked, payments that can't bounce, and refunds that run themselves. Fans pay in CKB (USDT is coming soon), and you're paid the moment each fan claims their ticket. No ticket, and they get every coin back.</p>
       <div class="ctas"><a class="btn yellow lg" href="/app/create">Sell your tickets ${icon("arrow")}</a><a class="btn outline lg" href="/explore">Find an event</a></div>
       <div class="hero-pills">${[["#how", "First come, first served"], ["/verify", "Fair draws"], ["#pay", "Pay in CKB"], ["/organizers", "Promoter links"]].map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</div>
     </div>
@@ -317,7 +318,7 @@ export async function organizers() {
       <div class="calc-out" id="calc-out"></div>
     </form></div></section>
   <section class="panel"><div class="wrap two">
-    <div><h2>Tell Stubb. It runs the sale.</h2>${agentPitch()}
+    <div><h2>Tell the Stubb agent. It runs the sale.</h2>${agentPitch()}
       <p class="muted small">Coming soon: venues, vendors and stays for your guests.</p></div>
     <div>${agentCard(s)}<a class="btn yellow sm mt" href="/app/create">Try it ${icon("arrow", 14)}</a></div></div></section>
   <section class="panel" id="roadmap" data-reveal><div class="wrap"><h2>Roadmap</h2><p class="lead">The integrations coming next, in order.</p>${roadmap()}</div></section>`);
