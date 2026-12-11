@@ -25,13 +25,13 @@ supply, the organizer can choose a draw nobody can rig instead, and everyone not
 simply released. Fans pay in CKB from their own wallet, or try it with demo money (Stubb's test wallet pays for
 them). Paying in USDT is proven on the testnets (proofs 9, 11, 13) and opens in the app soon.
 
-**Tell the Stubb agent, and it runs the sale.** An organizer describes the event in one message; the Stubb agent
-drafts the whole sale (details, sale type, price, ticket look), then, once the organizer presses
-Publish, ends sales or runs the draw on time, refunds everyone who doesn't get a ticket, reminds buyers
-to claim and sends a final report. It can't publish, set fees or move money on its own.
-The AI model only ever sees the organizer's message and returns form fields: it holds no keys and never
-sees balances, payments or a sale's state. Running the sale after Publish is fixed code with set rules,
-not the model, and every payment is held by the Fiber hold and the on-chain lock, which no AI can open.
+**The Stubb agent sets up the sale. Fixed rules run it.** An organizer describes the event in one
+message; the Stubb agent (AI) drafts the whole sale: details, sale type, price, ticket look. The
+organizer checks it and presses Publish. From then on fixed rules, not the AI, end sales or run the
+draw on time, refund everyone who doesn't get a ticket, remind buyers to claim and send a final report.
+The AI model only ever sees the organizer's message and returns form fields: it can't publish or set
+fees, holds no keys, and never sees balances, payments or a sale's state. Every payment is held by the
+Fiber hold and the on-chain lock, which no AI can open.
 
 **Why Fiber:** hold invoices are payments that are locked, not sent, until the buyer reveals a secret.
 That is the one primitive this needs, and we have measured its real limits ([proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be)).
@@ -155,7 +155,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | The organizer's Fiber node in the demo | Run by Stubb. In production, organizers connect their own node, or use a hosted account, which would be custodial and labelled as such |
 | Back end (API + background work) | **Real**, runs on the public testnets (`npm run serve`): creates drops, takes entries paid from a wallet or to a deposit address, moves each payment USDT -> Fiber -> claim or refund, draws, mints, admits at the gate. State survives restarts (SQLite) |
 | Web app | **Real**, served by `npm run serve` at http://localhost:8787: landing, explore, drop page, enter and pay (wallet, exchange address, CKB), result, claim, door code, my tickets, verify a draw (recomputed in the browser), docs, and the organizer app (create, manage, payouts, settings, gate scanner). One passkey account for buyers and organizers. The buyer's secret and ticket key are made in their browser; signed in, they are kept in the account encrypted with a key only the passkey can make (Stubb can't read them). Not hosted yet |
-| Stubb agent | **Real**, live DeepSeek (`deepseek-chat`): on step 1 of Create drop, one message fills the form; the organizer checks it and presses Publish. Stubb then runs the sale: it closes entries when the window ends and draws with the first Bitcoin block mined after the close (organizers can still press Close or Draw themselves). The manage page shows its activity feed, a claim reminder near the deadline (also on the winner's ticket page) and the final report. Reminders are in the app only: no email or SMS yet |
+| Stubb agent | **Real**, live DeepSeek (`deepseek-chat`): on step 1 of Create drop, one message fills the form; the organizer checks it and presses Publish. Fixed rules (not the AI) then run the sale: they close entries when the window ends and draws with the first Bitcoin block mined after the close (organizers can still press Close or Draw themselves). The manage page shows its activity feed, a claim reminder near the deadline (also on the winner's ticket page) and the final report. Reminders are in the app only: no email or SMS yet |
 | Painted ticket backgrounds | **Real**, live DeepSeek: on the design step the organizer describes a look (the agent suggests one) and Stubb paints the background in the theme's colours. The server checks the art against an allow-list, again at publish; it is drawn on the drop's ticket, link preview and every minted ticket, and is part of the design fingerprint stored on chain |
 | Link previews | **Real**: a drop's link (and a ticket's, which shows only the drop) carries Open Graph tags and a 1200x630 PNG of its ticket at `/api/drops/:id/share.png`, so WhatsApp, X and Telegram show the ticket. Previews need a public address: they can't reach localhost. Set `STUBB_ORIGIN` to it |
 

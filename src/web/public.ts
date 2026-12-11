@@ -42,15 +42,18 @@ const shieldArt = () => `<svg class="shield-art" viewBox="0 0 200 220" aria-hidd
 const verifyForm = (value = "") => `<form class="verify-form" data-verify><span>${icon("search")}</span><input name="q" placeholder="Enter a drop link or ID" value="${esc(value)}" aria-label="Drop link or ID"><button class="btn dark">Verify</button></form>
 <div class="trust-row"><span>${icon("checkCircle")} Transparent draws</span><span>${icon("lock")} Provable results</span><span>${icon("shield")} Fair for everyone</span></div>`;
 
-/** What the agent does, in the same words on the landing page and the organizers page. */
-const agentPitch = () => `<p class="lead">Describe your event in one message. The Stubb agent drafts the whole sale, and once you publish, it runs the sale to the end.</p>
+/** What the agent does and what the fixed rules do, in the same words on the landing page and the organizers page. */
+const agentPitch = () => `<p class="lead">Describe your event in one message and the Stubb agent drafts the whole sale. Once you publish, fixed rules run it to the end, the same way every time, and the lock keeps the money honest.</p>
+  <p class="small pitch-label"><b>The agent sets it up</b></p>
   <ul class="ticks">
     <li>${icon("checkCircle", 16)} Fills in the event, date, venue, tickets and price, and asks when something's missing</li>
     <li>${icon("checkCircle", 16)} Picks how tickets sell: first come, first served, or a fair draw if you'll sell out</li>
-    <li>${icon("checkCircle", 16)} Suggests a look and paints your ticket's background</li>
-    <li>${icon("checkCircle", 16)} Ends sales or runs the draw on time, and refunds everyone who doesn't get a ticket</li>
-    <li>${icon("checkCircle", 16)} Reminds buyers to claim, logs every step, and sends you a final report</li></ul>
-  <p class="muted small">You check the draft and press Publish. The agent never publishes, sets fees or moves money on its own.</p>`;
+    <li>${icon("checkCircle", 16)} Suggests a look and paints your ticket's background</li></ul>
+  <p class="small pitch-label"><b>Fixed rules run it</b></p>
+  <ul class="ticks">
+    <li>${icon("checkCircle", 16)} End sales or run the draw on time, and refund everyone who doesn't get a ticket</li>
+    <li>${icon("checkCircle", 16)} Remind buyers to claim, log every step, and send you a final report</li></ul>
+  <p class="muted small">You check the draft and press Publish. The AI only sees your message: it never publishes, sets fees, or sees or moves money.</p>`;
 /** The landing's sample figures in the visitor's currency: dollar amounts converted at the live rate and rounded to a price people would set. */
 interface Sample { cur: Currency; perUsdt: number }
 async function sample(): Promise<Sample> {
@@ -159,7 +162,7 @@ export async function landing() {
     <div class="hero-copy">
       <span class="chip green"><i></i>Live on Fiber testnet</span>
       <h1>Your event's ticket office. <br><span class="gold">2% a ticket.</span></h1>
-      <a class="hero-agent" href="/app/create">${icon("sparkle", 18)}<span>Tell the Stubb agent about your event. It sets up the sale and runs it for you.</span></a>
+      <a class="hero-agent" href="/app/create">${icon("sparkle", 18)}<span>Tell the Stubb agent about your event. It sets up the sale, and Stubb runs it automatically.</span></a>
       <p class="lead">Tickets that can't be faked, payments that can't bounce, and refunds that run themselves. Fans pay in CKB (USDT is coming soon), and you're paid the moment each fan claims their ticket. No ticket, and they get every coin back.</p>
       <div class="ctas"><a class="btn yellow lg" href="/app/create">Sell your tickets ${icon("arrow")}</a><a class="btn outline lg" href="/explore">Find an event</a></div>
       <div class="hero-pills">${[["#how", "First come, first served"], ["/verify", "Fair draws"], ["#pay", "Pay in CKB"], ["/organizers", "Promoter links"]].map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</div>
@@ -200,7 +203,7 @@ export async function landing() {
   </div><div class="wrap">${blackBar()}</div></section>
 
   <section data-reveal class="panel split"><div class="wrap two">
-    <div><h2>The Stubb agent runs the sale.<br>The lock keeps the money honest.</h2>${agentPitch()}<a class="btn yellow" href="/app/create">Try it ${icon("arrow", 16)}</a></div>
+    <div><h2>The agent sets it up.<br>Fixed rules run it.</h2>${agentPitch()}<a class="btn yellow" href="/app/create">Try it ${icon("arrow", 16)}</a></div>
     <div>${agentCard(s)}</div>
   </div></section>
 
@@ -318,7 +321,7 @@ export async function organizers() {
       <div class="calc-out" id="calc-out"></div>
     </form></div></section>
   <section class="panel"><div class="wrap two">
-    <div><h2>Tell the Stubb agent. It runs the sale.</h2>${agentPitch()}
+    <div><h2>Tell the Stubb agent. It sets up the sale.</h2>${agentPitch()}
       <p class="muted small">Coming soon: venues, vendors and stays for your guests.</p></div>
     <div>${agentCard(s)}<a class="btn yellow sm mt" href="/app/create">Try it ${icon("arrow", 14)}</a></div></div></section>
   <section class="panel" id="roadmap" data-reveal><div class="wrap"><h2>Roadmap</h2><p class="lead">The integrations coming next, in order.</p>${roadmap()}</div></section>`);

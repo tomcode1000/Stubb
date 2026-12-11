@@ -71,8 +71,8 @@ Art and tickets: [studio/ai/](studio/ai/). Full record, including the prompt:
 
 ## The Stubb agent
 
-The organizer's front door: "Tell the Stubb agent about your event in one message. It sets up the sale, runs it to
-the end, and the rules protect every payment." Code: [src/agent/agent.ts](../src/agent/agent.ts);
+The organizer's front door: "Tell the Stubb agent about your event in one message. It sets up the sale,
+fixed rules run it, and the lock protects every payment." Step 1 is the AI; steps 2 to 4 are fixed code. Code: [src/agent/agent.ts](../src/agent/agent.ts);
 API `POST /api/agent/draft` (signed in, 20 drafts an hour per account).
 
 1. **Draft from one message.** The message goes to DeepSeek fenced as data. The reply is checked field
@@ -87,7 +87,7 @@ API `POST /api/agent/draft` (signed in, 20 drafts an hour per account).
    The currency comes only from the message (a symbol, code or word), never from the city: with none
    named, Stubb uses the organizer's currency on the site and says so. A price in CKB becomes dollars at
    today's CKB price, with a note, because sales are priced in dollars and paid in CKB.
-2. **Runs the sale.** In a first come, first served sale, each ticket is made as soon as its payment is
+2. **Running the sale (fixed rules, not the AI).** In a first come, first served sale, each ticket is made as soon as its payment is
    held and Stubb ends sales at the set time. In a draw, Stubb closes entries when the window ends and draws with the first Bitcoin block
    mined after the close (it records the tip's height at close and waits for the next block). Minting,
    payouts and refunds were already automatic. The manage page shows it all as Stubb's activity feed.
