@@ -5,7 +5,7 @@
 **[Try it live](https://stubb.54-255-109-186.sslip.io)** · [Check it in 2 minutes](#check-it-in-2-minutes) · [For judges](#for-judges) · [How it uses Fiber](#how-it-uses-fiber) · [What is real](#what-is-real-and-what-is-not) · [Proofs](docs/PROOFS.md)
 
 [![live demo](https://img.shields.io/badge/live%20demo-Fiber%20testnet-ffc21a)](https://stubb.54-255-109-186.sslip.io)
-[![CI](https://github.com/tomcode1000/fairlock/actions/workflows/ci.yml/badge.svg)](https://github.com/tomcode1000/fairlock/actions/workflows/ci.yml)
+[![CI](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml/badge.svg)](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml)
 ![tests](https://img.shields.io/badge/tests-373%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)

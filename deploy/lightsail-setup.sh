@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-time setup of Stubb on an Ubuntu 24.04 server (AWS Lightsail), next to any other sites on it.
 # Run on the server:
-#   curl -fsSL https://raw.githubusercontent.com/tomcode1000/fairlock/main/deploy/lightsail-setup.sh -o stubb-setup.sh
+#   curl -fsSL https://raw.githubusercontent.com/tomcode1000/Stubb/main/deploy/lightsail-setup.sh -o stubb-setup.sh
 #   bash stubb-setup.sh stubb.54-255-109-186.sslip.io
 #
 # It installs Node 22, Docker and Caddy if missing, clones the repo to /opt/stubb, builds the web app,
@@ -48,7 +48,7 @@ fi
 
 # --- code --------------------------------------------------------------------------------------
 if [ ! -d "$APP/.git" ]; then
-  sudo git clone https://github.com/tomcode1000/fairlock.git "$APP"
+  sudo git clone https://github.com/tomcode1000/Stubb.git "$APP"
   sudo chown -R "$USER":"$USER" "$APP"
 fi
 cd "$APP"
