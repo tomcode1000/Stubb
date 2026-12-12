@@ -379,7 +379,7 @@ export async function manageDrop([id]: string[]) {
     root().innerHTML = appPage("/app/drops", `
       <div class="mg-head">${backLink("/app/drops")}<div class="mg-title"><h1>${esc(m.name)}</h1>${phaseChip(m.phase)}</div>
         <p class="meta">${icon("calendar", 15)} ${esc(m.date ?? when(m.closesAt))}${m.venue ? ` <span class="dot">•</span> ${icon("pin", 15)} ${esc(m.venue)}` : ""}</p>
-        <div class="row-btns"><a class="btn outline sm" href="/d/${esc(m.id)}" target="_blank" rel="noopener">View public page ${icon("external", 14)}</a><a class="btn yellow sm" href="/app/drops/${esc(m.id)}/posters">${icon("sparkle", 14)} Make a poster</a></div></div>
+        <div class="row-btns"><a class="btn outline sm" href="/d/${esc(m.id)}" target="_blank" rel="noopener">View public page ${icon("external", 14)}</a><a class="btn yellow sm" href="/app/drops/${esc(m.id)}/posters">${icon("sparkle", 14)} Make a poster</a><a class="btn dark sm" href="/app/drops/${esc(m.id)}/cfo">${icon("wallet", 14)} Agent CFO</a></div></div>
       ${m.agent.reminder ? `<div class="notice soft">${icon("clock")} <span>${esc(m.agent.reminder.text)} Window ends ${esc(when(m.agent.reminder.claimBy))}.</span></div>` : ""}
       ${m.phase === "closed" ? `<div class="notice soft">${icon("clock")} <span>Entries are closed. Stubb draws as soon as Bitcoin block ${m.drawBlock ? `#${m.drawBlock.toLocaleString()}` : ""} is mined, usually within 10 minutes. If the draw can't happen by ${esc(clock(m.seedDeadline))}, the drop is cancelled and everyone is refunded.</span></div>` : ""}
       <div class="mg-top"><div class="tiles four">

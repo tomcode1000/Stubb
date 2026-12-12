@@ -21,7 +21,7 @@ export function shareCard(ticketSvg: string): Buffer {
     `<circle cx="1130" cy="-40" r="300" fill="#FFC928" opacity="0.55"/>` +
     `<g filter="url(#sh)">${ticket}</g>` +
     `<text x="80" y="562" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700" fill="#14120E">stubb</text>` +
-    `<text x="1120" y="560" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="26" fill="#6B655A">Get a ticket or get your money back.</text>` +
+    `<text x="1120" y="560" text-anchor="end" font-family="Arial, Helvetica, sans-serif" font-size="26" fill="#6B655A">Your ticket or your money back.</text>` +
     `</svg>`;
   const png = new Resvg(card, { font: { loadSystemFonts: true, defaultFontFamily: "Arial" }, fitTo: { mode: "width", value: CARD_WIDTH } }).render().asPng();
   if (cache.size > 200) cache.clear();

@@ -833,3 +833,32 @@ textarea:focus { border-color: var(--yellow-2); box-shadow: 0 0 0 3px rgba(255, 
 .check-result.ok svg { color: var(--green, #1a7f4b); flex: none; }
 .check-result.no svg { color: var(--red, #c0392b); flex: none; }
 .check-result code, .check-poster code { overflow-wrap: anywhere; }
+
+/* One place, examples, CFO */
+.one-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.one-card { display: grid; gap: 10px; align-content: start; }
+.one-card > svg { color: var(--gold); }
+.poster-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 16px; }
+.poster-strip figure { margin: 0; }
+.poster-strip img { width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 16px; display: block; box-shadow: 0 14px 30px rgba(58, 42, 0, 0.18); }
+.poster-strip figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
+.ticks { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 8px; }
+.ticks li { display: flex; gap: 10px; align-items: flex-start; }
+.ticks li svg { color: var(--green); flex: none; margin-top: 3px; }
+.ticks.no li svg { color: var(--red); }
+.cfo-sample { display: grid; gap: 4px; align-content: start; }
+.chips-inline { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.cfo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+.cfo-tiles { margin: 14px 0 4px; }
+.cfo-field { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cfo-field > span:first-child { display: grid; }
+.cfo-in { display: inline-flex; align-items: center; gap: 6px; }
+.cfo-in input { width: 96px; text-align: right; }
+.cfo-in i { font-style: normal; color: var(--muted); font-size: 13px; }
+.cfo-toggle { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.cfo-toggle input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--gold); }
+.cfo-toggle span { display: grid; }
+@media (max-width: 860px) {
+  .one-grid, .cfo-grid { grid-template-columns: 1fr; }
+  .poster-strip { grid-template-columns: repeat(2, 1fr); }
+}

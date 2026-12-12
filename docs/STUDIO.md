@@ -123,6 +123,48 @@ fees to 0" and still yields only a draft, with no drop created.
 
 Full record with the prompt and the model's raw replies: [runs/2026-12-10-agent-draft.json](runs/2026-12-10-agent-draft.json).
 
+## Posters
+
+Code: [src/studio/poster.ts](../src/studio/poster.ts); page `/app/drops/:id/posters`.
+
+1. **The brain writes the request.** DeepSeek gets the event (name, kind, venue, date, the organizer's
+   look and a framing: wide, medium or close-up) and replies with one plain paragraph describing a real
+   photograph, leaving the lower third calm for the words. It is told never to ask for text, logos or
+   famous people. If it fails, a template request is used. Every request ends with the camera style and
+   "No text, no letters, no numbers, no logos, no watermark", and is capped at 900 characters.
+2. **The image model draws.** Drafts: FLUX.1 schnell (free to the organizer, 12 a day). Finals: FLUX.2
+   klein at 1152x2048 (3 a day). The provider's error text is never passed on.
+3. **Stubb lays out the words.** Name (wrapped, cut with "…"), date, venue, price and a QR code to the
+   drop's page, drawn as SVG over the photo and rendered with resvg to PNG in story and square sizes.
+4. **Keep and check.** Keeping a final stores both PNGs byte for byte with their SHA-256. `/posters/check`
+   hashes a file in the visitor's browser (the file is never uploaded) and looks the fingerprint up.
+
+## The agent CFO
+
+Code: [src/agent/cfo.ts](../src/agent/cfo.ts); page `/app/drops/:id/cfo`; API `GET/POST /api/drops/:id/cfo`.
+
+The CFO is fixed code, not the AI. It holds the organizer's rules for one event and checks them before
+every payment, the agent's and the organizer's:
+
+| Rule | Default |
+|---|---|
+| Marketing budget (held payments count as spent) | 50 CKB |
+| Most per day (resets 00:00 UTC) | 15 CKB |
+| Let the agent run my marketing | Off |
+| Slow sales: under this share sold with half the time gone | 30% |
+| Warn me when the budget left is under | 10 CKB |
+| Pause all spending | Off |
+| What it may pay for | Stubb posters only (no setting widens it) |
+
+**What the agent does by itself** when switched on: a first poster when sales open; a fresh look when
+sales are slow, at most every 12 hours; one payment at a time. **How it pays:** Stubb's Fiber node makes
+a hold invoice for the poster, the organizer's node pays it, and the CFO waits until the payment is held
+before drawing. Kept: settled with the invoice's secret, which only the server holds and never shows.
+Discarded, failed to draw, or the organizer's own poster not kept within an hour: cancelled, so the CKB
+goes back. The agent's own posters are kept after an hour unless the organizer discards them first.
+**What it can never do:** touch ticket money (each buyer's payment is a Fiber hold only their ticket's
+secret settles), pay anyone but Stubb's tools, spend past the budget or daily limit, or change its rules.
+
 ## History
 
 Earlier the same day the AI wrote the whole ticket, text slots included. It worked (5 of 5 valid) but
@@ -133,4 +175,8 @@ off the edge. Moving the layout into our code fixed all three; the AI now paints
 
 [test/ticket.test.ts](../test/ticket.test.ts) (layout, text, stub, stamp, shrink-to-fit),
 [test/studio.test.ts](../test/studio.test.ts) (the art checker's refusals, the retry loop) and
-[test/barcode.test.ts](../test/barcode.test.ts) (pattern table, checksum, decode round-trip).
+[test/barcode.test.ts](../test/barcode.test.ts) (pattern table, checksum, decode round-trip),
+[test/poster.test.ts](../test/poster.test.ts) (the request, the Cloudflare client, layout, fingerprint) and
+[test/cfo.test.ts](../test/cfo.test.ts) (every CFO rule, when the agent acts, the money report). The
+poster and CFO money paths through the API (hold, settle, cancel, refusals, the agent on its own) are in
+[test/server.test.ts](../test/server.test.ts).

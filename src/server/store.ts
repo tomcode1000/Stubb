@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { Drop } from "../drop/engine.js";
 import type { HubEntry } from "../hub/hub.js";
 import type { StoredPasskey } from "./passkeys.js";
+import type { CfoSettings, Charge } from "../agent/cfo.js";
 
 const encode = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? { $big: x.toString() } : x));
 const decode = <T>(s: string): T => JSON.parse(s, (_k, x) => (x && typeof x === "object" && typeof x.$big === "string" && Object.keys(x).length === 1 ? BigInt(x.$big) : x));
@@ -54,7 +55,16 @@ export interface PosterRecord {
   createdAt: number;
   /** Set once the organizer keeps it: the SHA-256 of each finished PNG. */
   kept?: { at: number; story: string; square: string };
+  /** The CFO charge that paid for it (finals, when payments are connected). */
+  chargeId?: string;
+  /** Who asked for it: the organizer, or the agent on its own. */
+  by?: "agent" | "organizer";
+  /** Set when the organizer discarded it (its held payment is cancelled). */
+  discardedAt?: number;
 }
+
+/** A drop's CFO: the organizer's spending rules, every charge, and each held charge's secret (never shown). */
+export interface CfoRecord { settings: CfoSettings; log: Charge[]; secrets: Record<string, string> }
 
 export interface DoorCheckin {
   pubkey: `0x${string}`;
@@ -81,6 +91,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS posters (id TEXT PRIMARY KEY, drop_id TEXT NOT NULL, maker TEXT NOT NULL, created_at INTEGER NOT NULL, json TEXT NOT NULL, image BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS poster_files (fingerprint TEXT PRIMARY KEY, poster_id TEXT NOT NULL, size TEXT NOT NULL, png BLOB NOT NULL);
+      CREATE TABLE IF NOT EXISTS cfo (drop_id TEXT PRIMARY KEY, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS vaults (account_id TEXT PRIMARY KEY, box TEXT NOT NULL, updated_at INTEGER NOT NULL);
     `);
   }
@@ -217,6 +228,20 @@ export class Store {
   posterFile(fingerprint: string): { posterId: string; size: string; png: Buffer } | undefined {
     const r = this.db.prepare("SELECT poster_id, size, png FROM poster_files WHERE fingerprint = ?").get(fingerprint) as { poster_id: string; size: string; png: Uint8Array } | undefined;
     return r ? { posterId: r.poster_id, size: r.size, png: Buffer.from(r.png) } : undefined;
+  }
+
+  cfo(dropId: string): CfoRecord | undefined {
+    const r = this.db.prepare("SELECT json FROM cfo WHERE drop_id = ?").get(dropId) as { json: string } | undefined;
+    return r ? (JSON.parse(r.json) as CfoRecord) : undefined;
+  }
+
+  saveCfo(dropId: string, c: CfoRecord): void {
+    this.db.prepare("INSERT INTO cfo (drop_id, json) VALUES (?, ?) ON CONFLICT(drop_id) DO UPDATE SET json = excluded.json").run(dropId, JSON.stringify(c));
+  }
+
+  /** Drops that have CFO settings. */
+  cfoDrops(): string[] {
+    return (this.db.prepare("SELECT drop_id FROM cfo").all() as { drop_id: string }[]).map((r) => r.drop_id);
   }
 
   dropsOwnedBy(accountId: string): string[] {

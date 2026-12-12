@@ -1,12 +1,12 @@
 # Stubb
 
-**Get a ticket or get your money back. Automatically.** Ticketing on Fiber where nobody has to go first.
+**Everything for your event in one place.** Tickets, posters and payments, and buyers get their ticket or their money back. Built on Fiber, where nobody has to go first.
 
 **[Try it live](https://stubb.54-255-109-186.sslip.io)** · [Check it in 2 minutes](#check-it-in-2-minutes) · [For judges](#for-judges) · [How it uses Fiber](#how-it-uses-fiber) · [What is real](#what-is-real-and-what-is-not) · [Proofs](docs/PROOFS.md)
 
 [![live demo](https://img.shields.io/badge/live%20demo-Fiber%20testnet-ffc21a)](https://stubb.54-255-109-186.sslip.io)
 [![CI](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml/badge.svg)](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml)
-![tests](https://img.shields.io/badge/tests-373%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-420%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 ![CKB testnet](https://img.shields.io/badge/CKB%20testnet-Spore%20tickets-brightgreen)
@@ -41,6 +41,14 @@ moment the fan gets the ticket: not before, and not without it. Stubb never hold
   refund everyone who doesn't get a ticket, remind buyers to claim and send a final report. The AI only
   ever sees the organizer's message and returns form fields: it can't publish or set fees, holds no
   keys, and never sees balances, payments or a sale's state.
+- **Posters.** The agent writes the photo request from the event, an image model (Cloudflare Workers
+  AI) draws a photo with no words in it, and Stubb prints the real name, date, venue, price and a QR
+  code to the ticket page. Each kept poster is fingerprinted; anyone can check a copy at `/posters/check`.
+- **The agent CFO.** The organizer sets a marketing budget and rules once. Switched on, the agent makes
+  the first poster when sales open and a fresh look when sales are slow, and pays for each one **over
+  Fiber**: a hold invoice from Stubb's node that the organizer's node pays. Keeping the poster settles
+  it; discarding it cancels the hold and the CKB goes back. The rules (budget, daily limit, pause,
+  posters only) are checked in code before every payment, and ticket money is out of its reach.
 
 **Why Fiber:** hold invoices are payments that are locked, not sent, until the buyer reveals a secret.
 That is the one primitive this needs, and we have measured its real limits ([proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be)).
@@ -178,6 +186,8 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | Stubb agent | **Real**, live DeepSeek (`deepseek-chat`): on step 1 of Create drop, one message fills the form; the organizer checks it and presses Publish. Fixed rules (not the AI) then run the sale: they close entries when the window ends and draw with the first Bitcoin block mined after the close (organizers can still press Close or Draw themselves). The manage page shows the activity feed, a claim reminder near the deadline (also on the winner's ticket page) and the final report. Reminders are in the app |
 | Painted ticket backgrounds | **Real**, live DeepSeek: on the design step the organizer describes a look (the agent suggests one) and Stubb paints the background in the theme's colours. The server checks the art against an allow-list, again at publish; it is drawn on the drop's ticket, link preview and every minted ticket, and is part of the design fingerprint stored on chain |
 | Local prices | **Real**: prices are set in dollars and shown in the visitor's currency at the live rate (NGN, GHS, KES, EUR and more); the sample figures on the landing page follow the currency picker |
+| Posters | **Real**: DeepSeek writes the photo request, Cloudflare Workers AI draws it (FLUX.1 schnell drafts, FLUX.2 klein finals at 1152x2048), Stubb lays out the words and QR in story (1080x1920) and square sizes. Kept posters are stored byte for byte with their SHA-256; `/posters/check` hashes a file in the browser and looks it up |
+| Agent CFO | **Real**: per-event rules (budget, daily limit, auto marketing, slow-sales trigger, warning line, pause), a money report and a spending log. Each final poster is a Fiber hold invoice from Stubb's node paid by the organizer's node: settled when kept, cancelled when discarded, failed or not kept within an hour (the agent's own posters are kept after an hour unless discarded). Rules in [src/agent/cfo.ts](src/agent/cfo.ts) |
 | Link previews | **Real**: a drop's link (and a ticket's, which shows only the drop) carries Open Graph tags and a 1200x630 PNG of its ticket at `/api/drops/:id/share.png`, so WhatsApp, X and Telegram show the ticket |
 
 ## Roadmap
@@ -209,7 +219,7 @@ Rust stable with `rustup target add riscv64imac-unknown-none-elf`.
 
 ```bash
 npm install
-npm test                 # 354 TypeScript tests
+npm test                 # 401 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run serve            # builds the web app, then serves it and the API on :8787 (testnets), background work every 5 s
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
@@ -281,6 +291,8 @@ STUBB_CKB_RPC=http://127.0.0.1:8114
 ```
 
 The Stubb agent needs `DEEPSEEK_API_KEY` (in the environment or `.env`, which is gitignored); without it, drafting from a message is switched off and the form works by hand. `AGENT_MODEL` picks the model (default `deepseek-chat`).
+
+Posters need `CF_ACCOUNT_ID` and `CF_API_TOKEN` (Cloudflare Workers AI, environment or `.env`); without them the poster routes answer 503. `STUBB_POSTER_PRICE_CKB` (default 5) is what a final poster costs from the CFO budget; `STUBB_POSTER_DRAFTS_PER_DAY` and `STUBB_POSTER_FINALS_PER_DAY` (12 and 3) cap each organizer.
 
 The web server (`npm run serve`) also reads `STUBB_ORIGIN`, its public address (default `http://localhost:8787`). Passkeys are tied to it, and link previews use it for the ticket image's URL.
 

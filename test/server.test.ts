@@ -1213,3 +1213,119 @@ describe("API: posters", () => {
     expect((await call("GET", "/api/posters/check/not-a-hash")).status).toBe(400);
   });
 });
+
+describe("API: the CFO pays for posters over Fiber", () => {
+  const png = () => Buffer.from(new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="56"><rect width="32" height="56" fill="#06a"/></svg>`).render().asPng());
+  /** Stubb's node and the organizer's node: invoices, who paid, what settled or was cancelled. */
+  let inv: Map<string, { state: string; amount: bigint; preimage?: string }>;
+  let payFails: boolean, drawFails: boolean;
+  const setup = async () => {
+    inv = new Map();
+    payFails = false;
+    drawFails = false;
+    server.close();
+    extra = {
+      origin: "https://stubb.example",
+      posters: { draw: async (r) => { if (drawFails) throw new Error("down"); return { bytes: png(), mime: "image/png", model: `fake-${r.quality}` }; } },
+      toolPay: {
+        priceCkb: 5, pollMs: 1,
+        hold: async (h, shannons) => { inv.set(h, { state: "Open", amount: shannons }); return `inv:${h}`; },
+        pay: async (invoice) => { if (payFails) throw new Error("no route"); inv.get(invoice.slice(4))!.state = "Received"; },
+        status: async (h) => inv.get(h)!.state,
+        settle: async (h, pre) => { expect(`0x${createHash("sha256").update(Buffer.from(pre.slice(2), "hex")).digest("hex")}`).toBe(h); inv.set(h, { ...inv.get(h)!, state: "Paid", preimage: pre }); },
+        cancel: async (h) => { if (inv.has(h)) inv.get(h)!.state = "Cancelled"; },
+      },
+    };
+    build();
+    await listen();
+    return (await newDrop({ tickets: 10, entryWindowMinutes: 600 })).body as { drop: { id: string }; organizerKey: string };
+  };
+  const cfo = (id: string, key: string, b?: Record<string, unknown>) => call(b ? "POST" : "GET", `/api/drops/${id}/cfo`, b, key);
+  const final = (id: string, key: string) => call("POST", `/api/drops/${id}/posters`, { quality: "final" }, key);
+
+  it("only the organizer can read or change the CFO's rules", async () => {
+    const { drop, organizerKey } = await setup();
+    expect((await call("GET", `/api/drops/${drop.id}/cfo`)).status).toBe(401);
+    expect((await call("POST", `/api/drops/${drop.id}/cfo`, { budgetCkb: 9999 }, "wrong")).status).toBe(401);
+    const r = await cfo(drop.id, organizerKey, { budgetCkb: 12, dailyCkb: 50, auto: true });
+    expect(r.body.settings).toMatchObject({ budgetCkb: 12, dailyCkb: 12, auto: true });
+    expect(r.body).toMatchObject({ priceCkb: 5, connected: true, allowed: ["poster"] });
+  });
+
+  it("a final poster is a Fiber hold: keeping it settles the payment with the right secret", async () => {
+    const { drop, organizerKey } = await setup();
+    const p = (await final(drop.id, organizerKey)).body;
+    expect(p.charge).toMatchObject({ ckb: 5, state: "held", by: "organizer", posterId: p.id });
+    expect([...inv.values()][0]).toMatchObject({ state: "Received", amount: 500_000_000n });
+    const kept = (await call("POST", `/api/posters/${p.id}/keep`, {}, organizerKey)).body;
+    expect(kept.charge.state).toBe("settled");
+    expect([...inv.values()][0]!.state).toBe("Paid");
+    const r = (await cfo(drop.id, organizerKey)).body;
+    expect(r.report.budget).toMatchObject({ spent: 5, left: 45, held: 0 });
+    expect(JSON.stringify(r)).not.toMatch(/secrets|preimage/); // the secret is never shown
+  });
+
+  it("discarding cancels the hold, so the CKB goes back and the budget is restored", async () => {
+    const { drop, organizerKey } = await setup();
+    const p = (await final(drop.id, organizerKey)).body;
+    const d = (await call("POST", `/api/posters/${p.id}/discard`, {}, organizerKey)).body;
+    expect(d.charge.state).toBe("refunded");
+    expect([...inv.values()][0]!.state).toBe("Cancelled");
+    expect((await call("POST", `/api/posters/${p.id}/keep`, {}, organizerKey)).status).toBe(409);
+    expect((await cfo(drop.id, organizerKey)).body.report.budget).toMatchObject({ spent: 0, refunded: 5 });
+  });
+
+  it("a failed drawing cancels the payment; a failed payment spends nothing and draws nothing", async () => {
+    const { drop, organizerKey } = await setup();
+    drawFails = true;
+    expect((await final(drop.id, organizerKey)).status).toBe(502);
+    expect([...inv.values()][0]!.state).toBe("Cancelled");
+    drawFails = false;
+    payFails = true;
+    expect((await final(drop.id, organizerKey)).status).toBe(502);
+    const log = (await cfo(drop.id, organizerKey)).body.log;
+    expect(log.map((c: { state: string }) => c.state)).toEqual(["failed", "refunded"]);
+    expect((await call("GET", `/api/drops/${drop.id}/posters`, undefined, organizerKey)).body.posters).toHaveLength(0);
+  });
+
+  it("the CFO refuses payments over the budget or while paused, before any money moves", async () => {
+    const { drop, organizerKey } = await setup();
+    await cfo(drop.id, organizerKey, { budgetCkb: 7 });
+    expect((await final(drop.id, organizerKey)).status).toBe(200);
+    const no = await final(drop.id, organizerKey);
+    expect(no.status).toBe(402);
+    expect(no.body.error).toMatch(/CFO said no: that would go over the 7 CKB budget/);
+    await cfo(drop.id, organizerKey, { budgetCkb: 100, paused: true });
+    expect((await final(drop.id, organizerKey)).body.error).toMatch(/paused/);
+    expect(inv.size).toBe(1);
+    // drafts are free and never touch the budget
+    expect((await call("POST", `/api/drops/${drop.id}/posters`, { quality: "draft" }, organizerKey)).body.charge).toBeUndefined();
+  });
+
+  it("switched on, the agent makes and pays for the first poster by itself, and keeps it after an hour", async () => {
+    const { drop, organizerKey } = await setup();
+    await app.tick();
+    expect(inv.size).toBe(0); // off by default
+    await cfo(drop.id, organizerKey, { auto: true });
+    await app.tick();
+    const posters = (await call("GET", `/api/drops/${drop.id}/posters`, undefined, organizerKey)).body.posters;
+    expect(posters).toHaveLength(1);
+    expect(posters[0]).toMatchObject({ by: "agent", quality: "final", charge: { by: "agent", state: "held", why: expect.stringMatching(/first poster/) } });
+    await app.tick();
+    expect(inv.size).toBe(1); // one at a time, and only one first poster
+    t += 3_600_000;
+    await app.tick();
+    const after = (await call("GET", `/api/drops/${drop.id}/posters`, undefined, organizerKey)).body.posters[0];
+    expect(after.kept.story).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(after.charge.state).toBe("settled");
+  });
+
+  it("the organizer's own unkept posters are refunded after an hour", async () => {
+    const { drop, organizerKey } = await setup();
+    const p = (await final(drop.id, organizerKey)).body;
+    t += 3_600_000;
+    await app.tick();
+    const r = (await call("GET", `/api/drops/${drop.id}/posters`, undefined, organizerKey)).body.posters.find((x: { id: string }) => x.id === p.id);
+    expect(r.charge).toMatchObject({ state: "refunded", note: expect.stringMatching(/within an hour/) });
+  });
+});

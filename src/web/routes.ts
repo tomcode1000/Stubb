@@ -4,7 +4,7 @@ import { docArticle, docsHome } from "./docs.js";
 import { me, setCurrency, signOut, type Currency } from "./lib.js";
 import { createDrop, dashboard, gate, manageDrop, payouts, settings } from "./organizer.js";
 import { explore, howItWorks, landing, organizers, signIn, verify } from "./public.js";
-import { checkPosterPage, posterStudio } from "./posters.js";
+import { cfoPage, checkPosterPage, posterStudio } from "./posters.js";
 import { go, notFoundPage, render, root, route, startRouter } from "./router.js";
 import { notFound, publicPage, toast } from "./ui.js";
 
@@ -26,6 +26,7 @@ export async function startApp() {
   route(/^\/app\/drops\/([^/]+)$/, manageDrop);
   route(/^\/app\/drops\/([^/]+)\/posters$/, posterStudio);
   route(/^\/posters\/check$/, checkPosterPage);
+  route(/^\/app\/drops\/([^/]+)\/cfo$/, cfoPage);
   route(/^\/app\/create$/, createDrop);
   route(/^\/app\/payouts$/, payouts);
   route(/^\/app\/settings$/, settings);

@@ -51,12 +51,13 @@ import { EVENT_KINDS } from "../studio/themes.js";
 import { CURRENCIES, type Currency } from "../money/rates.js";
 import { activity, AgentError, buyerShouldBeReminded, claimReminder, draftDrop, finalReport, MAX_MESSAGE } from "../agent/agent.js";
 import { designArt, type Chat } from "../studio/design.js";
+import { ALLOWED, DEFAULT_SETTINGS, HOLD_KEEP_MS, mayPay, nextMove, readSettings, report, SHANNONS_PER_CKB, type Charge } from "../agent/cfo.js";
 import { FRAMINGS, fingerprint, ImageError, renderPoster, SIZES, writePosterPrompt, type DrawnImage, type DrawImage, type Framing, type PosterSize } from "../studio/poster.js";
 import { checkArt, MAX_ART_BYTES } from "../studio/svg.js";
 import { THEMES } from "../studio/themes.js";
 import type { Passkeys } from "./passkeys.js";
 import { shareCard, type ShareInfo } from "./share.js";
-import type { PosterRecord, DropMeta, Store } from "./store.js";
+import type { CfoRecord, PosterRecord, DropMeta, Store } from "./store.js";
 
 const HOUR = 3_600_000;
 const USDT_DECIMALS = 18;
@@ -133,6 +134,20 @@ export interface AppDeps {
    * words and QR. Absent: 503 on the poster routes. Daily limits per organizer: drafts and finals.
    */
   posters?: { draw: DrawImage; chat?: Chat; draftsPerDay?: number; finalsPerDay?: number };
+  /**
+   * Paying for Stubb's tools over Fiber: Stubb's node makes a hold invoice, the organizer's node pays it.
+   * Absent: posters are free and the CFO has nothing to pay. Every payment passes the CFO's rules first.
+   */
+  toolPay?: {
+    priceCkb: number;
+    hold(paymentHash: Hex, shannons: bigint, description: string): Promise<string>;
+    pay(invoice: string): Promise<void>;
+    status(paymentHash: Hex): Promise<string>;
+    settle(paymentHash: Hex, preimage: Hex): Promise<void>;
+    cancel(paymentHash: Hex): Promise<void>;
+    waitMs?: number;
+    pollMs?: number;
+  };
   /** The site's public address, for the QR code on posters. */
   origin?: string;
   /** The gate: where a ticket is now, and how to read and send the holder's signed check-in. */
@@ -549,10 +564,93 @@ export function createApp(deps: AppDeps) {
     id: r.id, dropId: r.dropId, framing: r.framing, look: r.look ?? "", quality: r.quality, prompt: r.prompt, promptBy: r.promptBy, model: r.model, createdAt: r.createdAt,
     story: `/api/posters/${r.id}/story.png`, square: `/api/posters/${r.id}/square.png`,
     ...(r.kept ? { kept: { ...r.kept, check: `/posters/check` } } : {}),
+    by: r.by ?? "organizer", ...(r.discardedAt ? { discardedAt: r.discardedAt } : {}),
+    ...(r.chargeId ? { charge: cfoOf(r.dropId).log.find((x) => x.id === r.chargeId) } : {}),
   });
   const drawnOf = (p: { record: PosterRecord; image: Buffer }): DrawnImage => ({ bytes: p.image, mime: p.record.mime, model: p.record.model });
 
-  /** Draws a poster: the brain writes the photo request, the image model draws it. Each one is a model call, so it is limited per day. */
+  /** A drop's CFO, with the default rules until the organizer sets their own. */
+  const cfoOf = (dropId: string): CfoRecord => store.cfo(dropId) ?? { settings: { ...DEFAULT_SETTINGS }, log: [], secrets: {} };
+  const cfoView = (dropId: string) => {
+    const c = cfoOf(dropId);
+    return { settings: c.settings, report: report(c.settings, c.log, now()), log: c.log.slice().reverse(), priceCkb: deps.toolPay?.priceCkb ?? 0, connected: !!deps.toolPay, allowed: ALLOWED };
+  };
+  const finish = (dropId: string, chargeId: string, state: Charge["state"], note?: string) => {
+    const c = cfoOf(dropId);
+    c.log = c.log.map((x) => (x.id === chargeId ? { ...x, state, doneAt: now(), ...(note ? { note } : {}) } : x));
+    delete c.secrets[chargeId];
+    store.saveCfo(dropId, c);
+  };
+
+  /**
+   * Pays for one of Stubb's tools from the organizer's Fiber balance, through the CFO's rules: a hold
+   * invoice from Stubb that the organizer's node pays. It stays held until the poster is kept (settled)
+   * or discarded or failed (cancelled: the CKB goes back).
+   */
+  async function charge(dropId: string, by: Charge["by"], why: string): Promise<Charge> {
+    const pay = deps.toolPay!;
+    const c = cfoOf(dropId);
+    const verdict = mayPay(c.settings, c.log, "poster", pay.priceCkb, by, now());
+    if (!verdict.ok) throw new HttpError(402, `The CFO said no: ${verdict.reason}.`);
+    const preimage = randomBytes(32);
+    const paymentHash = `0x${createHash("sha256").update(preimage).digest("hex")}` as Hex;
+    const ch: Charge = { id: randomBytes(8).toString("hex"), at: now(), kind: "poster", ckb: pay.priceCkb, by, why, paymentHash, state: "held" };
+    c.log.push(ch);
+    c.secrets[ch.id] = `0x${preimage.toString("hex")}`;
+    store.saveCfo(dropId, c); // counted against the budget before any money moves
+    try {
+      const invoice = await pay.hold(paymentHash, BigInt(pay.priceCkb) * SHANNONS_PER_CKB, `Stubb poster for ${drop(dropId).d.name}`);
+      await pay.pay(invoice);
+      const until = now() + (pay.waitMs ?? 30_000);
+      for (;;) {
+        const st = await pay.status(paymentHash);
+        if (st === "Received" || st === "Paid") break;
+        if (st === "Cancelled" || st === "Expired" || now() > until) throw new Error(`payment ${st}`);
+        await new Promise((ok) => setTimeout(ok, pay.pollMs ?? 500));
+      }
+    } catch {
+      await pay.cancel(paymentHash).catch(() => undefined);
+      finish(dropId, ch.id, "failed", "The Fiber payment didn't go through, so nothing was spent.");
+      throw new HttpError(502, "The Fiber payment for the poster didn't go through; nothing was spent. Try again.");
+    }
+    return ch;
+  }
+
+  /** Draws a poster for a drop: the brain writes the photo request, the image model draws it. Finals are paid through the CFO. */
+  async function drawPoster(dropId: string, maker: string, o: { framing: Framing; quality: "draft" | "final"; look: string; by: "agent" | "organizer"; why: string }) {
+    if (!deps.posters) throw new HttpError(503, "posters are not connected");
+    const since = Math.floor(now() / DAY) * DAY; // since 00:00 UTC
+    const cap = o.quality === "final" ? (deps.posters.finalsPerDay ?? 3) : (deps.posters.draftsPerDay ?? 12);
+    if (store.postersMadeSince(maker, since, o.quality) >= cap) throw new HttpError(429, `you have made ${cap} ${o.quality} posters today; more tomorrow (00:00 UTC)`);
+    const ch = o.quality === "final" && deps.toolPay ? await charge(dropId, o.by, o.why) : undefined;
+    const { d, meta } = drop(dropId);
+    const { prompt, by } = await writePosterPrompt({ name: d.name, kind: meta.ticketKind, date: meta.date, venue: meta.venue, look: o.look }, o.framing, deps.posters.chat);
+    const seed = randomInt(1, 2 ** 31);
+    let img: DrawnImage;
+    try {
+      img = await deps.posters.draw({ prompt, quality: o.quality, seed });
+    } catch (e) {
+      if (ch) await refund(dropId, ch.id, "The poster couldn't be drawn, so the payment was cancelled and the CKB went back.");
+      if (e instanceof ImageError && e.outOfQuota) throw new HttpError(429, "the image model has used today's allowance; try again after 00:00 UTC");
+      throw new HttpError(502, "the poster could not be drawn just now; try again");
+    }
+    const record: PosterRecord = { id: randomBytes(12).toString("hex"), dropId, maker, prompt, promptBy: by, framing: o.framing, ...(o.look ? { look: o.look } : {}), quality: o.quality, seed, model: img.model, mime: img.mime, createdAt: now(), by: o.by, ...(ch ? { chargeId: ch.id } : {}) };
+    store.savePoster(record, img.bytes);
+    if (ch) {
+      const c = cfoOf(dropId);
+      c.log = c.log.map((x) => (x.id === ch.id ? { ...x, posterId: record.id } : x));
+      store.saveCfo(dropId, c);
+    }
+    return record;
+  }
+
+  async function refund(dropId: string, chargeId: string, note: string) {
+    const ch = cfoOf(dropId).log.find((x) => x.id === chargeId);
+    if (!ch || ch.state !== "held") return;
+    await deps.toolPay!.cancel(ch.paymentHash as Hex);
+    finish(dropId, chargeId, "refunded", note);
+  }
+
   async function makePoster(req: IncomingMessage, dropId: string) {
     const maker = posterMaker(req, dropId);
     if (!deps.posters) throw new HttpError(503, "posters are not connected");
@@ -561,31 +659,24 @@ export function createApp(deps: AppDeps) {
     if (!(FRAMINGS as readonly string[]).includes(framing)) throw new HttpError(400, `framing must be one of ${FRAMINGS.join(", ")}`);
     const quality = b.quality === "final" ? "final" : "draft";
     const look = typeof b.look === "string" ? b.look.trim().slice(0, 160) : "";
-    const since = Math.floor(now() / DAY) * DAY; // since 00:00 UTC
-    const cap = quality === "final" ? (deps.posters.finalsPerDay ?? 3) : (deps.posters.draftsPerDay ?? 12);
-    if (store.postersMadeSince(maker, since, quality) >= cap) throw new HttpError(429, `you have made ${cap} ${quality} posters today; more tomorrow (00:00 UTC)`);
-    const { d, meta } = drop(dropId);
-    const { prompt, by } = await writePosterPrompt({ name: d.name, kind: meta.ticketKind, date: meta.date, venue: meta.venue, look }, framing, deps.posters.chat);
-    const seed = randomInt(1, 2 ** 31);
-    let img: DrawnImage;
-    try {
-      img = await deps.posters.draw({ prompt, quality, seed });
-    } catch (e) {
-      if (e instanceof ImageError && e.outOfQuota) throw new HttpError(429, "the image model has used today's allowance; try again after 00:00 UTC");
-      throw new HttpError(502, "the poster could not be drawn just now; try again");
-    }
-    const record: PosterRecord = { id: randomBytes(12).toString("hex"), dropId, maker, prompt, promptBy: by, framing, ...(look ? { look } : {}), quality, seed, model: img.model, mime: img.mime, createdAt: now() };
-    store.savePoster(record, img.bytes);
-    return posterView(record);
+    return posterView(await drawPoster(dropId, maker, { framing, quality, look, by: "organizer", why: "You made a final poster." }));
   }
 
-  /** Keeps a final poster: both sizes are rendered once, stored, and fingerprinted. The stored files are what is served from then on. */
-  function keepPoster(req: IncomingMessage, posterId: string) {
+  /** Keeps a final poster: its held payment settles, and both sizes are rendered once, stored, and fingerprinted. */
+  async function keepRecord(posterId: string) {
     const p = store.poster(posterId);
     if (!p) throw new HttpError(404, "no such poster");
-    posterMaker(req, p.record.dropId);
-    if (p.record.kept) return posterView(p.record);
+    if (p.record.kept) return p.record;
+    if (p.record.discardedAt) throw new HttpError(409, "this poster was discarded");
     if (p.record.quality !== "final") throw new HttpError(409, "make a final poster from this look before keeping it");
+    if (p.record.chargeId && deps.toolPay) {
+      const c = cfoOf(p.record.dropId);
+      const ch = c.log.find((x) => x.id === p.record.chargeId);
+      if (ch?.state === "held") {
+        await deps.toolPay.settle(ch.paymentHash as Hex, c.secrets[ch.id] as Hex);
+        finish(p.record.dropId, ch.id, "settled");
+      } else if (ch && ch.state !== "settled") throw new HttpError(409, "this poster's payment was cancelled; make a new one");
+    }
     const text = posterText(p.record.dropId);
     const prints = Object.fromEntries((Object.keys(SIZES) as PosterSize[]).map((size) => {
       const png = renderPoster(drawnOf(p), text, size);
@@ -595,7 +686,63 @@ export function createApp(deps: AppDeps) {
     })) as Record<PosterSize, string>;
     const record = { ...p.record, kept: { at: now(), story: prints.story, square: prints.square } };
     store.updatePoster(record);
+    return record;
+  }
+  async function keepPoster(req: IncomingMessage, posterId: string) {
+    const p = store.poster(posterId);
+    if (!p) throw new HttpError(404, "no such poster");
+    posterMaker(req, p.record.dropId);
+    return posterView(await keepRecord(posterId));
+  }
+
+  /** Discards a poster that isn't kept: its held payment is cancelled, so the CKB goes back. */
+  async function discardPoster(req: IncomingMessage, posterId: string) {
+    const p = store.poster(posterId);
+    if (!p) throw new HttpError(404, "no such poster");
+    posterMaker(req, p.record.dropId);
+    if (p.record.kept) throw new HttpError(409, "a kept poster can't be discarded; its payment has settled");
+    if (p.record.chargeId && deps.toolPay) await refund(p.record.dropId, p.record.chargeId, "You discarded the poster, so the payment was cancelled and the CKB went back.");
+    const record = { ...p.record, discardedAt: now() };
+    store.updatePoster(record);
     return posterView(record);
+  }
+
+  /** The CFO's page: rules, money report and spending log. Only the organizer can read or change them. */
+  async function cfoRoute(req: IncomingMessage, dropId: string) {
+    organizer(req, dropId);
+    if (req.method === "POST") {
+      const c = cfoOf(dropId);
+      c.settings = readSettings(await body(req, 2_048), c.settings);
+      store.saveCfo(dropId, c);
+    }
+    const { d, meta } = drop(dropId);
+    const pub = publicDrop(d, meta);
+    const rep = engine.report(dropId);
+    const ckbOf = (shannons: bigint) => Number(shannons) / Number(SHANNONS_PER_CKB);
+    return { ...cfoView(dropId), tickets: { sold: pub.sold ?? pub.entries, total: pub.tickets, phase: d.phase, ticketsPaid: rep.ticketsPaid, paidToYouCkb: ckbOf(rep.organizerNet) } };
+  }
+
+  /** The agent's own marketing moves, run in the background for drops whose organizer switched it on. */
+  async function agentMarketing() {
+    for (const dropId of store.cfoDrops()) {
+      const meta = store.meta(dropId);
+      if (!meta) continue;
+      // Held payments nobody kept: the agent's own are kept after an hour (the organizer could discard
+      // them until then); the organizer's own are cancelled, so their CKB goes back.
+      for (const ch of cfoOf(dropId).log.filter((x) => x.state === "held" && now() - x.at >= HOLD_KEEP_MS)) {
+        const poster = ch.posterId ? store.poster(ch.posterId) : undefined;
+        if (ch.by === "agent" && poster && !poster.record.discardedAt) await keepRecord(poster.record.id);
+        else await refund(dropId, ch.id, "Nobody kept the poster within an hour, so the payment was cancelled and the CKB went back.");
+      }
+      if (!deps.posters || !deps.toolPay) continue;
+      const c = cfoOf(dropId);
+      const d = engine.get(dropId);
+      const pub = publicDrop(d, meta);
+      const move = nextMove(c.settings, { phase: d.phase, opensAt: d.opensAt, closesAt: d.closesAt, tickets: d.tickets, sold: pub.sold ?? pub.entries }, c.log, now());
+      if (!move.make) continue;
+      if (!mayPay(c.settings, c.log, "poster", deps.toolPay.priceCkb, "agent", now()).ok) continue;
+      await drawPoster(dropId, `agent:${dropId}`, { framing: c.log.some((x) => x.by === "agent") ? "wide" : "medium", quality: "final", look: move.look ?? "", by: "agent", why: move.why });
+    }
   }
 
   /** A poster's PNG. Kept posters: the exact stored file (its fingerprint matches). Others: drawn now. */
@@ -815,6 +962,8 @@ export function createApp(deps: AppDeps) {
     }
     if (req.method === "GET" && res === "posters" && id === "check" && action) return checkPoster(action.toLowerCase());
     if (req.method === "POST" && res === "posters" && id && action === "keep") return keepPoster(req, id);
+    if (req.method === "POST" && res === "posters" && id && action === "discard") return discardPoster(req, id);
+    if (res === "drops" && id && action === "cfo" && (req.method === "GET" || req.method === "POST")) return cfoRoute(req, id);
     if (req.method === "GET" && res === "posters" && id && action) return posterPng(id, action);
     if (req.method === "GET" && res === "drops" && id && action === "gate") {
       gateStaff(req, id);
@@ -939,6 +1088,11 @@ export function createApp(deps: AppDeps) {
         lastTickError = `${d.id}: ${e instanceof Error ? e.message : String(e)}`;
       }
       store.saveDrop(d);
+    }
+    try {
+      await agentMarketing();
+    } catch (e) {
+      lastTickError = `agent marketing: ${e instanceof Error ? e.message : String(e)}`;
     }
   }
 
