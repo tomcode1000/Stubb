@@ -13,7 +13,7 @@ describe("site copy", () => {
   });
   it("has no hyphenated words people read", () => {
     const words = /\b(BEP-20|check-in|sign-in|sign-ins|real-time|sell-out|SHA-256|e-mail|re-enter|one-time)\b/i;
-    expect(lines.filter(({ text }) => words.test(text.replace(/"[\w-]+":|\b[\w-]+="[^"]*"/g, ""))).map((l) => `${l.at} ${l.text.trim().slice(0, 80)}`)).toEqual([]);
+    expect(lines.filter(({ text }) => words.test(text.replace(/"[\w-]+":|\b[\w-]+="[^"]*"|subtle\.digest\("SHA-256"/g, ""))).map((l) => `${l.at} ${l.text.trim().slice(0, 80)}`)).toEqual([]);
   });
   it("server errors people see have no hyphenated words", () => {
     const errors = [...readFileSync("src/server/app.ts", "utf8").matchAll(/HttpError\(\d+, "([^"]+)"/g)].map((m) => m[1]!);

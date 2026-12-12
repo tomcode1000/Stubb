@@ -35,6 +35,7 @@ import type { EventKind } from "../studio/themes.js";
 import { testnetLockDep, TestnetTickets, txView, type TicketSpec } from "../tickets/ckb-testnet.js";
 import { ckb } from "../fiber/hex.js";
 import { openAiChat } from "../studio/design.js";
+import { cloudflareImages } from "../studio/poster.js";
 import { parseEnv } from "node:util";
 import { createApp, SECURITY_HEADERS, ticketText } from "./app.js";
 import { withShareTags } from "./share.js";
@@ -54,8 +55,12 @@ async function bitcoinCache(height: number): Promise<`0x${string}` | undefined> 
   return hash;
 }
 const env = (name: string, fallbackValue: string) => process.env[name] ?? fallbackValue;
-/** The Stubb agent's model key: from the environment, or .env (gitignored). Only this one value is read from .env. */
-const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY ?? (existsSync(".env") ? parseEnv(readFileSync(".env", "utf8")).DEEPSEEK_API_KEY : undefined);
+/** Model keys: from the environment, or .env (gitignored). Only these values are read from .env. */
+const DOT_ENV = existsSync(".env") ? parseEnv(readFileSync(".env", "utf8")) : {};
+const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY ?? DOT_ENV.DEEPSEEK_API_KEY;
+/** Cloudflare Workers AI draws poster photos. Both values from the environment or .env. */
+const CF_ACCOUNT = (process.env.CF_ACCOUNT_ID ?? DOT_ENV.CF_ACCOUNT_ID ?? "").trim();
+const CF_TOKEN = (process.env.CF_API_TOKEN ?? DOT_ENV.CF_API_TOKEN ?? "").trim();
 const PORT = Number(env("PORT", "8787"));
 const DB = env("STUBB_DB", "data/stubb.sqlite");
 const TICK_MS = Number(env("STUBB_TICK_MS", "5000"));
@@ -156,6 +161,14 @@ async function main() {
     ...(DEEPSEEK_KEY ? {
       agent: { chat: openAiChat({ url: "https://api.deepseek.com/chat/completions", key: DEEPSEEK_KEY, model: env("AGENT_MODEL", "deepseek-chat"), temperature: 0, maxTokens: 600 }) },
       studio: { chat: openAiChat({ url: "https://api.deepseek.com/chat/completions", key: DEEPSEEK_KEY, model: env("STUDIO_MODEL", "deepseek-chat") }) },
+    } : {}),
+    origin: ORIGIN,
+    ...(CF_ACCOUNT && CF_TOKEN ? {
+      posters: {
+        draw: cloudflareImages({ accountId: CF_ACCOUNT, token: CF_TOKEN }),
+        ...(DEEPSEEK_KEY ? { chat: openAiChat({ url: "https://api.deepseek.com/chat/completions", key: DEEPSEEK_KEY, model: env("STUDIO_MODEL", "deepseek-chat"), temperature: 0.8, maxTokens: 300 }) } : {}),
+        draftsPerDay: Number(env("STUBB_POSTER_DRAFTS_PER_DAY", "12")), finalsPerDay: Number(env("STUBB_POSTER_FINALS_PER_DAY", "3")),
+      },
     } : {}),
     ...(ckbChain ? {
       ckb: {

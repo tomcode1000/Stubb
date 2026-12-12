@@ -16,6 +16,8 @@ import { createApp, doorMessage, SECURITY_HEADERS, type AppDeps } from "../src/s
 import type { Passkeys, StoredPasskey } from "../src/server/passkeys.js";
 import { Store } from "../src/server/store.js";
 import { CARD_HEIGHT, CARD_WIDTH, withShareTags } from "../src/server/share.js";
+import { Resvg } from "@resvg/resvg-js";
+import { ImageError } from "../src/studio/poster.js";
 
 const a = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
 const chainCfg = { token: a(2), swap: a(3), factory: a(4), hub: a(1), blockTimeSec: 0.45, currentBlock: async () => 1_000n };
@@ -1099,5 +1101,115 @@ describe("API: first come, first served sales", () => {
     expect((await enter(drop.id, newBuyerSecret(), "wallet", 9)).status).toBeGreaterThanOrEqual(400);
     const log = (await call("GET", `/api/drops/${drop.id}/manage`, undefined, organizerKey)).body;
     expect(log.agent.activity.map((x: { text: string }) => x.text).join(" ")).toMatch(/Ended the sale with 1 ticket/);
+  });
+});
+
+describe("API: posters", () => {
+  const png = () => Buffer.from(new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="56"><rect width="32" height="56" fill="#a06"/></svg>`).render().asPng());
+  let draws: { prompt: string; quality: string; seed: number }[];
+  let drawFails: Error | undefined;
+  const setup = async (more: Partial<AppDeps["posters"]> = {}, chat?: () => Promise<string>) => {
+    draws = [];
+    drawFails = undefined;
+    server.close();
+    extra = {
+      origin: "https://stubb.example",
+      posters: { draw: async (r) => { if (drawFails) throw drawFails; draws.push(r); return { bytes: png(), mime: "image/png", model: `fake-${r.quality}` }; }, ...(chat ? { chat } : {}), ...more },
+    };
+    build();
+    await listen();
+    return (await newDrop({ venue: "Eko Hotel", date: "Dec 28" })).body as { drop: { id: string }; organizerKey: string };
+  };
+  const make = (id: string, key: string | undefined, b: Record<string, unknown> = {}) => call("POST", `/api/drops/${id}/posters`, b, key);
+
+  it("only the drop's organizer can make or list its posters", async () => {
+    const { drop, organizerKey } = await setup();
+    expect((await make(drop.id, undefined)).status).toBe(401);
+    expect((await make(drop.id, "wrong-key")).status).toBe(401);
+    expect((await call("GET", `/api/drops/${drop.id}/posters`)).status).toBe(401);
+    const r = await make(drop.id, organizerKey, { framing: "wide", look: "gold and purple" });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ dropId: drop.id, framing: "wide", quality: "draft", promptBy: "template", model: "fake-draft" });
+    expect(draws[0]!.prompt).toMatch(/gold and purple/);
+    const list = await call("GET", `/api/drops/${drop.id}/posters`, undefined, organizerKey);
+    expect(list.body.posters.map((p: { id: string }) => p.id)).toEqual([r.body.id]);
+    expect(list.body.connected).toBe(true);
+  });
+
+  it("uses the brain's photo request when it is connected", async () => {
+    const { drop, organizerKey } = await setup({}, async () => "Guests in gold aso-ebi dancing under chandeliers in a Lagos ballroom, warm evening light.");
+    const r = await make(drop.id, organizerKey, { framing: "close" });
+    expect(r.body.promptBy).toBe("agent");
+    expect(draws[0]!.prompt).toMatch(/^Guests in gold aso-ebi/);
+  });
+
+  it("checks the framing and says when posters aren't connected", async () => {
+    const { drop, organizerKey } = await setup();
+    expect((await make(drop.id, organizerKey, { framing: "fisheye" })).status).toBe(400);
+    server.close();
+    extra = {};
+    build();
+    await listen();
+    const other = (await newDrop()).body;
+    expect((await make(other.drop.id, other.organizerKey)).status).toBe(503);
+  });
+
+  it("limits drafts and finals per organizer per day, and resets at 00:00 UTC", async () => {
+    const { drop, organizerKey } = await setup({ draftsPerDay: 2, finalsPerDay: 1 });
+    expect((await make(drop.id, organizerKey)).status).toBe(200);
+    expect((await make(drop.id, organizerKey)).status).toBe(200);
+    expect((await make(drop.id, organizerKey)).status).toBe(429);
+    expect((await make(drop.id, organizerKey, { quality: "final" })).status).toBe(200);
+    expect((await make(drop.id, organizerKey, { quality: "final" })).status).toBe(429);
+    t += 24 * 3_600_000;
+    expect((await make(drop.id, organizerKey)).status).toBe(200);
+    expect(draws).toHaveLength(4);
+  });
+
+  it("tells the organizer when the image model's daily allowance is used up, and hides other failures' details", async () => {
+    const { drop, organizerKey } = await setup();
+    drawFails = new ImageError("image model 429", true);
+    const out = await make(drop.id, organizerKey);
+    expect(out.status).toBe(429);
+    expect(out.body.error).toMatch(/00:00 UTC/);
+    drawFails = new Error("token abc leaked");
+    const bad = await make(drop.id, organizerKey);
+    expect(bad.status).toBe(502);
+    expect(JSON.stringify(bad.body)).not.toMatch(/abc/);
+  });
+
+  it("serves the poster with the event's words and a QR, at both sizes", async () => {
+    const { drop, organizerKey } = await setup();
+    const p = (await make(drop.id, organizerKey)).body;
+    for (const [path, w, h] of [[p.story, 1080, 1920], [p.square, 1080, 1080]] as const) {
+      const res = await fetch(base + path);
+      expect(res.headers.get("content-type")).toBe("image/png");
+      const buf = Buffer.from(await res.arrayBuffer());
+      expect([buf.readUInt32BE(16), buf.readUInt32BE(20)]).toEqual([w, h]);
+    }
+    expect((await fetch(`${base}/api/posters/${p.id}/huge.png`)).status).toBe(404);
+    expect((await fetch(`${base}/api/posters/nope/story.png`)).status).toBe(404);
+  });
+
+  it("keeps only final posters, fingerprints the exact files, and anyone can check a file against them", async () => {
+    const { drop, organizerKey } = await setup();
+    const draft = (await make(drop.id, organizerKey)).body;
+    expect((await call("POST", `/api/posters/${draft.id}/keep`, {}, organizerKey)).status).toBe(409);
+    const final = (await make(drop.id, organizerKey, { quality: "final" })).body;
+    expect((await call("POST", `/api/posters/${final.id}/keep`, {})).status).toBe(401);
+    const kept = await call("POST", `/api/posters/${final.id}/keep`, {}, organizerKey);
+    expect(kept.status).toBe(200);
+    expect(kept.body.kept.story).toMatch(/^0x[0-9a-f]{64}$/);
+    // keeping again changes nothing
+    expect((await call("POST", `/api/posters/${final.id}/keep`, {}, organizerKey)).body.kept).toEqual(kept.body.kept);
+    // the served file is exactly the fingerprinted one
+    const file = Buffer.from(await (await fetch(base + final.story)).arrayBuffer());
+    expect(`0x${createHash("sha256").update(file).digest("hex")}`).toBe(kept.body.kept.story);
+    const yes = await call("GET", `/api/posters/check/${kept.body.kept.story}`);
+    expect(yes.body).toMatchObject({ match: true, size: "story", dropId: drop.id, event: "Detty Beach Night", page: `/d/${drop.id}` });
+    const edited = Buffer.from(file);
+    edited[edited.length - 20]! ^= 1;
+    expect((await call("GET", `/api/posters/check/0x${createHash("sha256").update(edited).digest("hex")}`)).body.match).toBe(false);
+    expect((await call("GET", "/api/posters/check/not-a-hash")).status).toBe(400);
   });
 });

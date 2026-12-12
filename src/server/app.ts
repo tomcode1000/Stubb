@@ -32,7 +32,7 @@
  * SameSite=Strict, each address is rate limited, and every response carries headers that stop framing,
  * sniffing and scripts from anywhere but this site (the buyer's secrets live in this site's storage).
  */
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { encodeFunctionData, formatUnits, parseUnits, type Address, type Hex } from "viem";
 import { verifyPreimage } from "../fiber/secret.js";
@@ -51,11 +51,12 @@ import { EVENT_KINDS } from "../studio/themes.js";
 import { CURRENCIES, type Currency } from "../money/rates.js";
 import { activity, AgentError, buyerShouldBeReminded, claimReminder, draftDrop, finalReport, MAX_MESSAGE } from "../agent/agent.js";
 import { designArt, type Chat } from "../studio/design.js";
+import { FRAMINGS, fingerprint, ImageError, renderPoster, SIZES, writePosterPrompt, type DrawnImage, type DrawImage, type Framing, type PosterSize } from "../studio/poster.js";
 import { checkArt, MAX_ART_BYTES } from "../studio/svg.js";
 import { THEMES } from "../studio/themes.js";
 import type { Passkeys } from "./passkeys.js";
 import { shareCard, type ShareInfo } from "./share.js";
-import type { DropMeta, Store } from "./store.js";
+import type { PosterRecord, DropMeta, Store } from "./store.js";
 
 const HOUR = 3_600_000;
 const USDT_DECIMALS = 18;
@@ -127,6 +128,13 @@ export interface AppDeps {
   agent?: { chat: Chat; draftsPerHour?: number };
   /** The model that paints ticket backgrounds. Absent: tickets use their theme's own art (503 on /api/studio/art). */
   studio?: { chat: Chat; artPerHour?: number };
+  /**
+   * Posters: the brain (`chat`) writes the photo request, `draw` makes the photo, Stubb lays out the
+   * words and QR. Absent: 503 on the poster routes. Daily limits per organizer: drafts and finals.
+   */
+  posters?: { draw: DrawImage; chat?: Chat; draftsPerDay?: number; finalsPerDay?: number };
+  /** The site's public address, for the QR code on posters. */
+  origin?: string;
   /** The gate: where a ticket is now, and how to read and send the holder's signed check-in. */
   gate?: {
     rule(ticketRef: string): Promise<CheckinRule | undefined>;
@@ -527,6 +535,92 @@ export function createApp(deps: AppDeps) {
     return { art: r.art, attempts: r.attempts, bytes: r.check.bytes };
   }
 
+  /** Posters for a drop: who may make them, and the words printed on them. */
+  const DAY = 24 * HOUR;
+  const posterMaker = (req: IncomingMessage, dropId: string) => {
+    organizer(req, dropId);
+    return accountOf(req) ?? `key:${dropId}`;
+  };
+  const posterText = (dropId: string) => {
+    const { d, meta } = drop(dropId);
+    return { name: d.name, date: meta.date, venue: meta.venue, price: `$${Number(formatUnits(meta.priceUsdt, 18)).toFixed(2)}`, url: new URL(`/d/${dropId}`, deps.origin ?? "http://localhost").href };
+  };
+  const posterView = (r: PosterRecord) => ({
+    id: r.id, dropId: r.dropId, framing: r.framing, look: r.look ?? "", quality: r.quality, prompt: r.prompt, promptBy: r.promptBy, model: r.model, createdAt: r.createdAt,
+    story: `/api/posters/${r.id}/story.png`, square: `/api/posters/${r.id}/square.png`,
+    ...(r.kept ? { kept: { ...r.kept, check: `/posters/check` } } : {}),
+  });
+  const drawnOf = (p: { record: PosterRecord; image: Buffer }): DrawnImage => ({ bytes: p.image, mime: p.record.mime, model: p.record.model });
+
+  /** Draws a poster: the brain writes the photo request, the image model draws it. Each one is a model call, so it is limited per day. */
+  async function makePoster(req: IncomingMessage, dropId: string) {
+    const maker = posterMaker(req, dropId);
+    if (!deps.posters) throw new HttpError(503, "posters are not connected");
+    const b = await body(req, 2_048);
+    const framing = (typeof b.framing === "string" ? b.framing : "medium") as Framing;
+    if (!(FRAMINGS as readonly string[]).includes(framing)) throw new HttpError(400, `framing must be one of ${FRAMINGS.join(", ")}`);
+    const quality = b.quality === "final" ? "final" : "draft";
+    const look = typeof b.look === "string" ? b.look.trim().slice(0, 160) : "";
+    const since = Math.floor(now() / DAY) * DAY; // since 00:00 UTC
+    const cap = quality === "final" ? (deps.posters.finalsPerDay ?? 3) : (deps.posters.draftsPerDay ?? 12);
+    if (store.postersMadeSince(maker, since, quality) >= cap) throw new HttpError(429, `you have made ${cap} ${quality} posters today; more tomorrow (00:00 UTC)`);
+    const { d, meta } = drop(dropId);
+    const { prompt, by } = await writePosterPrompt({ name: d.name, kind: meta.ticketKind, date: meta.date, venue: meta.venue, look }, framing, deps.posters.chat);
+    const seed = randomInt(1, 2 ** 31);
+    let img: DrawnImage;
+    try {
+      img = await deps.posters.draw({ prompt, quality, seed });
+    } catch (e) {
+      if (e instanceof ImageError && e.outOfQuota) throw new HttpError(429, "the image model has used today's allowance; try again after 00:00 UTC");
+      throw new HttpError(502, "the poster could not be drawn just now; try again");
+    }
+    const record: PosterRecord = { id: randomBytes(12).toString("hex"), dropId, maker, prompt, promptBy: by, framing, ...(look ? { look } : {}), quality, seed, model: img.model, mime: img.mime, createdAt: now() };
+    store.savePoster(record, img.bytes);
+    return posterView(record);
+  }
+
+  /** Keeps a final poster: both sizes are rendered once, stored, and fingerprinted. The stored files are what is served from then on. */
+  function keepPoster(req: IncomingMessage, posterId: string) {
+    const p = store.poster(posterId);
+    if (!p) throw new HttpError(404, "no such poster");
+    posterMaker(req, p.record.dropId);
+    if (p.record.kept) return posterView(p.record);
+    if (p.record.quality !== "final") throw new HttpError(409, "make a final poster from this look before keeping it");
+    const text = posterText(p.record.dropId);
+    const prints = Object.fromEntries((Object.keys(SIZES) as PosterSize[]).map((size) => {
+      const png = renderPoster(drawnOf(p), text, size);
+      const fp = fingerprint(png);
+      store.savePosterFile(fp, posterId, size, png);
+      return [size, fp];
+    })) as Record<PosterSize, string>;
+    const record = { ...p.record, kept: { at: now(), story: prints.story, square: prints.square } };
+    store.updatePoster(record);
+    return posterView(record);
+  }
+
+  /** A poster's PNG. Kept posters: the exact stored file (its fingerprint matches). Others: drawn now. */
+  function posterPng(posterId: string, file: string) {
+    const size = file.replace(/\.png$/, "") as PosterSize;
+    if (!(size in SIZES) || !file.endsWith(".png")) throw new HttpError(404, "not found");
+    const p = store.poster(posterId);
+    if (!p) throw new HttpError(404, "no such poster");
+    if (p.record.kept) {
+      const f = store.posterFile(p.record.kept[size]);
+      if (f) return new Raw(f.png, "image/png", "public, max-age=86400, immutable");
+    }
+    return new Raw(renderPoster(drawnOf(p), posterText(p.record.dropId), size), "image/png", "private, max-age=60");
+  }
+
+  /** Is this file a poster an organizer kept on Stubb? Looked up by its fingerprint. */
+  function checkPoster(fp: string) {
+    if (!/^0x[0-9a-f]{64}$/.test(fp)) throw new HttpError(400, "fingerprint must be 0x and 64 hex characters");
+    const f = store.posterFile(fp);
+    const p = f && store.poster(f.posterId);
+    if (!f || !p?.record.kept) return { match: false, fingerprint: fp };
+    const { d } = drop(p.record.dropId);
+    return { match: true, fingerprint: fp, size: f.size, posterId: p.record.id, dropId: p.record.dropId, event: d.name, keptAt: p.record.kept.at, page: `/d/${p.record.dropId}` };
+  }
+
   /** Closes entries and fixes the draw's Bitcoin block: the first one mined after this moment. */
   async function closeDrop(id: string) {
     const height = await deps.bitcoin.tipHeight();
@@ -715,6 +809,13 @@ export function createApp(deps: AppDeps) {
       return { svg: renderTicket({ kind: kindOf(b.kind), text: { EVENT: field("name", "Your event", 40), DATE: field("date", "Date", 32), VENUE: field("venue", "Venue", 40), PRICE: field("price", "Price", 16) }, ticketNo: 1, dropId: "00000000a1b2c3d4", ...(art ? { art } : {}) }) };
     }
     if (req.method === "POST" && res === "drops" && !id) return create(await body(req), accountOf(req));
+    if (res === "drops" && id && action === "posters") {
+      if (req.method === "POST") return makePoster(req, id);
+      if (req.method === "GET") { posterMaker(req, id); return { posters: store.postersOf(id).map(posterView), connected: !!deps.posters }; }
+    }
+    if (req.method === "GET" && res === "posters" && id === "check" && action) return checkPoster(action.toLowerCase());
+    if (req.method === "POST" && res === "posters" && id && action === "keep") return keepPoster(req, id);
+    if (req.method === "GET" && res === "posters" && id && action) return posterPng(id, action);
     if (req.method === "GET" && res === "drops" && id && action === "gate") {
       gateStaff(req, id);
       const { d } = drop(id);

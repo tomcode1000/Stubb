@@ -814,3 +814,22 @@ textarea:focus { border-color: var(--yellow-2); box-shadow: 0 0 0 3px rgba(255, 
 .road p { margin: 0; color: var(--text); font-size: 14.5px; line-height: 1.45; }
 @media (max-width: 860px) { .roadmap { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .roadmap { grid-template-columns: minmax(0, 1fr); } }
+
+/* Posters */
+.poster-form { display: grid; gap: 12px; margin-bottom: 20px; }
+.poster-form input { width: 100%; }
+.wrap-row { flex-wrap: wrap; gap: 12px; }
+.poster-wait { display: flex; gap: 16px; align-items: center; margin-bottom: 20px; }
+.poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+.poster-card { overflow: hidden; display: flex; flex-direction: column; }
+.poster-card img { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: var(--gray-soft); }
+.poster-meta { padding: 14px 16px 16px; display: grid; gap: 10px; }
+.poster-meta details summary { cursor: pointer; color: var(--ink); }
+.poster-meta .fp code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.check-poster { padding: 56px 16px 80px; display: grid; gap: 18px; }
+.drop-zone { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 36px 20px; border: 2px dashed var(--line, #ddd); cursor: pointer; }
+.drop-zone:hover { border-color: var(--yellow); background: var(--yellow-wash); }
+.check-result { display: flex; gap: 16px; align-items: flex-start; }
+.check-result.ok svg { color: var(--green, #1a7f4b); flex: none; }
+.check-result.no svg { color: var(--red, #c0392b); flex: none; }
+.check-result code, .check-poster code { overflow-wrap: anywhere; }

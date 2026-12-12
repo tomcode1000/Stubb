@@ -36,6 +36,26 @@ export interface DropMeta {
   ownerId?: string;
 }
 
+/** A poster the organizer made for a drop. The drawn photo is kept beside it; kept posters also keep their exact PNGs. */
+export interface PosterRecord {
+  id: string;
+  dropId: string;
+  /** Who made it: the signed-in account, or "key:<drop>" for an organizer using the drop's key. */
+  maker: string;
+  prompt: string;
+  promptBy: "agent" | "template";
+  framing: string;
+  /** The look the organizer asked for, if any. */
+  look?: string;
+  quality: "draft" | "final";
+  seed: number;
+  model: string;
+  mime: "image/jpeg" | "image/png";
+  createdAt: number;
+  /** Set once the organizer keeps it: the SHA-256 of each finished PNG. */
+  kept?: { at: number; story: string; square: string };
+}
+
 export interface DoorCheckin {
   pubkey: `0x${string}`;
   position: number;
@@ -59,6 +79,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, json TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS posters (id TEXT PRIMARY KEY, drop_id TEXT NOT NULL, maker TEXT NOT NULL, created_at INTEGER NOT NULL, json TEXT NOT NULL, image BLOB NOT NULL);
+      CREATE TABLE IF NOT EXISTS poster_files (fingerprint TEXT PRIMARY KEY, poster_id TEXT NOT NULL, size TEXT NOT NULL, png BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS vaults (account_id TEXT PRIMARY KEY, box TEXT NOT NULL, updated_at INTEGER NOT NULL);
     `);
   }
@@ -165,6 +187,38 @@ export class Store {
   }
 
   /** Drops an account published. */
+  savePoster(r: PosterRecord, image: Buffer): void {
+    this.db.prepare("INSERT INTO posters (id, drop_id, maker, created_at, json, image) VALUES (?, ?, ?, ?, ?, ?)").run(r.id, r.dropId, r.maker, r.createdAt, JSON.stringify(r), image);
+  }
+
+  updatePoster(r: PosterRecord): void {
+    this.db.prepare("UPDATE posters SET json = ? WHERE id = ?").run(JSON.stringify(r), r.id);
+  }
+
+  poster(id: string): { record: PosterRecord; image: Buffer } | undefined {
+    const r = this.db.prepare("SELECT json, image FROM posters WHERE id = ?").get(id) as { json: string; image: Uint8Array } | undefined;
+    return r ? { record: JSON.parse(r.json) as PosterRecord, image: Buffer.from(r.image) } : undefined;
+  }
+
+  /** A drop's posters, newest first. */
+  postersOf(dropId: string): PosterRecord[] {
+    return (this.db.prepare("SELECT json FROM posters WHERE drop_id = ? ORDER BY created_at DESC").all(dropId) as { json: string }[]).map((r) => JSON.parse(r.json) as PosterRecord);
+  }
+
+  /** How many posters of this quality a maker has drawn since a moment (for the daily limit). */
+  postersMadeSince(maker: string, since: number, quality: PosterRecord["quality"]): number {
+    return (this.db.prepare("SELECT json FROM posters WHERE maker = ? AND created_at >= ?").all(maker, since) as { json: string }[]).filter((r) => (JSON.parse(r.json) as PosterRecord).quality === quality).length;
+  }
+
+  savePosterFile(fingerprint: string, posterId: string, size: string, png: Buffer): void {
+    this.db.prepare("INSERT OR IGNORE INTO poster_files (fingerprint, poster_id, size, png) VALUES (?, ?, ?, ?)").run(fingerprint, posterId, size, png);
+  }
+
+  posterFile(fingerprint: string): { posterId: string; size: string; png: Buffer } | undefined {
+    const r = this.db.prepare("SELECT poster_id, size, png FROM poster_files WHERE fingerprint = ?").get(fingerprint) as { poster_id: string; size: string; png: Uint8Array } | undefined;
+    return r ? { posterId: r.poster_id, size: r.size, png: Buffer.from(r.png) } : undefined;
+  }
+
   dropsOwnedBy(accountId: string): string[] {
     return (this.db.prepare("SELECT id, meta_json FROM drops").all() as { id: string; meta_json: string }[]).filter((r) => decode<DropMeta>(r.meta_json).ownerId === accountId).map((r) => r.id);
   }
