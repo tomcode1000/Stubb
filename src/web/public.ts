@@ -209,7 +209,7 @@ export async function landing() {
 
   <section data-reveal class="panel split"><div class="wrap two">
     <div><h2>Every money path, run in public.</h2><p class="lead">We haven't sold to the public yet. What we have done: run whole drops on public test networks, with every payment, refund and ticket linked so anyone can check it.</p>
-      <a class="btn yellow" href="https://github.com/tomcode1000/fairlock/blob/main/docs/PROOFS.md" target="_blank" rel="noopener noreferrer">See the proofs ${icon("arrow", 16)}</a></div>
+      <a class="btn yellow" href="/docs/proofs">See the proofs ${icon("arrow", 16)}</a></div>
     <div class="benefits">${[
       ["checkCircle", `<span data-count="13">13</span> proofs recorded`, "Each with its raw results, and explorer links for every testnet step."],
       ["refresh", `<span data-count="500">500</span> payments refunded within 41 seconds`, "Every coin back, on a local Fiber network."],

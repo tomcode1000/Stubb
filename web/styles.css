@@ -82,6 +82,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .hero-agent svg { color: var(--gold); flex: none; }
 .hero-agent:hover { background: var(--yellow-soft); }
 .pitch-label { margin: 14px 0 4px; color: var(--ink); }
+.proof-steps li { margin-bottom: 10px; }
+.proof-steps code, .doc pre code { overflow-wrap: anywhere; word-break: break-all; white-space: pre-wrap; }
 .ctas { display: flex; gap: 16px; flex-wrap: wrap; }
 .why-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 8px; }
 .why-grid .card + .card { margin-top: 0; }
