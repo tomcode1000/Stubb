@@ -6,7 +6,7 @@
 
 [![live demo](https://img.shields.io/badge/live%20demo-Fiber%20testnet-ffc21a)](https://stubb.54-255-109-186.sslip.io)
 [![CI](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml/badge.svg)](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml)
-![tests](https://img.shields.io/badge/tests-420%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-421%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 ![CKB testnet](https://img.shields.io/badge/CKB%20testnet-Spore%20tickets-brightgreen)
@@ -83,6 +83,7 @@ Every claim below links to evidence you can check yourself. Live = public testne
 | Buyers can pay by sending USDT to an address from any exchange or wallet, with no wallet connected, and keep every guarantee | [Proof 13](docs/PROOFS.md#proof-13-paying-by-address-with-no-wallet-connected), [the deposit contract](contracts/evm/Deposit.sol) |
 | A crash can't trap a buyer's money | [Proof 10, what we learned](docs/PROOFS.md#proof-10-the-whole-flow-with-buyers-paying-in-usdt): 4 stuck locks found and refunded |
 | Payments are held, not taken, and 500 can be refunded at once | [Proof 1](docs/PROOFS.md#proof-1-lock-then-cancel-or-settle), [proof 3](docs/PROOFS.md#proof-3-500-entries-held-at-once-then-a-mass-refund) (devnet) |
+| The agent CFO can't overspend: 0 wrong payments in 5,000 worst-case requests (4,745 with no rules); a runaway agent asking every 5 minutes for 7 days spent 40 CKB of a 50 CKB budget (no rules: 10,080 CKB) | [CFO evaluation](docs/EVAL.md#agent-cfo-evaluation), [run record](docs/runs/2026-12-13-eval-cfo.json), [the rules](src/agent/cfo.ts), [tests](test/cfo.test.ts) |
 | An attended ticket costs the organizer 0.001 CKB: check-in gives the ticket's CKB back | [Proof 12](docs/PROOFS.md#proof-12-check-in-gives-the-tickets-ckb-back-to-the-organizer), [check-in rules](src/gate/checkin.ts) |
 | Two sale types on the same hold: first come, first served (ticket made as soon as the payment is held; a lapsed checkout or unclaimed ticket goes back on sale) or a fair draw | [Engine tests](test/engine.test.ts) ("instant sale"), [server tests](test/server.test.ts) ("first come, first served sales") |
 | No-shows' seats go to a waitlist ranked by the same draw; promoters get paid per ticket | [Engine tests](test/engine.test.ts), [verify:draw checks the waitlist](scripts/verify-draw.ts) |
@@ -219,7 +220,7 @@ Rust stable with `rustup target add riscv64imac-unknown-none-elf`.
 
 ```bash
 npm install
-npm test                 # 401 TypeScript tests
+npm test                 # 402 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run serve            # builds the web app, then serves it and the API on :8787 (testnets), background work every 5 s
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
@@ -227,6 +228,7 @@ npm run proof:1          # then proof:2, proof:4, proof:5, proof:7; each writes 
 npm run verify:draw -- docs/runs/2026-12-06-p7-drop-devnet.json   # recompute proof 7's draw
 npm run devnet:down
 npm run eval:fairness    # fairness evaluation, no devnet needed
+npm run eval:cfo         # agent CFO evaluation, no devnet needed
 npm run docs:check       # every doc link and citation resolves
 ```
 
@@ -309,8 +311,9 @@ The web server (`npm run serve`) also reads `STUBB_ORIGIN`, its public address (
 | [Boltz](https://github.com/BoltzExchange/boltz-core) ERC20Swap | The USDT lock on BSC, so nobody has to trust the hub |
 | [mempool.space](https://mempool.space), [Blockstream](https://blockstream.info) | The Bitcoin block mixed into every draw |
 | [CoinGecko](https://www.coingecko.com), [open.er-api.com](https://open.er-api.com) | Local currency prices for USDT and CKB |
-| [DeepSeek](https://www.deepseek.com) | The Stubb agent's drafts from one message, and AI ticket background art |
-| [resvg](https://github.com/yisibl/resvg-js) | Drawing the ticket as a PNG for link previews |
+| [DeepSeek](https://www.deepseek.com) | The Stubb agent: drafts from one message, AI ticket background art, and the photo request for each poster |
+| [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) | Drawing poster photos: FLUX.1 schnell drafts, FLUX.2 klein finals |
+| [resvg](https://github.com/yisibl/resvg-js) | Drawing the ticket as a PNG for link previews, and laying out posters with their words and QR code |
 | [SimpleWebAuthn](https://simplewebauthn.dev) | Passkey sign in, and the passkey key that locks a buyer's tickets |
 | [noble](https://paulmillr.com/noble/) curves and hashes | Buyer secrets, ticket keys and door codes in the browser |
 | [uqr](https://github.com/unjs/uqr) | The rotating door QR code |

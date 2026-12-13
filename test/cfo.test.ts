@@ -26,6 +26,11 @@ describe("CFO: what may be paid", () => {
     expect(!v.ok && v.reason).toMatch(/over the 20 CKB budget \(5 CKB left\)/);
   });
 
+  it("a budget lowered below what is already spent says 0 CKB left, never a negative number", () => {
+    const v = mayPay({ ...on, budgetCkb: 10 }, [ch({ ckb: 15, at: T - 2 * DAY })], "poster", 5, "organizer", T);
+    expect(!v.ok && v.reason).toMatch(/\(0 CKB left\)/);
+  });
+
   it("refunded and failed payments cost nothing", () => {
     const log = [ch({ ckb: 20, state: "refunded", at: T - 2 * DAY }), ch({ ckb: 20, state: "failed", at: T - 2 * DAY })];
     expect(spent(log)).toBe(0);

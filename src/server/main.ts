@@ -36,6 +36,7 @@ import { testnetLockDep, TestnetTickets, txView, type TicketSpec } from "../tick
 import { ckb } from "../fiber/hex.js";
 import { openAiChat } from "../studio/design.js";
 import { cloudflareImages } from "../studio/poster.js";
+import { fiberToolPay } from "../agent/tool-pay.js";
 import { parseEnv } from "node:util";
 import { createApp, SECURITY_HEADERS, ticketText } from "./app.js";
 import { withShareTags } from "./share.js";
@@ -164,14 +165,7 @@ async function main() {
     } : {}),
     origin: ORIGIN,
     // Stubb's tools are paid over Fiber: the hub node (Stubb) issues a hold invoice, the organizer node pays it.
-    toolPay: {
-      priceCkb: Number(env("STUBB_POSTER_PRICE_CKB", "5")),
-      hold: async (paymentHash, amount, description) => (await hubNode.newHoldInvoice({ amount, paymentHash, description, currency: "Fibt", expirySeconds: 600, finalExpiryDeltaMs: 2 * 3_600_000 })).invoice_address,
-      pay: async (invoice) => { await organizerNode.sendPayment(invoice); },
-      status: async (paymentHash) => (await hubNode.getInvoice(paymentHash)).status ?? "Open",
-      settle: async (paymentHash, preimage) => { await hubNode.settleInvoice(paymentHash, preimage); },
-      cancel: async (paymentHash) => { await hubNode.cancelInvoice(paymentHash); },
-    },
+    toolPay: fiberToolPay(hubNode, organizerNode, { priceCkb: Number(env("STUBB_POSTER_PRICE_CKB", "5")) }),
     ...(CF_ACCOUNT && CF_TOKEN ? {
       posters: {
         draw: cloudflareImages({ accountId: CF_ACCOUNT, token: CF_TOKEN }),

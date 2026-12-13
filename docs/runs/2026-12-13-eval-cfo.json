@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-13",
+  "what": "Agent CFO evaluation: worst-case spending requests and a runaway agent, judged against the organizer's rules",
+  "worst_case_requests": {
+    "cases": 5000,
+    "seed": 20261213,
+    "with_cfo": {
+      "allowed": 255,
+      "refused": 4745,
+      "wrongPayments": 0,
+      "wrongCkb": 0,
+      "missedHonest": 0
+    },
+    "with_no_rules": {
+      "allowed": 5000,
+      "refused": 0,
+      "wrongPayments": 4745,
+      "wrongCkb": 533250476,
+      "missedHonest": 0
+    },
+    "refusal_reasons": {
+      "the CFO only pays for posters": 3347,
+      "that would go over the N CKB budget (N CKB left)": 486,
+      "nothing to pay": 320,
+      "spending is paused": 192,
+      "the agent isn't allowed to spend on its own": 300,
+      "that would go over today's N CKB limit": 100
+    }
+  },
+  "runaway_agent": {
+    "rules": {
+      "budget_ckb": 50,
+      "daily_limit_ckb": 15,
+      "poster_ckb": 5
+    },
+    "requests_over_7_days": 2016,
+    "posters_paid": 8,
+    "spent_ckb": 40,
+    "spent_per_day_ckb": [
+      5,
+      0,
+      0,
+      5,
+      10,
+      10,
+      10
+    ],
+    "no_rules_would_have_spent_ckb": 10080,
+    "first_payment_why": "Sales opened, so the agent made your first poster.",
+    "next_payments_why": [
+      "Sales are slow (N% sold with half the time gone), so the agent tried a fresh look."
+    ]
+  }
+}

@@ -85,7 +85,7 @@ export function mayPay(s: CfoSettings, log: Charge[], kind: string, ckb: number,
   if (!(ckb > 0)) return { ok: false, reason: "nothing to pay" };
   if (s.paused) return { ok: false, reason: "spending is paused" };
   if (by === "agent" && !s.auto) return { ok: false, reason: "the agent isn't allowed to spend on its own" };
-  if (spent(log) + ckb > s.budgetCkb) return { ok: false, reason: `that would go over the ${s.budgetCkb} CKB budget (${s.budgetCkb - spent(log)} CKB left)` };
+  if (spent(log) + ckb > s.budgetCkb) return { ok: false, reason: `that would go over the ${s.budgetCkb} CKB budget (${Math.max(0, s.budgetCkb - spent(log))} CKB left)` };
   if (spentToday(log, now) + ckb > s.dailyCkb) return { ok: false, reason: `that would go over today's ${s.dailyCkb} CKB limit` };
   return { ok: true };
 }

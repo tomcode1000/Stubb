@@ -25,6 +25,7 @@
     "test:docs": "node scripts/test-docs.mjs",
     "devnet:release": "tsx scripts/release-held.ts",
     "eval:fairness": "tsx scripts/eval-fairness.ts",
+    "eval:cfo": "tsx scripts/eval-cfo.ts",
     "docs:check": "node scripts/check-docs.mjs",
     "testnet:wallet": "tsx scripts/testnet-wallet.mts",
     "testnet:send": "tsx scripts/testnet-send.mts",
@@ -48,7 +49,8 @@
     "proof:13": "tsx scripts/proofs/p13-pay-by-address.ts",
     "web:build": "esbuild src/web/main.ts --bundle --minify --format=esm --target=es2022 --outfile=web/app.js",
     "serve": "npm run web:build && tsx src/server/main.ts",
-    "proof:14": "tsx scripts/proofs/p14-ckb-pay-testnet.ts"
+    "proof:14": "tsx scripts/proofs/p14-ckb-pay-testnet.ts",
+    "proof:15": "tsx scripts/proofs/p15-tool-pay-testnet.ts"
   },
   "devDependencies": {
     "@ckb-ccc/core": "^1.24.0",

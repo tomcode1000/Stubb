@@ -29,7 +29,7 @@ const benefits = () => `<div class="benefits">
   ].map(([ic, t, s]) => `<div class="benefit">${icon(ic as never, 22)}<div><b>${t}</b><span>${s}</span></div></div>`).join("")}
 </div>`;
 
-const blackBar = () => `<a class="black-bar" href="/organizers">${logo("/organizers").replace(/<a[^>]*>|<\/a>/g, "")}<span class="vr dark"></span><span>Nobody goes first: you're paid the moment each ticket is claimed.</span><b>Learn more ${icon("arrow", 14)}</b></a>`;
+const blackBar = () => `<a class="black-bar" href="/organizers">${logo("/organizers").replace(/<a[^>]*>|<\/a>/g, "")}<span class="vr dark"></span><span>Tickets, posters and payments in one place. You're paid the moment each ticket is claimed.</span><b>Learn more ${icon("arrow", 14)}</b></a>`;
 
 const shieldArt = () => `<svg class="shield-art" viewBox="0 0 200 220" aria-hidden="true">
   <defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD84D"/><stop offset="1" stop-color="#F5A800"/></linearGradient></defs>
@@ -169,7 +169,7 @@ export async function landing() {
     </div>
     <div class="hero-art"><div class="arc"></div><div class="ring"></div><figure class="hero-scene"><img src="/img/hero-gate.webp" width="900" height="900" alt="Guests walking through a giant golden ticket gate at a Lagos beach party" fetchpriority="high"></figure>${star("spark")}${star("spark two")}${heroTicket()}</div>
   </div></section>
-  <section class="built-band"><div class="wrap built-on"><span>Built on</span><b>Fiber Network</b><b>Nervos CKB</b><b>Spore</b><b>BNB Smart Chain</b><b>DeepSeek</b><a class="ul" href="/docs/under-the-hood">How it fits together</a></div></section>
+  <section class="built-band"><div class="wrap built-on"><span>Built on</span><b>Fiber Network</b><b>Nervos CKB</b><b>Spore</b><b>BNB Smart Chain</b><b>DeepSeek</b><b>Cloudflare Workers AI</b><a class="ul" href="/docs/under-the-hood">How it fits together</a></div></section>
 
   <section data-reveal class="panel" id="one-place"><div class="wrap">
     <div class="panel-head"><div><h2>Everything for your event, in one place.</h2><p class="lead">Sell the tickets, make the marketing and keep the books. The Stubb agent does the busy work; fixed rules keep the money honest.</p></div></div>
@@ -335,7 +335,7 @@ export async function organizers() {
   const s = await sample();
   root().innerHTML = publicPage("/organizers", `
   <section class="page-hero"><div class="wrap two">
-    <div><h1>Run your event.<br>Keep more.</h1><p class="lead">Sell to people who have never heard of you. They don't have to trust you, and you keep more from every sale.</p><a class="btn yellow" href="/app/create">Create a drop ${icon("arrow", 16)}</a></div>
+    <div><h1>Your event's ticket office, marketing team and CFO.<br>In one place.</h1><p class="lead">Sell tickets nobody can fake, get posters made for you, and let the agent run your marketing within a budget you set. Buyers don't have to trust you: they get their ticket or their money back.</p><a class="btn yellow" href="/app/create">Create your event ${icon("arrow", 16)}</a></div>
     <div>${benefits()}</div></div><div class="wrap">${blackBar()}</div></section>
   <section class="panel"><div class="wrap two">
     <div><h2>What it costs</h2>

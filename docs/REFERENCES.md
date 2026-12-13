@@ -44,6 +44,7 @@ Sources were read on 2026-12-05. Where a source is a secondary report, we say so
 | M10 | Whole USDT drop on public testnets only (BSC, Fiber testnet, Spore tickets on CKB testnet): 8 of 8 checks | [runs/2026-12-08-p11-usdt-drop-testnet.json](runs/2026-12-08-p11-usdt-drop-testnet.json) |
 | M11 | CKB held by one ticket on testnet: 5,299 with the full design, 363 as the small record | [runs/2026-12-08-ticket-cost.json](runs/2026-12-08-ticket-cost.json) |
 | M12 | Check-in destroys the ticket and returns its CKB: 368 locked at mint, net cost 0.001 CKB | [runs/2026-12-08-p12-checkin-testnet.json](runs/2026-12-08-p12-checkin-testnet.json) |
+| M14 | Agent CFO: 0 wrong payments in 5,000 worst-case requests (4,745 with no rules); a runaway agent spent 40 CKB in 7 days (no rules: 10,080) | [runs/2026-12-13-eval-cfo.json](runs/2026-12-13-eval-cfo.json) |
 | M13 | Paying by address on BSC testnet: deposit locks only for its entry; overpayment, underpayment and double payment returned; refunds need no signature | [runs/2026-12-08-p13-pay-by-address.json](runs/2026-12-08-p13-pay-by-address.json) |
 | M8 | Real Spore ticket under the ticket lock on CKB testnet: attacks refused, buyer claims with the secret, unclaimed ticket returns after 10 blocks; 5,292 CKB per full-design ticket | [runs/2026-12-06-p6-testnet-spore.json](runs/2026-12-06-p6-testnet-spore.json) |
 | M7 | AI ticket art: 6 of 6 DeepSeek backgrounds valid on the first try, 1,590–3,080 bytes, 2.4–4.0 s | [runs/2026-12-06-studio-design.json](runs/2026-12-06-studio-design.json) |
