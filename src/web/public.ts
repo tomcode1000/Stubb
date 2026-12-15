@@ -1,8 +1,8 @@
 /** The public site: landing, how it works, for organizers, explore, verify a draw, sign in. */
 import { verifyDraw } from "../drop/verify.js";
-import { api, currency, esc, explorer, left, local, me, money, rate, saveOrganizerKey, setVaultKey, syncVault, usdt, VAULT_SALT, when, type Currency, type PublicDrop } from "./lib.js";
+import { api, equiv, esc, explorer, left, me, money, saveOrganizerKey, setVaultKey, syncVault, usdt, VAULT_SALT, when, type Currency, type PublicDrop } from "./lib.js";
 import { go, root } from "./router.js";
-import { empty, failed, heroTicket, icon, loading, logo, motion, phaseChip, publicPage, star, toast } from "./ui.js";
+import { chip, empty, failed, heroTicket, icon, loading, logo, motion, phaseChip, publicPage, star, toast } from "./ui.js";
 
 const KIND_LABEL: Record<string, string> = { party: "Party", owambe: "Owambe", rave: "Rave", concert: "Concert", jazz: "Jazz", conference: "Conference" };
 export const kindLabel = (k: string) => KIND_LABEL[k] ?? k;
@@ -56,13 +56,9 @@ const agentPitch = () => `<p class="lead">Describe your event in one message and
   <p class="muted small">You check the draft and press Publish. The AI only sees your message: it never publishes, sets fees, or sees or moves money.</p>`;
 /** The landing's sample figures in the visitor's currency: dollar amounts converted at the live rate and rounded to a price people would set. */
 interface Sample { cur: Currency; perUsdt: number }
+/** Landing figures are in US dollars; CKB and local equivalents are shown beside live prices. */
 async function sample(): Promise<Sample> {
-  const cur = currency();
-  try {
-    return { cur, perUsdt: (await rate(cur)).perUsdt };
-  } catch {
-    return { cur: "USD", perUsdt: 1 }; // no rate: show dollars rather than a wrong number
-  }
+  return { cur: "USD", perUsdt: 1 };
 }
 /** 13,680 -> 14,000; 9.79 -> 10. */
 const roundPrice = (x: number) => { const step = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1); return Math.round(x / step) * step; };
@@ -94,7 +90,7 @@ const feeBars = (s: Sample) => {
   return `<div class="fee-bars" data-anim><p class="muted small">${n} tickets at ${whole(price, s.cur)}</p>
   <div class="fee-row"><span>Usual platforms</span><div class="bar-track"><i style="--w:100%"></i></div><b>${whole(usual, s.cur)}</b></div>
   <div class="fee-row stubb"><span>Stubb</span><div class="bar-track"><i style="--w:${((stubb / usual) * 100).toFixed(1)}%"></i></div><b>${whole(stubb, s.cur)}</b></div>
-  <p class="muted small">Usual platforms: 8%${s.cur === "NGN" ? " plus ₦100 a ticket" : ""}. Buyers add the 3% guarantee, or you cover it.</p></div>`;
+  <p class="muted small">Usual platforms: 8% plus a fixed fee a ticket; the bar shows the 8% only. Buyers add the 3% guarantee, or you cover it.</p></div>`;
 };
 
 async function dropCard(d: PublicDrop | undefined): Promise<string> {
@@ -102,7 +98,7 @@ async function dropCard(d: PublicDrop | undefined): Promise<string> {
   return `<a class="drop-card" href="/d/${esc(d.id)}">
     <div class="drop-card-art">${ticketImg(d.id)}${d.phase === "open" ? `<span class="live">${icon("zap", 14)} Live</span>` : ""}</div>
     <div class="drop-card-body"><div><h4>${esc(d.name)}</h4><p>${icon("pin", 15)} ${esc(d.venue ?? kindLabel(d.kind))} · ${when2(d)}</p></div>
-    <div class="price"><b>${usdt(d.checkout.ticket)}</b><span>${esc(await local(d.checkout.ticket))}</span></div></div></a>`;
+    <div class="price"><b>${usdt(d.checkout.ticket)}</b><span>${esc(await equiv(d.checkout.ticket))}</span></div></div></a>`;
 }
 
 /** The cases that started Stubb, each with its source (docs/REFERENCES.md R3, R4, R8, R6). */
@@ -160,14 +156,20 @@ export async function landing() {
   root().innerHTML = publicPage("/", `
   <section class="hero"><div class="wrap hero-grid">
     <div class="hero-copy">
-      <span class="chip green"><i></i>Live on Fiber testnet</span>
-      <h1>Everything for your event. <br><span class="gold">In one place.</span></h1>
-      <a class="hero-agent" href="/app/create">${icon("sparkle", 18)}<span>Tell the Stubb agent about your event. It sets up the sale, makes your posters and keeps your books.</span></a>
-      <p class="lead">Tickets, posters and payments, and buyers get their ticket or their money back. Fans pay in CKB over Fiber (USDT is coming soon), and you're paid the moment each fan claims their ticket. 2% a ticket.</p>
-      <div class="ctas"><a class="btn yellow lg" href="/app/create">Sell your tickets ${icon("arrow")}</a><a class="btn outline lg" href="/explore">Find an event</a></div>
-      <div class="hero-pills">${[["#how", "Tickets"], ["#one-place", "Posters"], ["#one-place", "Agent CFO"], ["/verify", "Fair draws"], ["#pay", "Pay in CKB"]].map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</div>
+      <span class="chip green"><i></i>Tickets, posters and payments · Built on Fiber</span>
+      <h1>Your event runs itself. <br><span class="gold">Your money stays safe.</span></h1>
+      <p class="lead">Tell the Stubb agent about your event once. It sets up the sale and runs your marketing inside a budget it can't break. Buyers get their ticket or their money back, and you're paid the moment each ticket is claimed.</p>
+      <a class="hero-agent" href="/app/create">${icon("sparkle", 18)}<span>Describe your event in one message</span>${icon("arrow", 16)}</a>
+      <div class="ctas"><a class="btn yellow lg" href="/app/create">Get started free ${icon("arrow")}</a><a class="btn outline lg" href="/explore">Find an event</a></div>
+      <div class="hero-pills">${[["#how", "Tickets"], ["#posters", "Posters"], ["#cfo", "Agent CFO"], ["/verify", "Fair draws"], ["#pay", "Pay in CKB"]].map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</div>
     </div>
-    <div class="hero-art"><div class="arc"></div><div class="ring"></div><figure class="hero-scene"><img src="/img/hero-gate.webp" width="900" height="900" alt="Guests walking through a giant golden ticket gate at a Lagos beach party" fetchpriority="high"></figure>${star("spark")}${star("spark two")}${heroTicket()}</div>
+    <div class="hero-art laptop-art"><div class="arc"></div>${star("spark")}${star("spark two")}
+      <div class="laptop" aria-hidden="true"><div class="screen"><div class="mini-side">${logo("/").replace(/^<a[^>]*>/, "<span class=\"logo\">").replace(/<\/a>$/, "</span>")}${["Home", "Events", "Marketing", "Agent", "Payouts"].map((x, i) => `<span class="${i === 1 ? "on" : ""}">${x}</span>`).join("")}</div>
+        <div class="mini-main"><div class="mini-head"><b>My events</b><span>View all ${icon("arrow", 10)}</span></div>
+          <div class="mini-card"><img src="/img/ex-concert.webp" alt=""><div><b>Concert in Accra</b><small>${icon("calendar", 10)} Sample event</small><em>${icon("checkCircle", 10)} Selling</em></div>
+            <svg viewBox="0 0 120 40"><polyline points="0,36 18,30 34,32 50,22 66,24 82,14 100,12 120,4" fill="none" stroke="#FFB400" stroke-width="3"/></svg></div>
+          <div class="mini-rail">${star("tiny-star")} <span>Agent: posted a fresh poster. Budget left: 45 CKB.</span></div></div></div><div class="base"></div></div>
+    </div>
   </div></section>
   <section class="built-band"><div class="wrap built-on"><span>Built on</span><b>Fiber Network</b><b>Nervos CKB</b><b>Spore</b><b>BNB Smart Chain</b><b>DeepSeek</b><b>Cloudflare Workers AI</b><a class="ul" href="/docs/under-the-hood">How it fits together</a></div></section>
 
@@ -180,6 +182,12 @@ export async function landing() {
     </div>
   </div></section>
 
+  <section data-reveal class="panel split"><div class="wrap live-row">
+    <div><h2>Get your event live in minutes.</h2><p class="lead">From idea to sold out, Stubb handles the hard work.</p><a class="btn yellow" href="/app/create">Create your event ${icon("arrow", 16)}</a></div>
+    <ol class="live-steps">${[["calendar", "Create your event", "Tell the agent about your event."], ["ticket", "Sell tickets", "Start selling instantly."], ["megaphone", "Market with Agent CFO", "Let the agent promote it for you."], ["chart", "Track & manage", "See results and manage your event."]].map(([ic, t, x], i) => `<li><span class="n">${i + 1}</span><span class="badge-ic">${icon(ic as never, 22)}</span><b>${t}</b><small>${x}</small></li>`).join(`<li class="arr" aria-hidden="true">${icon("arrow", 16)}</li>`)}</ol>
+    <p class="one-strip">${icon("zap", 18)} One powerful workspace. Complete control.</p>
+  </div></section>
+
   <section data-reveal class="panel" id="posters"><div class="wrap">
     <div class="panel-head"><div><h2>Marketing, made for you.</h2><p class="lead">Example posters made with Stubb. The photo is drawn by AI with no words in it. The words and the QR code are printed by Stubb, so names, dates and prices are always right.</p></div><a class="btn yellow" href="/app/create">Make yours ${icon("arrow", 16)}</a></div>
     <div class="poster-strip">${[["ex-owambe", "Owambe in Lagos"], ["ex-gala", "Gala night"], ["ex-concert", "Concert in Accra"], ["ex-summit", "Summit in Nairobi"]].map(([f, alt]) => `<figure><img src="/img/${f}.webp" width="540" height="960" alt="Example Stubb poster: ${alt}" loading="lazy"><figcaption>${alt}</figcaption></figure>`).join("")}</div>
@@ -187,16 +195,19 @@ export async function landing() {
   </div></section>
 
   <section data-reveal class="panel split" id="cfo"><div class="wrap two">
-    <div><h2>Your agent CFO.</h2><p class="lead">Switch it on and the Stubb agent markets your event on its own. It makes your first poster when sales open and tries a fresh look when sales are slow. Every payment is a Fiber hold with a receipt in your log.</p>
+    <div><span class="chip yellow">Autonomous, inside your rules</span><h2>Smart control.<br>With clear limits.</h2><p class="lead">Switch it on and the Stubb agent markets your event on its own. It makes your first poster when sales open and tries a fresh look when sales are slow. Every payment is a Fiber hold with a receipt in your log.</p>
       <h3 class="mt">What it does by itself</h3>
       <ul class="ticks">${["Makes your first poster when sales open", "Tries a fresh look when sales are slow, at most every 12 hours", "Pays for each poster over Fiber from your budget", "Sends you a money report: ticket money held, paid out and refunded; budget spent and left", "Stops by itself when the budget runs out, and tells you"].map((t) => `<li>${icon("check", 16)}<span>${t}</span></li>`).join("")}</ul>
       <h3 class="mt">What it can never do</h3>
       <ul class="ticks no">${["Touch ticket money: buyers' payments are Fiber holds only the ticket's secret can settle", "Pay anyone but Stubb's own tools", "Spend past your budget or daily limit", "Change its own rules"].map((t) => `<li>${icon("x", 16)}<span>${t}</span></li>`).join("")}</ul>
+      <div class="safe">${icon("shield", 22)}<div><b>Your money is safe.</b><span>The agent never touches ticket money. Buyers' payments are Fiber holds only the ticket's secret can settle.</span></div></div>
     </div>
-    <div class="card pad cfo-sample"><h3>The rules you set</h3>
-      ${[["Marketing budget", "50 CKB"], ["Most per day", "15 CKB"], ["Let the agent run my marketing", "On"], ["Slow sales means", "Under 30% sold at half time"], ["Warn me when left is under", "10 CKB"], ["What it may pay for", "Stubb posters only"]].map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("")}
-      <p class="muted small">Keep a poster and its payment settles. Discard it within an hour and the hold is cancelled, so the CKB goes back. The rules are checked in code before every payment; the AI never sees them.</p>
-      <a class="btn yellow block" href="/app">Set up your CFO ${icon("arrow", 16)}</a></div>
+    <div class="card pad cfo-sample"><div class="row-between">${logo("/").replace(/^<a[^>]*>/, "<span class=\"logo\">").replace(/<\/a>$/, "</span>")}${chip("Agent active", "green", true)}</div>
+      <h4>Agent status</h4><p class="muted small">Running within your rules and budget.</p>
+      <h4>Allowed actions</h4><ul class="ticks yes">${["Make posters for your event", "Pay for them from your budget, over Fiber", "Send you a money report"].map((t) => `<li>${icon("checkCircle", 16)}<span>${t}</span></li>`).join("")}</ul>
+      <h4>The rules you set</h4>
+      ${[["Marketing budget", "50 CKB"], ["Most per day", "15 CKB"], ["Slow sales means", "Under 30% sold at half time"], ["What it may pay for", "Stubb posters only"]].map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("")}
+      <a class="btn yellow block" href="/app/agent">Set up your CFO ${icon("arrow", 16)}</a></div>
   </div></section>
 
   <section class="problem"><div class="wrap"><p>Fake tickets and fake bank alerts happen for one reason: someone has to pay first and hope. <b>With Stubb, nobody does.</b></p></div></section>
@@ -223,11 +234,17 @@ export async function landing() {
     <div id="featured">${deck(undefined)}</div>
   </div></section>
 
-  <section data-reveal class="panel split"><div class="wrap two">
-    <div><h2>Run your event.<br>Keep more.</h2><p class="lead">Sell to people who have never heard of you. They don't have to trust you, and you keep more from every sale.</p>
+  <section data-reveal class="panel split" id="fees"><div class="wrap two">
+    <div><h2>Transparent and fair.</h2><p class="lead">A simple fee that helps you keep more. Sell to people who have never heard of you: they don't have to trust you.</p>
+      <ul class="ticks yes">${["2% a ticket sold, nothing else", "No hidden charges", "Entries that aren't picked and refunds cost you nothing"].map((t) => `<li>${icon("checkCircle", 16)}<span>${t}</span></li>`).join("")}</ul>
       ${feeBars(s)}
-      <a class="btn yellow" href="/organizers">View pricing ${icon("arrow", 16)}</a></div>
-    <div>${benefits()}</div>
+      <a class="btn yellow" href="/organizers">See pricing details ${icon("arrow", 16)}</a></div>
+    <div class="card pad price-card"><div class="row-between"><div><b class="pc-t">Stubb fee</b><span class="muted small">of each ticket sold</span></div><b class="pc-big">2%</b></div>
+      <h4>Example: a $100 ticket</h4>
+      <div class="kv"><span>Ticket sale</span><b>$100.00</b></div><div class="kv"><span>Stubb fee (2%)</span><b>-$2.00</b></div>
+      <div class="kv keep"><span>You keep</span><b>$98.00</b></div>
+      <p class="muted small">Buyers add a 3% ticket guarantee at checkout, or you cover it and keep about 95%.</p>
+      <table class="cmp"><thead><tr><th>Platform</th><th>Fee</th><th>You keep</th></tr></thead><tbody><tr class="us"><td>${logo("/").replace(/^<a[^>]*>/, "<span class=\"logo\">").replace(/<\/a>$/, "</span>")}</td><td>2%</td><td>98%</td></tr><tr><td>Usual platforms</td><td>8% + a fixed fee</td><td>under 92%</td></tr></tbody></table></div>
   </div><div class="wrap">${blackBar()}</div></section>
 
   <section data-reveal class="panel split"><div class="wrap two">
@@ -325,13 +342,13 @@ const ROADMAP: [string, string, string][] = [
   ["megaphone", "Email and SMS", "Claim reminders and tickets sent by email and text message, not only in the app."],
   ["zap", "Fiber and CKB mainnet", "Real money on Fiber Network and CKB mainnet, with the same locks as today."],
   ["shield", "RUSD payouts", "Organizers paid in RUSD, a dollar stablecoin on CKB, over Fiber."],
+  ["wallet", "Pay without crypto", "Fans top up a wallet from mobile money or a card through an on-ramp partner, then pay on Fiber as today."],
   ["key", "Your own Fiber node", "Organizers connect their own Fiber node and receive payments on it directly."],
-  ["globe", "Naira payments", "Pay in naira through a licensed payment partner."],
 ];
 const roadmap = () => `<div class="roadmap">${ROADMAP.map(([ic, name, text], i) => `<div class="card pad road" style="--i:${i}"><span class="m-ic">${icon(ic as never, 20)}</span><b>${name}</b><p>${text}</p></div>`).join("")}</div>`;
 
 export async function organizers() {
-  const cur = currency();
+  const cur: Currency = "USD";
   const s = await sample();
   root().innerHTML = publicPage("/organizers", `
   <section class="page-hero"><div class="wrap two">
@@ -339,12 +356,12 @@ export async function organizers() {
     <div>${benefits()}</div></div><div class="wrap">${blackBar()}</div></section>
   <section class="panel"><div class="wrap two">
     <div><h2>What it costs</h2>
-      <p><b>2% on tickets sold.</b> Typical platforms charge 8% plus ₦100 a ticket. Entries that aren't picked and refunds cost you nothing, ever.</p>
+      <p><b>2% on tickets sold.</b> Typical platforms charge about 8%. Entries that aren't picked and refunds cost you nothing, ever.</p>
       <p><b>The 3% ticket guarantee.</b> Buyers add it at checkout as its own line, and get it back if they aren't picked in a draw or the sale is cancelled. Or you cover it: buyers pay exactly your price and you keep about 95%.</p>
       <p><b>Paid when the ticket is claimed.</b> Each buyer's claim pays you straight away over Fiber, a network for fast payments, in RUSD, a dollar stablecoin (on testnet, CKB).</p></div>
     <form class="card pad calc" id="calc">
       <h3>Fee calculator</h3>
-      <div class="row2"><label>Tickets<input name="n" type="number" min="1" value="500"></label><label>Price (${cur})<input name="p" type="number" min="1" value="${cur === "NGN" ? 20000 : 20}"></label></div>
+      <div class="row2"><label>Tickets<input name="n" type="number" min="1" value="500"></label><label>Price (${cur})<input name="p" type="number" min="1" value="20"></label></div>
       <label class="switch"><input type="checkbox" name="cover"><span></span>I'll cover the 3% guarantee</label>
       <div class="calc-out" id="calc-out"></div>
     </form></div></section>
@@ -360,13 +377,13 @@ export async function organizers() {
     const n = Math.max(0, Number(f.get("n"))), p = Math.max(0, Number(f.get("p"))), cover = f.get("cover") === "on";
     const gross = n * p;
     const stubb = gross * 0.02 + (cover ? gross * 0.03 : 0);
-    const usual = gross * 0.08 + (cur === "NGN" ? 100 * n : 0);
+    const usual = gross * 0.08;
     document.getElementById("calc-out")!.innerHTML = `
       <div class="kv"><span>Buyers pay per ticket</span><b>${money(cover ? p : p * 1.03, cur)}</b></div>
       <div class="kv"><span>You keep on Stubb</span><b class="good">${money(gross - stubb, cur)}</b></div>
       <div class="kv"><span>You'd keep on a typical platform</span><b>${money(gross - usual, cur)}</b></div>
       <div class="kv total"><span>Difference</span><b>${money(usual - stubb, cur)}</b></div>
-      ${cur === "NGN" ? "" : `<p class="muted small">Typical platform: 8% (plus ₦100 a ticket in Nigeria).</p>`}`;
+      <p class="muted small">Typical platform: about 8%. Buyers pay in CKB at the live rate.</p>`;
   };
   form.oninput = update;
   update();
@@ -401,7 +418,7 @@ export async function explore(_p: string[], q: URLSearchParams) {
     const rows = await Promise.all(shown.map(async (d) => `<a class="drop-row" href="/d/${esc(d.id)}">${ticketImg(d.id)}
       <div class="dr-main"><b>${esc(d.name)}</b><span>${icon("calendar", 14)} ${when2(d)} ${d.venue ? `· ${icon("pin", 14)} ${esc(d.venue)}` : ""}</span></div>
       <div class="dr-nums"><span><b>${d.tickets.toLocaleString()}</b> tickets</span>${d.mode === "instant" ? `<span><b>${(d.sold ?? 0).toLocaleString()}</b> sold</span><span><b>${(d.left ?? 0).toLocaleString()}</b> left</span>` : `<span><b>${d.entries.toLocaleString()}</b> entered</span><span><b>${esc(d.odds)}</b></span>`}</div>
-      <div class="dr-price"><b>${usdt(d.checkout.ticket)}</b><span>${esc(await local(d.checkout.ticket))}</span></div>
+      <div class="dr-price"><b>${usdt(d.checkout.ticket)}</b><span>${esc(await equiv(d.checkout.ticket))}</span></div>
       <div class="dr-end">${phaseChip(d.phase)}<span class="muted small">${d.phase === "open" ? `Closes in ${left(d.closesAt - Date.now())}` : ""}</span></div></a>`));
     document.getElementById("list")!.innerHTML = rows.length ? `<div class="drop-list">${rows.join("")}</div>` : empty("No drops yet", "Nothing matches. Try another search, or create the first drop.", `<a class="btn yellow" href="/app/create">Create a drop</a>`);
   };

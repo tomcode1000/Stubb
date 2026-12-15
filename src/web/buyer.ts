@@ -1,18 +1,18 @@
 /** The buyer's screens: the drop page, enter and pay, the result, the ticket at the door, and my tickets. */
 import { renderSVG } from "uqr";
 import {
-  api, clock, doorCode, download, esc, hasVaultKey, importEntries, knownMe, signForTicket, syncVault, ticketPublicKey, findEntry, left, local, myEntries, newSecret, saveEntry, shortId, usdt, when,
+  api, clock, doorCode, download, esc, hasVaultKey, importEntries, knownMe, signForTicket, syncVault, ticketPublicKey, equiv, findEntry, left, myEntries, newSecret, saveEntry, shortId, usdt, when,
   type EntryStatus, type Hex, type MyEntry, type PublicDrop,
 } from "./lib.js";
-import { ticketImg } from "./public.js";
+import { kindLabel, ticketImg } from "./public.js";
 import { every, go, root } from "./router.js";
-import { copy, empty, failed, icon, loading, notFound, publicPage, ticketStatus, toast } from "./ui.js";
+import { bigState, copy, empty, failed, icon, loading, logo, notFound, publicPage, ticketStatus, toast } from "./ui.js";
 
 const qr = (text: string) => renderSVG(text, { border: 1, pixelSize: 6 });
 const drop = (id: string) => api<PublicDrop>(`/drops/${encodeURIComponent(id)}`);
 const dateOf = (d: PublicDrop) => esc(d.date ?? when(d.closesAt));
 const meta = (d: PublicDrop) => `<p class="meta">${icon("calendar", 16)} ${dateOf(d)}${d.venue ? `<span class="dot">•</span>${icon("pin", 16)} ${esc(d.venue)}` : ""}</p>`;
-const heldNote = () => `<p class="held-note">${icon("shieldCheck", 16)} Your money is held, not spent. No ticket, no charge: it comes straight back.</p>`;
+const heldNote = () => `<p class="held-note">${icon("shieldCheck", 16)} Your ticket or your money back. Your payment is held, not spent, until you claim.</p>`;
 
 // ---------- 17. drop page ----------
 
@@ -39,21 +39,29 @@ export async function dropPage([id]: string[], q: URLSearchParams) {
     : full ? (inst ? "Sold out. A ticket comes back on sale if a buyer's checkout lapses or they don't claim." : "This drop is full: no more entries can be held.")
     : "";
   const price = d.checkout.ticket;
+  const open = d.phase === "open" && !state;
+  const box = (ic: string, title: string, text: string) => `<div class="ev-box">${icon(ic as never, 34)}<b>${title}</b><span>${esc(text)}</span></div>`;
+  const action = mine ? `<a class="btn yellow block lg" href="/t/${mine.paymentHash}">${inst ? "View your ticket" : "You're in: view your entry"} ${icon("arrow")}</a>`
+    : !state ? (inst
+      ? `<div class="price-box"><b>${usdt(price)}</b><span>Per ticket</span><small>${esc(await equiv(price))}</small></div><a class="btn yellow block lg" href="/d/${esc(d.id)}/enter${promoter ? `?p=${encodeURIComponent(promoter)}` : ""}">${icon("ticket")} Buy ticket</a>`
+      : `<div class="ev-box draw">${icon("dice", 30)}<div><b>Draw open</b><span>Join the draw for a chance to get a ticket: ${usdt(price)} <small>${esc(await equiv(price))}</small>, all back if you're not picked.</span></div></div><a class="btn outline block lg" href="/d/${esc(d.id)}/enter${promoter ? `?p=${encodeURIComponent(promoter)}` : ""}">Enter draw</a>`)
+    : full && d.phase === "open" ? box("ticketOff", "Sold out", state)
+    : box("lock", d.phase === "cancelled" ? "Sale cancelled" : "Event closed", state);
   root().innerHTML = publicPage("/explore", `
-  <section class="drop-page"><div class="wrap two">
-    <div class="drop-art"><div class="glow"></div>${ticketImg(d.id, "tilt")}</div>
-    <div class="drop-info">
+  <section class="drop-page"><div class="wrap">
+    <div class="card event-card"><div class="ev-art">${d.poster ? `<img src="${esc(d.poster.square)}" alt="Poster for ${esc(d.name)}">` : ticketImg(d.id, "tilt")}</div>
+    <div class="drop-info">${logo(`/d/${esc(d.id)}`)}
       ${promoter && d.promoters.includes(promoter) ? `<p class="shared">${icon("megaphone", 15)} Shared by ${esc(promoter)}</p>` : ""}
-      <h1>${esc(d.name)}</h1>${meta(d)}
-      ${inst ? `<div class="stat3"><div>${icon("ticket", 20)}<b>${d.tickets.toLocaleString()}</b><span>Tickets</span></div><div>${icon("users", 20)}<b>${(d.sold ?? 0).toLocaleString()}</b><span>Sold</span></div><div>${icon("chart", 20)}<b>${(d.left ?? 0).toLocaleString()}</b><span>Left</span></div></div>` : `<div class="stat3"><div>${icon("ticket", 20)}<b>${d.tickets.toLocaleString()}</b><span>Tickets</span></div><div>${icon("users", 20)}<b>${d.entries.toLocaleString()}</b><span>Entered</span></div><div>${icon("chart", 20)}<b>${esc(d.odds.replace("every entry wins", "Everyone"))}</b><span>Odds</span></div></div>`}
-      <p class="big-price">${usdt(price)} <span>(${esc((await local(price)).replace("≈ ", "≈ ")) || "USDT"})</span></p>
-      ${d.phase === "open" && !state ? `<p class="countdown ${soon ? "soon" : ""}">${icon("clock", 16)} ${inst ? "Sales end in" : "Closes in"} <b id="cd">${left(d.closesAt - Date.now())}</b></p>` : ""}
-      ${state ? `<div class="notice">${icon("info")} ${state}</div>` : mine ? `<a class="btn yellow block lg" href="/t/${mine.paymentHash}">${inst ? "View your ticket" : "You're in: view your entry"} ${icon("arrow")}</a>` : `<a class="btn yellow block lg" href="/d/${esc(d.id)}/enter${promoter ? `?p=${encodeURIComponent(promoter)}` : ""}">${inst ? "Buy ticket" : "Enter"} for ${usdt(price)}</a>`}
+      <h1>${esc(d.name)}</h1><p class="tag">${esc(kindLabel(d.kind))}</p>${meta(d)}
+      ${action}
+      ${open ? `<p class="countdown ${soon ? "soon" : ""}">${icon("clock", 16)} ${inst ? "Sales end in" : "Closes in"} <b id="cd">${left(d.closesAt - Date.now())}</b></p>` : ""}
       ${heldNote()}
-      <div class="how3"><h3>How it works</h3>
+    </div></div>
+    <div class="drop-more">${inst ? `<div class="stat3"><div>${icon("ticket", 20)}<b>${d.tickets.toLocaleString()}</b><span>Tickets</span></div><div>${icon("users", 20)}<b>${(d.sold ?? 0).toLocaleString()}</b><span>Sold</span></div><div>${icon("chart", 20)}<b>${(d.left ?? 0).toLocaleString()}</b><span>Left</span></div></div>` : `<div class="stat3"><div>${icon("ticket", 20)}<b>${d.tickets.toLocaleString()}</b><span>Tickets</span></div><div>${icon("users", 20)}<b>${d.entries.toLocaleString()}</b><span>Entered</span></div><div>${icon("chart", 20)}<b>${esc(d.odds.replace("every entry wins", "Everyone"))}</b><span>Odds</span></div></div>`}
+      <div class="card pad how3"><h3>How it works</h3>
         ${inst ? `<p>First come, first served: you get your ticket the moment your payment is held. Claim it within ${d.claimWindowHours} hours; only then is the organizer paid. Don't claim, and every coin comes back. Sales end ${esc(when(d.closesAt))}.</p>` : `<p>Entries close ${esc(when(d.closesAt))}. A fair draw picks ${d.tickets.toLocaleString()} ${d.tickets === 1 ? "winner" : "winners"}${d.waitlist ? ` and a waitlist of ${d.waitlist}` : ""}. Winners claim their ticket within ${d.claimWindowHours} hours.</p>
-        <a class="ul" href="/verify?drop=${esc(d.id)}">How we know it's fair</a>`}</div>
-    </div></div></section>`);
+        <a class="ul" href="/verify?drop=${esc(d.id)}">How we know it's fair</a>`}</div></div>
+  </div></section>`);
   if (d.phase === "open") every(1000, () => { const el = document.getElementById("cd"); if (el) el.textContent = left(d.closesAt - Date.now()); });
 }
 
@@ -72,10 +80,10 @@ let demoInfo: { available: boolean; address?: string; maxCkb?: string; perVisito
 async function checkoutLines(d: PublicDrop) {
   const c = d.checkout;
   return `<div class="lines">
-    <div class="kv"><span>Ticket</span><b>${usdt(c.ticket)} <small>${esc(await local(c.ticket))}</small></b></div>
-    <details class="kv-d"><summary class="kv"><span>Ticket guarantee (3%) ${icon("info", 14)}</span><b>${c.guaranteePaidBy === "organizer" ? "Included by the organizer" : `${usdt(c.guarantee)} <small>${esc(await local(c.guarantee))}</small>`}</b></summary>
+    <div class="kv"><span>Ticket</span><b>${usdt(c.ticket)} <small>${esc(await equiv(c.ticket))}</small></b></div>
+    <details class="kv-d"><summary class="kv"><span>Ticket guarantee (3%) ${icon("info", 14)}</span><b>${c.guaranteePaidBy === "organizer" ? "Included by the organizer" : `${usdt(c.guarantee)} <small>${esc(await equiv(c.guarantee))}</small>`}</b></summary>
       <p class="muted small">Ticket or your money back: no fake tickets, and your money back in full if the sale is cancelled before you get your ticket. ${d.mode === "instant" ? "" : " If you don't win, it comes back with everything else."}</p></details>
-    <div class="kv total"><span>Total held</span><b>${usdt(c.total)} <small>${esc(await local(c.total))}</small></b></div></div>`;
+    <div class="kv total"><span>Total held</span><b>${usdt(c.total)} <small>${esc(await equiv(c.total))}</small></b></div></div>`;
 }
 
 export async function enterPage([id]: string[], q: URLSearchParams) {
@@ -323,13 +331,13 @@ async function view(s: EntryStatus, d: PublicDrop, mine: MyEntry | undefined, ha
         <div class="door-frame"><div class="door-qr" id="door-qr">${qr(doorCode(hash, mine))}</div><b>#${s.ticketNo}</b></div>
         <p class="center">Present this code at the event entrance to get in.</p><p class="muted small center">It changes every few seconds, so a screenshot won't work.</p></div>`;
     }
-    return `<div class="tp-head">${back}<h2>Ticket details</h2></div>
-      <img class="tix full" src="/api/entries/${hash}/ticket.svg" alt="Your ticket for ${esc(d.name)}">
-      <h3>${esc(d.name)}</h3>${meta(d)}
-      <div class="kv-card"><div class="kv"><span>Ticket<br><b>#${s.ticketNo}</b></span><span class="chip green">Claimed</span></div></div>
-      <button class="btn yellow block" id="door">${icon("scan")} Show at door</button>
-      <details class="drawer"><summary>Event details ${icon("down")}</summary>
-        <div class="kv"><span>Ticket ID</span><code>${esc(s.ticketRef ?? "")}</code></div>
+    return `<div class="tp-head">${back}<h2>Your ticket</h2></div>
+      <div class="card confirm"><img class="tix full" src="/api/entries/${hash}/ticket.svg" alt="Your ticket for ${esc(d.name)}">
+        <span class="ok-pill">${icon("checkCircle", 18)} Ticket confirmed!</span>
+        <h3>${esc(d.name)}</h3>${meta(d)}
+        <div class="ref-box"><span>Ticket reference</span><b>#${s.ticketNo}</b>${s.ticketRef ? `<code>${esc(s.ticketRef)}</code>` : ""}</div>
+        <button class="btn yellow block" id="door">${icon("scan")} Show at door</button></div>
+      <details class="drawer"><summary>Proof ${icon("down")}</summary>
         ${s.txs.claim ? `<div class="kv"><span>Payment</span><a class="ul" href="${s.method === "ckb" ? "https://testnet.explorer.nervos.org/transaction/" : "https://testnet.bscscan.com/tx/"}${esc(s.txs.claim)}" target="_blank" rel="noopener">view ${icon("external", 13)}</a></div>` : ""}
         ${inst ? "" : `<div class="kv"><span>Draw</span><a class="ul" href="/verify?drop=${esc(d.id)}">check the draw</a></div>`}</details>`;
   }
@@ -339,18 +347,19 @@ async function view(s: EntryStatus, d: PublicDrop, mine: MyEntry | undefined, ha
   }
   if (s.entry === "held") {
     return `${back}<div class="result"><div class="res-ic green">${icon("check", 40)}</div><h2>Entry confirmed</h2><p class="muted">You're in the draw for ${esc(d.name)}.</p></div>
-      ${rows([["Entry ID", shortId(hash)], ["Amount", `${usdt(amount)} <small>${esc(await local(amount))}</small>`], ["Status", "Held"]])}
+      ${rows([["Entry ID", shortId(hash)], ["Amount", `${usdt(amount)} <small>${esc(await equiv(amount))}</small>`], ["Status", "Held"]])}
       <p class="muted small center">${usdt(amount)} held. If you don't win, it comes straight back.${d.phase === "open" ? ` The draw runs after entries close in ${left(d.closesAt - Date.now())}.` : ""}</p>
       <a class="btn yellow block" href="/tickets">View my entries</a><a class="btn outline block" href="/explore">Explore more drops</a>`;
   }
   if (status.label === "Refunded" || s.entry === "expired" || s.payment === "refunded" || s.payment === "lapsed") {
     const back2 = s.payment === "refunded" || s.payment === "lapsed" ? "Refunded" : "On its way back";
     const expired = s.entry === "expired";
-    return `${back}<div class="result"><div class="res-ic red">${icon("x", 40)}</div><h2>${expired ? "Not claimed in time" : s.payment === "lapsed" ? "Payment not received in time" : "Not this time"}</h2>
-      <p class="muted">${expired ? `You didn't claim in time, so your ${usdt(amount)} has been returned.` : s.payment === "lapsed" ? "The time to pay ran out. Anything you sent comes straight back." : `You weren't selected in this draw. Your ${usdt(amount)} is ${back2 === "Refunded" ? "back with you" : "on its way back"}.`}</p></div>
-      ${rows([["Refund amount", usdt(amount)], ["Status", `<span class="chip ${back2 === "Refunded" ? "green" : "yellow"}">${back2}</span>`]])}
+    const done = back2 === "Refunded";
+    const why = expired ? `You didn't claim in time, so your ${usdt(amount)} ${done ? "has been returned" : "is on its way back"}.` : s.payment === "lapsed" ? "The time to pay ran out. Anything you sent comes straight back." : `You weren't selected in this draw. Your ${usdt(amount)} is ${done ? "back with you" : "on its way back"}.`;
+    return `${back}${bigState(done ? "green" : "yellow", done ? "check" : "clock", done ? "Refund processed" : "Refund on its way", esc(why))}
+      <div class="pair"><span>${icon("wallet", 15)} Refund amount<b>${usdt(amount)}</b></span><span>${icon("clock", 15)} Status<b>${back2}</b></span></div>
       ${s.note ? `<p class="muted small">${esc(s.note)}</p>` : ""}
-      <a class="btn outline block" href="/explore">Explore more drops</a>${d.draw ? `<p class="center small"><a class="ul" href="/verify?drop=${esc(d.id)}">See the draw proof</a></p>` : ""}`;
+      <a class="btn yellow block" href="/explore">Back to events</a>${d.draw ? `<p class="center small"><a class="ul" href="/verify?drop=${esc(d.id)}">See the draw proof</a></p>` : ""}`;
   }
   // Waiting for the payment.
   const ckb = s.method === "ckb", payTo = ckb ? s.payTo : s.depositAddress;

@@ -1,5 +1,5 @@
 /** Shared pieces: the logo, icons, the public header and footer, the organizer sidebar, chips and system states. */
-import { CURRENCIES, currency, esc, knownMe, organizerKeys } from "./lib.js";
+import { CURRENCIES, currency, esc, knownMe, organizerKeys, when, type PublicDrop } from "./lib.js";
 
 // ---------- brand ----------
 
@@ -121,6 +121,15 @@ const P: Record<string, string> = {
   phone: "M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
   user: "M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z",
   logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+  home: "M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6",
+  image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01",
+  pause: "M8 5v14M16 5v14",
+  zoom: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3M11 8v6M8 11h6",
+  bot: "M6 9h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM12 5v4M12 4h.01M9 14h.01M15 14h.01",
+  square: "M5 5h14v14H5z",
+  ticketOff: "M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4zM4 4l16 16",
+  dice: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01",
+  folder: "M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
 };
 export const icon = (name: keyof typeof P, size = 18) =>
   `<svg class="i" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[name]}"/></svg>`;
@@ -167,22 +176,40 @@ export const publicPage = (active: string, body: string) => `${header(active)}<m
 
 // ---------- organizer app ----------
 
-export function appPage(active: string, body: string): string {
+/** The organizer workspace: the sidebar, the work, and (when given) the agent rail on the right. */
+export function appPage(active: string, body: string, o: { rail?: string; event?: { id: string; name: string; date?: string } } = {}): string {
   const item = (href: string, ic: keyof typeof P, label: string) => `<a href="${href}" class="side-item ${active === href ? "on" : ""}">${icon(ic)}<span>${label}</span></a>`;
   return `<div class="app-shell">
     <aside class="side">${logo()}
       <nav>
-        ${item("/app", "grid", "Dashboard")}
-        ${item("/app/drops", "ticket", "Drops")}
-        <a href="/app/create" class="side-item ${active === "/app/create" ? "on" : ""}">${icon("plus")}<span>Create drop</span></a>
+        ${item("/app", "home", "Home")}
+        ${item("/app/drops", "calendar", "Events")}
+        ${item("/app/create", "plus", "Create")}
+        ${item("/app/marketing", "megaphone", "Marketing")}
+        ${item("/app/agent", "bot", "Agent")}
         ${item("/app/payouts", "wallet", "Payouts")}
         ${item("/app/settings", "gear", "Settings")}
-        ${item("/docs", "doc", "Docs")}
       </nav>
-      <a class="help" href="/docs/organizer-guide">${mark(30)}<span><b>Need help?</b><br>Visit our docs ${icon("arrow", 12)}</span></a>
+      ${o.event ? `<a class="side-event" href="/app/drops/${esc(o.event.id)}"><img class="tix" src="/api/drops/${encodeURIComponent(o.event.id)}/ticket.svg" alt=""><span><b>${esc(o.event.name)}</b>${o.event.date ? `<small>${esc(o.event.date)}</small>` : ""}</span></a>` : ""}
+      <a class="help" href="/docs/organizer-guide"><span><b>Need help?</b> ${star("help-star")}<br>Read the organizer guide.<br><u>Learn more ${icon("arrow", 12)}</u></span></a>
     </aside>
-    <main class="app-main">${body}</main></div>`;
+    <main class="app-main">${o.rail ? `<div class="ws"><div class="ws-main">${body}</div>${o.rail}</div>` : body}</main></div>`;
 }
+
+/** The agent rail: what the Stubb agent and the fixed rules did, newest first, and what comes next. */
+export type RailItem = { tone: "blue" | "green" | "gray" | "red"; title: string; text?: string };
+export function rail(items: RailItem[], extra = "", title = "Agent Activity"): string {
+  const ic = (t: RailItem["tone"]) => (t === "green" ? icon("check", 12) : t === "red" ? icon("x", 12) : "");
+  return `<aside class="rail"><h3 class="rail-h">${star("rail-star")} ${esc(title)}</h3>
+    <ul class="rail-list">${items.map((x) => `<li class="${x.tone}"><i>${ic(x.tone)}</i><div><b>${esc(x.title)}</b>${x.text ? `<span>${esc(x.text)}</span>` : ""}</div></li>`).join("")}</ul>${extra}</aside>`;
+}
+/** A soft blue card in the rail: a note, or the next step with a button. */
+export const railCard = (ic: keyof typeof P, title: string, text: string, link?: [string, string]) =>
+  `<div class="rail-card">${icon(ic, 16)}<div><b>${esc(title)}</b><p>${esc(text)}</p>${link ? `<a class="btn outline sm block" href="${link[0]}">${esc(link[1])} ${icon("arrow", 14)}</a>` : ""}</div></div>`;
+
+/** A big centred state: a coloured blob with an icon, a title, a line, and buttons. */
+export const bigState = (tone: "green" | "red" | "yellow", ic: keyof typeof P, title: string, text: string, actions = "") =>
+  `<div class="big-state"><div class="blob ${tone}"><span>${icon(ic, 40)}</span><em></em></div><h2>${esc(title)}</h2><p class="muted">${text}</p>${actions}</div>`;
 
 export const backLink = (href: string) => `<a class="back" href="${href}">${icon("back", 16)} Back</a>`;
 
@@ -191,7 +218,7 @@ export const backLink = (href: string) => `<a class="back" href="${href}">${icon
 export type Tone = "green" | "yellow" | "gray" | "blue" | "purple" | "red";
 export const chip = (label: string, tone: Tone, dot = false) => `<span class="chip ${tone}">${dot ? "<i></i>" : ""}${esc(label)}</span>`;
 
-export const PHASE: Record<string, [string, Tone]> = { open: ["Live", "green"], closed: ["Drawing", "yellow"], drawn: ["Claiming", "yellow"], done: ["Finished", "gray"], cancelled: ["Cancelled", "red"] };
+export const PHASE: Record<string, [string, Tone]> = { open: ["Selling", "green"], closed: ["Closed", "gray"], drawn: ["Claiming", "yellow"], done: ["Finished", "green"], cancelled: ["Cancelled", "red"] };
 export const phaseChip = (phase: string) => chip(...(PHASE[phase] ?? [phase, "gray"]), true);
 
 /** The buyer's view of an entry, from the payment and the drop's record of it. */
@@ -214,7 +241,7 @@ export function ticketStatus(s: { payment?: string; entry?: string; usedAt?: num
 
 // ---------- system states ----------
 
-export const loading = (text = "Loading…") => `<div class="state"><div class="spinner"></div><b>${esc(text)}</b><p class="muted">Please wait a moment.</p></div>`;
+export const loading = (text = "Loading…", sub = "Please wait a moment.", ic: keyof typeof P = "ticket") => `<div class="state"><div class="ring">${icon(ic, 34)}</div><b>${esc(text)}</b><p class="muted">${esc(sub)}</p></div>`;
 export const empty = (title: string, text: string, action = "") => `<div class="state"><div class="state-ic">${icon("ticket", 40)}</div><b>${esc(title)}</b><p class="muted">${esc(text)}</p>${action}</div>`;
 export const failed = (text: string) => `<div class="state err"><div class="state-ic red">${icon("alert", 40)}</div><b>Something went wrong</b><p class="muted">${esc(text)}</p><button class="btn outline" data-retry>Retry</button></div>`;
 export const notFound = () => `<div class="state big"><div class="n404">404</div><b>Page not found</b><p class="muted">The page you're looking for couldn't be found.</p><a class="btn yellow" href="/">Go back home</a></div>`;
@@ -241,3 +268,31 @@ export async function copy(text: string, what = "Copied") {
 
 /** The organizer's drops on this device, for the "signed in" state. */
 export const signedIn = () => organizerKeys().length > 0;
+
+// ---------- one event's workspace: header and tabs ----------
+
+export type WsTab = "overview" | "tickets" | "marketing" | "cfo" | "door";
+/** The event's picture: its kept poster, or its ticket. */
+export const eventThumb = (d: Pick<PublicDrop, "id" | "poster">, cls = "ws-thumb") => `<img class="${cls}" src="${d.poster ? esc(d.poster.square) : `/api/drops/${encodeURIComponent(d.id)}/ticket.svg`}" alt="">`;
+export const sideEvent = (d: Pick<PublicDrop, "id" | "name" | "date" | "closesAt">) => ({ id: d.id, name: d.name, date: d.date ?? when(d.closesAt) });
+export function wsHead(d: PublicDrop, tab: WsTab): string {
+  const base = `/app/drops/${esc(d.id)}`;
+  const t = (k: WsTab, href: string, label: string) => `<a href="${href}" class="${tab === k ? "on" : ""}">${label}</a>`;
+  return `<a class="back" href="/app/drops">${icon("back", 16)} Back to Events</a>
+  <div class="ws-head">${eventThumb(d)}
+    <div class="ws-title"><div class="mg-title"><h1>${esc(d.name)}</h1>${phaseChip(d.phase)}</div>
+      <p class="meta">${icon("calendar", 15)} ${esc(d.date ?? when(d.closesAt))}</p>${d.venue ? `<p class="meta">${icon("pin", 15)} ${esc(d.venue)}</p>` : ""}</div>
+    <div class="ws-btns"><a class="btn outline sm" href="/d/${esc(d.id)}" target="_blank" rel="noopener">View event page</a><button class="btn yellow sm" data-share="${esc(`${location.origin}/d/${d.id}`)}">Share ${icon("external", 14)}</button></div></div>
+  <nav class="tabs">${t("overview", base, "Overview")}${t("tickets", `${base}/tickets`, "Tickets")}${t("marketing", `${base}/posters`, "Marketing")}${t("cfo", `${base}/cfo`, "Agent CFO")}${t("door", `${base}/door`, "Door")}</nav>`;
+}
+
+/** Tickets paid over time, as a small area chart. `times` are when each was paid. */
+export function salesChart(times: number[], since: number): string {
+  if (times.length < 2) return `<p class="muted small chart-empty">${icon("chart", 16)} The chart fills in as buyers claim their tickets.</p>`;
+  const t = times.slice().sort((a, b) => a - b), end = Math.max(Date.now(), t[t.length - 1]!), start = Math.min(since, t[0]!);
+  const W = 600, H = 120, x = (v: number) => ((v - start) / Math.max(1, end - start)) * W, y = (n: number) => H - 8 - (n / t.length) * (H - 20);
+  const pts = [[0, H - 8] as [number, number], ...t.map((v, i) => [x(v), y(i + 1)] as [number, number]), [W, y(t.length)] as [number, number]];
+  const line = pts.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(" ");
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${t.length} tickets paid over time"><polygon points="0,${H} ${line} ${W},${H}" fill="rgba(255,194,26,.18)"/><polyline points="${line}" fill="none" stroke="var(--yellow-2)" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+    <div class="chart-x"><span>${esc(when(start))}</span><span>Now</span></div>`;
+}

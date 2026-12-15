@@ -1,12 +1,13 @@
 /** Every page and its path, plus the app-wide handlers (currency switch, retry, offline). */
+import { mountAsk } from "./ask.js";
 import { dropPage, enterPage, myTickets, ticketPage } from "./buyer.js";
 import { docArticle, docsHome } from "./docs.js";
 import { me, setCurrency, signOut, type Currency } from "./lib.js";
-import { createDrop, dashboard, gate, manageDrop, payouts, settings } from "./organizer.js";
+import { createDrop, dashboard, doorTab, gate, manageDrop, payouts, pickEvent, settings, ticketsTab } from "./organizer.js";
 import { explore, howItWorks, landing, organizers, signIn, verify } from "./public.js";
 import { cfoPage, checkPosterPage, posterStudio } from "./posters.js";
 import { go, notFoundPage, render, root, route, startRouter } from "./router.js";
-import { notFound, publicPage, toast } from "./ui.js";
+import { copy, notFound, publicPage, toast } from "./ui.js";
 
 export async function startApp() {
   route(/^\/$/, landing);
@@ -24,6 +25,10 @@ export async function startApp() {
   route(/^\/app$/, (p, q) => dashboard(p, q));
   route(/^\/app\/drops$/, (p, q) => dashboard(p, q, true));
   route(/^\/app\/drops\/([^/]+)$/, manageDrop);
+  route(/^\/app\/drops\/([^/]+)\/tickets$/, ticketsTab);
+  route(/^\/app\/drops\/([^/]+)\/door$/, doorTab);
+  route(/^\/app\/marketing$/, () => pickEvent("posters"));
+  route(/^\/app\/agent$/, () => pickEvent("cfo"));
   route(/^\/app\/drops\/([^/]+)\/posters$/, posterStudio);
   route(/^\/posters\/check$/, checkPosterPage);
   route(/^\/app\/drops\/([^/]+)\/cfo$/, cfoPage);
@@ -42,10 +47,17 @@ export async function startApp() {
   });
   document.addEventListener("click", (ev) => {
     if ((ev.target as Element).closest?.("[data-retry]")) void render();
+    const share = (ev.target as Element).closest?.<HTMLElement>("[data-share]");
+    if (share) {
+      const url = share.dataset.share!;
+      if (navigator.share) void navigator.share({ url }).catch(() => undefined);
+      else void copy(url, "Event link copied");
+    }
     if ((ev.target as Element).closest?.("[data-signout]")) void signOut().then(() => { toast("Signed out"); go("/"); });
   });
   window.addEventListener("offline", () => toast("You're offline. Check your connection and try again.", "err"));
   window.addEventListener("online", () => toast("Back online"));
+  mountAsk();
   await me(); // so the header knows who is signed in before the first page draws
   startRouter();
 }

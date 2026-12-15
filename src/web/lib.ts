@@ -60,6 +60,8 @@ export interface PublicDrop {
   closesAt: number;
   seedCommitment: Hex;
   promoters: string[];
+  /** The organizer's latest kept poster, when there is one. */
+  poster?: { story: string; square: string };
   draw?: { seed: Hex; blockHash: Hex; entryListHash: Hex; drawSeed: Hex; winners: Hex[]; waitlist: Hex[]; entries?: Hex[] };
 }
 
@@ -285,6 +287,19 @@ export async function local(usdtAmount: string | number): Promise<string> {
   } catch {
     return "";
   }
+}
+/** CKB per dollar at the live rate (cached for the page). */
+export const ckbRate = () => rate("CKB" as Currency);
+export const ckb = (v: number) => `${v.toLocaleString("en", { maximumFractionDigits: 2 })} CKB`;
+/** "≈ 2,480 CKB · ≈ ₦20,000": a dollar amount in CKB, and in the visitor's own currency unless that is dollars. */
+export async function equiv(usdAmount: string | number): Promise<string> {
+  const n = Number(usdAmount), parts: string[] = [];
+  try {
+    parts.push(`≈ ${Math.round(n * (await ckbRate()).perUsdt).toLocaleString("en")} CKB`);
+  } catch { /* dollars only */ }
+  const l = await local(n);
+  if (l) parts.push(l);
+  return parts.join(" · ");
 }
 export const clock = (ms: number) => new Date(ms).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hour12: false });
 export const when = (ms: number) => new Date(ms).toLocaleString("en", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

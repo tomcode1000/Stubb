@@ -179,7 +179,7 @@ export function checkDraft(raw: unknown, now: number, offsetMin: number): { draf
     else if (start - 2 * DAY >= now + HOUR) { closes = start - 2 * DAY; why = "two days before the event"; }
     else { closes = Math.max(now + 10 * 60_000, start - HOUR); why = "shortly before the event"; }
     closes = Math.floor(closes / (15 * 60_000)) * 15 * 60_000;
-    notes.push(`Entries close ${why}. Change it on step 3 if you like.`);
+    notes.push(`Sales close ${why}. Change it on step 2 if you like.`);
   }
   if (start !== undefined && closes !== undefined && closes >= start) errors.push("the event is too soon to run a sale before it");
 
@@ -245,7 +245,7 @@ export async function settleCurrency(raw: unknown, opts: Pick<DraftOptions, "cur
   if ((CURRENCIES as readonly string[]).includes(cur)) return [];
   const mine = opts.cur ?? "USD";
   r.cur = mine;
-  return price === undefined ? [] : [`Your message didn't name a currency, so Stubb used ${mine}, the currency you picked on the site. Change it on step 3 if you meant another.`];
+  return price === undefined ? [] : [`Your message didn't name a currency, so Stubb used ${mine}. Change it on step 3 if you meant another.`];
 }
 
 export async function draftDrop(message: string, chat: Chat, opts: DraftOptions): Promise<DraftResult> {

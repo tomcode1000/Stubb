@@ -22,6 +22,7 @@
  *   POST /api/auth/register|login/options, /verify   organizer passkeys; POST /api/auth/logout; GET /api/me
  *   GET  /api/drops/:id/gate             gate staff: the drop's name and how many are in
  *   GET|POST /api/me/vault               a signed-in buyer's tickets, encrypted in their browser (Stubb can't read them)
+ *   POST /api/ask                        anyone: Ask Stubb answers a question about Stubb from fixed facts (30 an hour per visitor)
  *   POST /api/agent/draft                signed-in organizer: the Stubb agent drafts a drop from one message (never publishes)
  *   POST /api/studio/art                 signed-in organizer: AI background art for a ticket, checked before it is returned
  *   POST /api/studio/preview             a ticket design with that art (create-drop preview); the art is checked again
@@ -49,6 +50,7 @@ import { ckbPayTerms, MIN_PAY_CAPACITY, quoteCkb, SHANNONS, type CkbPayTerms, ty
 import type { Hub, HubEntry } from "../hub/hub.js";
 import { EVENT_KINDS } from "../studio/themes.js";
 import { CURRENCIES, type Currency } from "../money/rates.js";
+import { askStubb, cleanHistory } from "../agent/ask.js";
 import { activity, AgentError, buyerShouldBeReminded, claimReminder, draftDrop, finalReport, MAX_MESSAGE } from "../agent/agent.js";
 import { designArt, type Chat } from "../studio/design.js";
 import { ALLOWED, DEFAULT_SETTINGS, HOLD_KEEP_MS, mayPay, nextMove, readSettings, report, SHANNONS_PER_CKB, type Charge } from "../agent/cfo.js";
@@ -515,6 +517,23 @@ export function createApp(deps: AppDeps) {
     }
   }
 
+  const asks = new Map<string, number[]>();
+  async function ask(req: IncomingMessage) {
+    if (!deps.agent) throw new HttpError(503, "Ask Stubb is not connected here; read the docs at /docs");
+    const b = await body(req, 16_384);
+    if (typeof b.question !== "string" || !b.question.trim()) throw new HttpError(400, "question must be text");
+    const who = ip(req, deps.trustProxy);
+    const recent = (asks.get(who) ?? []).filter((t) => t > now() - HOUR);
+    if (recent.length >= 30) throw new HttpError(429, "you've asked a lot this hour; try again later, or read the docs at /docs");
+    asks.set(who, [...recent, now()]);
+    try {
+      return { answer: await askStubb(b.question, cleanHistory(b.history), deps.agent.chat) };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      throw new HttpError(/^(ask a question|questions must)/.test(msg) ? 400 : 502, msg || "Stubb couldn't answer that just now");
+    }
+  }
+
   /** AI art from a client is never trusted: it passes the same allow-list as the model's output. */
   function checkedArt(v: unknown): string {
     if (typeof v !== "string" || v.length > MAX_ART_BYTES) throw new HttpError(400, `art must be an SVG of at most ${MAX_ART_BYTES} bytes`);
@@ -745,6 +764,16 @@ export function createApp(deps: AppDeps) {
     }
   }
 
+  /** CKB per dollar, in the same shape as the other rates; cached for five minutes. */
+  let ckbCache: { at: number; v: { perUsdt: number; asOf: number } } | undefined;
+  async function ckbRate() {
+    if (!deps.ckb) throw new HttpError(503, "rates are not connected");
+    if (ckbCache && now() - ckbCache.at < 300_000) return ckbCache.v;
+    const r = await deps.ckb.usdPerCkb();
+    ckbCache = { at: now(), v: { perUsdt: 1 / r.price, asOf: r.asOf * 1000 } };
+    return ckbCache.v;
+  }
+
   /** A poster's PNG. Kept posters: the exact stored file (its fingerprint matches). Others: drawn now. */
   function posterPng(posterId: string, file: string) {
     const size = file.replace(/\.png$/, "") as PosterSize;
@@ -948,6 +977,7 @@ export function createApp(deps: AppDeps) {
       return { account, drops: store.dropsOwnedBy(account.id) };
     }
     if (req.method === "POST" && res === "agent" && id === "draft") return agentDraft(req);
+    if (req.method === "POST" && res === "ask" && !id) return ask(req);
     if (req.method === "POST" && res === "studio" && id === "art") return studioArt(req);
     if (req.method === "POST" && res === "studio" && id === "preview") {
       const b = await body(req, 16_384);
@@ -997,6 +1027,7 @@ export function createApp(deps: AppDeps) {
       return svg(kind, { EVENT: field("name", "Your event").slice(0, 40), DATE: field("date", "Date").slice(0, 32), VENUE: field("venue", "Venue").slice(0, 40), PRICE: field("price", "Price").slice(0, 16) }, 1, "00000000a1b2c3d4");
     }
     if (req.method === "GET" && res === "rates" && id) {
+      if (id.toUpperCase() === "CKB") return ckbRate();
       if (!deps.rates) throw new HttpError(503, "rates are not connected");
       return deps.rates(id.toUpperCase());
     }
@@ -1010,7 +1041,8 @@ export function createApp(deps: AppDeps) {
     if (req.method === "POST" && res === "entries" && id && action === "door") return door(id, await body(req), parts[4] === "sign");
     if (req.method === "GET" && res === "drops" && id && !action) {
       const { d, meta } = drop(id);
-      return publicDrop(d, meta);
+      const kept = store.postersOf(d.id).filter((p) => p.kept).sort((a, b) => b.kept!.at - a.kept!.at)[0];
+      return { ...publicDrop(d, meta), ...(kept ? { poster: { story: `/api/posters/${kept.id}/story.png`, square: `/api/posters/${kept.id}/square.png` } } : {}) };
     }
     if (req.method === "POST" && res === "drops" && id && action === "entries") return enter(id, await body(req));
     if (req.method === "GET" && res === "entries" && id) return status(id);

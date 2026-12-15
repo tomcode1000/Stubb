@@ -183,7 +183,7 @@ describe("agent: drafting from one message", () => {
     const { chat } = fakeChat(JSON.stringify({ ...good, cur: null, price: 300, missing: ["cur"] }));
     const r = await draftDrop("Owambe at Eko Hotel, Lagos, Dec 28, 300 tickets at 300", chat, { ...opts, cur: "USD" });
     expect(r.draft).toMatchObject({ cur: "USD", price: 300 });
-    expect(r.notes[0]).toBe("Your message didn't name a currency, so Stubb used USD, the currency you picked on the site. Change it on step 3 if you meant another.");
+    expect(r.notes[0]).toBe("Your message didn't name a currency, so Stubb used USD. Change it on step 3 if you meant another.");
     const ghs = fakeChat(JSON.stringify({ ...good, cur: "", price: 50 }));
     expect((await draftDrop("x", ghs.chat, { ...opts, cur: "GHS" })).draft.cur).toBe("GHS");
     const none = fakeChat(JSON.stringify({ ...good, cur: "XYZ" }));

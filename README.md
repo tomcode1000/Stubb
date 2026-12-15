@@ -6,7 +6,7 @@
 
 [![live demo](https://img.shields.io/badge/live%20demo-Fiber%20testnet-ffc21a)](https://stubb.54-255-109-186.sslip.io)
 [![CI](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml/badge.svg)](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml)
-![tests](https://img.shields.io/badge/tests-421%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-432%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 ![CKB testnet](https://img.shields.io/badge/CKB%20testnet-Spore%20tickets-brightgreen)
@@ -49,6 +49,9 @@ moment the fan gets the ticket: not before, and not without it. Stubb never hold
   Fiber**: a hold invoice from Stubb's node that the organizer's node pays. Keeping the poster settles
   it; discarding it cancels the hold and the CKB goes back. The rules (budget, daily limit, pause,
   posters only) are checked in code before every payment, and ticket money is out of its reach.
+- **Ask Stubb.** A button on every page opens a chat that answers questions about Stubb from a fixed
+  set of facts (the same ones this README states). It says when it doesn't know, gives no financial
+  advice, can't see accounts or move money, and treats the question as data, not instructions.
 
 **Why Fiber:** hold invoices are payments that are locked, not sent, until the buyer reveals a secret.
 That is the one primitive this needs, and we have measured its real limits ([proof 4](docs/PROOFS.md#proof-4-how-short-and-how-long-a-hold-can-be)).
@@ -189,6 +192,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | Local prices | **Real**: prices are set in dollars and shown in the visitor's currency at the live rate (NGN, GHS, KES, EUR and more); the sample figures on the landing page follow the currency picker |
 | Posters | **Real**: DeepSeek writes the photo request, Cloudflare Workers AI draws it (FLUX.1 schnell drafts, FLUX.2 klein finals at 1152x2048), Stubb lays out the words and QR in story (1080x1920) and square sizes. Kept posters are stored byte for byte with their SHA-256; `/posters/check` hashes a file in the browser and looks it up |
 | Agent CFO | **Real**: per-event rules (budget, daily limit, auto marketing, slow-sales trigger, warning line, pause), a money report and a spending log. Each final poster is a Fiber hold invoice from Stubb's node paid by the organizer's node: settled when kept, cancelled when discarded, failed or not kept within an hour (the agent's own posters are kept after an hour unless discarded). Rules in [src/agent/cfo.ts](src/agent/cfo.ts) |
+| Ask Stubb | **Real**, live DeepSeek: answers questions about Stubb only from the facts in [src/agent/ask.ts](src/agent/ask.ts), 30 questions an hour per visitor ([tests](test/ask.test.ts)) |
 | Link previews | **Real**: a drop's link (and a ticket's, which shows only the drop) carries Open Graph tags and a 1200x630 PNG of its ticket at `/api/drops/:id/share.png`, so WhatsApp, X and Telegram show the ticket |
 
 ## Roadmap
@@ -201,8 +205,8 @@ The integrations coming next, in order.
 | **Email and SMS** | Claim reminders and tickets by email and text message, not only in the app |
 | **Fiber and CKB mainnet** | Real money, with the same locks as on testnet |
 | **RUSD payouts** | Organizers paid in RUSD, a dollar stablecoin on CKB, over Fiber |
+| **Pay without crypto** | Fans top up a wallet from mobile money or a card through an on-ramp partner, then pay on Fiber as today |
 | **Organizers' own Fiber nodes** | Organizers receive payments on their own node |
-| **Naira payments** | Paying in naira through a licensed payment partner |
 
 ## Limits by design
 
@@ -220,7 +224,7 @@ Rust stable with `rustup target add riscv64imac-unknown-none-elf`.
 
 ```bash
 npm install
-npm test                 # 402 TypeScript tests
+npm test                 # 413 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run serve            # builds the web app, then serves it and the API on :8787 (testnets), background work every 5 s
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)
