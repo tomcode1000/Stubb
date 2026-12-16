@@ -6,7 +6,7 @@
 
 [![live demo](https://img.shields.io/badge/live%20demo-Fiber%20testnet-ffc21a)](https://stubb.quorumhq.xyz)
 [![CI](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml/badge.svg)](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml)
-![tests](https://img.shields.io/badge/tests-454%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-455%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 ![CKB testnet](https://img.shields.io/badge/CKB%20testnet-Spore%20tickets-brightgreen)
@@ -236,7 +236,7 @@ Rust stable with `rustup target add riscv64imac-unknown-none-elf`.
 
 ```bash
 npm install
-npm test                 # 435 TypeScript tests
+npm test                 # 436 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run serve            # builds the web app, then serves it and the API on :8787 (testnets), background work every 5 s
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)

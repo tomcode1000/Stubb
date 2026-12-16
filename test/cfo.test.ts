@@ -97,6 +97,14 @@ describe("CFO: when the agent acts on its own", () => {
     expect(nextMove(on, sale(), failed, T + RETRY_AFTER_FAIL_MS).make).toBe(true);
   });
 
+  it("a poster that couldn't be drawn (refunded, no poster) is retried after the wait, not counted as made", () => {
+    const undrawn = [ch({ state: "refunded", at: T - 60_000 })];
+    expect(nextMove(on, sale(), undrawn, T).make).toBe(false);
+    expect(nextMove(on, sale(), undrawn, T + RETRY_AFTER_FAIL_MS)).toMatchObject({ make: true, why: expect.stringMatching(/first poster/) });
+    // a drawn poster the organizer discarded (refunded, with a poster) still counts as made
+    expect(nextMove(on, sale({ sold: 50 }), [ch({ state: "refunded", posterId: "p1", at: T - 13 * HOUR })], T + RETRY_AFTER_FAIL_MS).make).toBe(false);
+  });
+
   it("tries a fresh look when sales are slow, at most every 12 hours", () => {
     const log = [ch({ at: T - 13 * HOUR })];
     const m = nextMove(on, sale({ sold: 10 }), log, T);

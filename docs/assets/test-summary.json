@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-16T17:18:56.270Z",
-  "tests": 454,
-  "passing": 454,
+  "generatedAt": "2026-12-16T17:30:20.299Z",
+  "tests": 455,
+  "passing": 455,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 435,
+      "passing": 436,
       "failing": 0
     },
     "rust": {
@@ -17,7 +17,7 @@
     "test/agent.test.ts": 43,
     "test/ask.test.ts": 7,
     "test/barcode.test.ts": 7,
-    "test/cfo.test.ts": 20,
+    "test/cfo.test.ts": 21,
     "test/chat.test.ts": 5,
     "test/check-lock-binary.test.ts": 2,
     "test/checkin.test.ts": 7,

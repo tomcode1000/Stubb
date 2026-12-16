@@ -109,10 +109,13 @@ export type AgentMove = { make: false } | { make: true; why: string; look?: stri
  */
 export function nextMove(s: CfoSettings, sale: SaleState, log: Charge[], now: number): AgentMove {
   if (!s.auto || s.paused || sale.phase !== "open" || now >= sale.closesAt) return { make: false };
-  const mine = log.filter((c) => c.by === "agent" && c.kind === "poster" && c.state !== "failed");
+  // A try that made no poster (the payment failed, or it was refunded because the image couldn't be
+  // drawn) doesn't count as a poster made; the agent waits a while, then tries again.
+  const noPoster = (c: Charge) => c.state === "failed" || (c.state === "refunded" && !c.posterId);
+  const tries = log.filter((c) => c.by === "agent" && c.kind === "poster");
+  const mine = tries.filter((c) => !noPoster(c));
   if (mine.some((c) => c.state === "held")) return { make: false }; // one at a time
-  // A payment that just failed (a node down, no route): wait before trying again, not every tick.
-  if (log.some((c) => c.by === "agent" && c.kind === "poster" && c.state === "failed" && now - c.at < RETRY_AFTER_FAIL_MS)) return { make: false };
+  if (tries.some((c) => noPoster(c) && now - c.at < RETRY_AFTER_FAIL_MS)) return { make: false };
   if (!mine.length) return { make: true, why: "Sales opened, so the agent made your first poster." };
   const last = Math.max(...mine.map((c) => c.at));
   if (slowSales(s, sale, now) && now - last >= 12 * HOUR) {
