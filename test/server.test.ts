@@ -744,6 +744,10 @@ describe("API: safety headers and limits", () => {
     expect(SECURITY_HEADERS["content-security-policy"]).toMatch(/script-src 'self';/);
   });
 
+  it("lets the site's own pages use the camera (door scanner) and microphone (voice typing), and nothing else", () => {
+    expect(SECURITY_HEADERS["permissions-policy"]).toBe("camera=(self), geolocation=(), microphone=(self)");
+  });
+
   it("rate limits each address, writes more tightly", async () => {
     await new Promise<void>((r) => server.close(() => r()));
     extra = { rateLimit: { perMinute: 5, writesPerMinute: 2 } };

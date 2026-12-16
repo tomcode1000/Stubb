@@ -2,11 +2,11 @@
 
 **Everything for your event in one place.** Tickets, posters and payments, and buyers get their ticket or their money back. Built on Fiber, where nobody has to go first.
 
-**[Try it live](https://stubb.54-255-109-186.sslip.io)** · [Protected by Fiber](#protected-by-fiber) · [Check it in 2 minutes](#check-it-in-2-minutes) · [For judges](#for-judges) · [How it uses Fiber](#how-it-uses-fiber) · [What is real](#what-is-real-and-what-is-not) · [Proofs](docs/PROOFS.md)
+**[Try it live](https://stubb.quorumhq.xyz)** · [Protected by Fiber](#protected-by-fiber) · [Check it in 2 minutes](#check-it-in-2-minutes) · [For judges](#for-judges) · [How it uses Fiber](#how-it-uses-fiber) · [What is real](#what-is-real-and-what-is-not) · [Proofs](docs/PROOFS.md)
 
-[![live demo](https://img.shields.io/badge/live%20demo-Fiber%20testnet-ffc21a)](https://stubb.54-255-109-186.sslip.io)
+[![live demo](https://img.shields.io/badge/live%20demo-Fiber%20testnet-ffc21a)](https://stubb.quorumhq.xyz)
 [![CI](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml/badge.svg)](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml)
-![tests](https://img.shields.io/badge/tests-437%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-438%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 ![CKB testnet](https://img.shields.io/badge/CKB%20testnet-Spore%20tickets-brightgreen)
@@ -72,11 +72,11 @@ That is the one primitive this needs, and we have measured its real limits ([pro
 
 | Step | What to do |
 |---|---|
-| **1. Buy a ticket** | Open **[the live app](https://stubb.54-255-109-186.sslip.io/explore)**, pick an event and choose **Try it with demo money**. No wallet needed: Stubb's test wallet pays your entry's own lock on CKB testnet, and your secret and ticket key are made in your browser. |
+| **1. Buy a ticket** | Open **[the live app](https://stubb.quorumhq.xyz/explore)**, pick an event and choose **Try it with demo money**. No wallet needed: Stubb's test wallet pays your entry's own lock on CKB testnet, and your secret and ticket key are made in your browser. |
 | **2. Claim it** | On your ticket page press **Claim**. That puts your secret on chain and pays the organizer in the same move. The page links the transaction on the CKB explorer. |
 | **3. Check one secret** | From a recorded sale paid in CKB ([proof 14](docs/PROOFS.md#proof-14-paying-in-ckb)): the winner's [ticket claim](https://testnet.explorer.nervos.org/transaction/0x31c75f228666c89ac41f46667eeb4473e64d76c57391028f3545fcdfffe02ca9) carries the secret `0xdeab8222…ddc26802` in its first witness. Its sha256 is the payment hash `0x00038a18…31657857` the buyer paid against (one-liner below), and only then could the hub [take the CKB](https://testnet.explorer.nervos.org/transaction/0xdb6a7cf19f0418f803ff373e76390e24848bdad174c179d9dbc2a7e9e1545d65). |
-| **4. Recompute a draw** | Open **[Verify a draw](https://stubb.54-255-109-186.sslip.io/verify)** and enter a drop: your browser recomputes the winners from the public record and a Bitcoin block. Or `npm run verify:draw -- docs/runs/2026-12-08-p11-usdt-drop-testnet.json`. |
-| **5. Open every step** | The site's **[Proofs you can check](https://stubb.54-255-109-186.sslip.io/docs/proofs)** page links each testnet run on the CKB and BSC explorers; the full write-ups are in [docs/PROOFS.md](docs/PROOFS.md). |
+| **4. Recompute a draw** | Open **[Verify a draw](https://stubb.quorumhq.xyz/verify)** and enter a drop: your browser recomputes the winners from the public record and a Bitcoin block. Or `npm run verify:draw -- docs/runs/2026-12-08-p11-usdt-drop-testnet.json`. |
+| **5. Open every step** | The site's **[Proofs you can check](https://stubb.quorumhq.xyz/docs/proofs)** page links each testnet run on the CKB and BSC explorers; the full write-ups are in [docs/PROOFS.md](docs/PROOFS.md). |
 
 ```bash
 node -e "console.log(require('crypto').createHash('sha256').update(Buffer.from('deab8222e14fece59bab9750bc43cb84eb5b518dd0ac9058f19f6c57ddc26802','hex')).digest('hex'))"
@@ -91,9 +91,9 @@ Every claim below links to evidence you can check yourself. Live = public testne
 |---|---|
 | Nobody goes first: the ticket unlocks with the same secret that pays the organizer, so neither side can cheat | [Proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket) (6 attacks refused), real Spore ticket on CKB testnet: [proof 6](docs/PROOFS.md#proof-6-a-real-spore-ticket-on-the-public-ckb-testnet) |
 | Buyers can pay in CKB with the same guarantees: losers refunded at once, the hub can only take it with the buyer's secret | [Proof 14](docs/PROOFS.md#proof-14-paying-in-ckb): 9 of 9, 3 attacks refused on CKB testnet |
-| Anyone can try a purchase with no wallet: demo money pays the entry's own CKB lock, refunds go back to the demo wallet, 3 tickets a visitor a day | [Live app](https://stubb.54-255-109-186.sslip.io/explore), [server tests](test/server.test.ts) ("demo money"), [the route](src/server/app.ts) |
+| Anyone can try a purchase with no wallet: demo money pays the entry's own CKB lock, refunds go back to the demo wallet, 3 tickets a visitor a day | [Live app](https://stubb.quorumhq.xyz/explore), [server tests](test/server.test.ts) ("demo money"), [the route](src/server/app.ts) |
 | A whole drop paid in USDT works on public testnets only (BSC, Fiber, CKB) | [Proof 11](docs/PROOFS.md#proof-11-the-whole-usdt-flow-on-public-testnets-only), [run record](docs/runs/2026-12-08-p11-usdt-drop-testnet.json), explorer links for every step |
-| The draw can't be rigged, and anyone can recompute it | [Verify page](https://stubb.54-255-109-186.sslip.io/verify), `npm run verify:draw -- docs/runs/2026-12-08-p11-usdt-drop-testnet.json`, [draw code](src/drop/draw.ts) |
+| The draw can't be rigged, and anyone can recompute it | [Verify page](https://stubb.quorumhq.xyz/verify), `npm run verify:draw -- docs/runs/2026-12-08-p11-usdt-drop-testnet.json`, [draw code](src/drop/draw.ts) |
 | Buyers paying in USDT don't have to trust Stubb's hub | [Proof 9](docs/PROOFS.md#proof-9-a-buyer-pays-with-usdt-and-nobody-has-to-trust-the-hub): 4 attacks refused on BSC testnet |
 | Buyers can pay by sending USDT to an address from any exchange or wallet, with no wallet connected, and keep every guarantee | [Proof 13](docs/PROOFS.md#proof-13-paying-by-address-with-no-wallet-connected), [the deposit contract](contracts/evm/Deposit.sol) |
 | A crash can't trap a buyer's money | [Proof 10, what we learned](docs/PROOFS.md#proof-10-the-whole-flow-with-buyers-paying-in-usdt): 4 stuck locks found and refunded |
@@ -133,7 +133,7 @@ sequenceDiagram
 The Fiber JSON RPC calls Stubb makes ([src/fiber/rpc.ts](src/fiber/rpc.ts)): `new_invoice` (hold, no
 preimage), `get_invoice`, `settle_invoice`, `cancel_invoice`, and for the hub `send_payment` and
 `get_payment`. The same explanation for non-developers is on the site at
-[/docs/under-the-hood](https://stubb.54-255-109-186.sslip.io/docs/under-the-hood).
+[/docs/under-the-hood](https://stubb.quorumhq.xyz/docs/under-the-hood).
 
 | Step | Fiber / CKB feature | Proven in |
 |---|---|---|
@@ -186,7 +186,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 
 | Part | Status |
 |---|---|
-| Web app | **Real, live** at [stubb.54-255-109-186.sslip.io](https://stubb.54-255-109-186.sslip.io) on the public testnets (and locally with `npm run serve`): landing, explore, drop page, buy (CKB or demo money), result, claim, door code, my tickets, verify a draw (recomputed in the browser), docs, and the organizer app (create with the agent, manage, payouts, settings, gate scanner). One passkey account for buyers and organizers. The buyer's secret and ticket key are made in their browser; signed in, they are kept in the account encrypted with a key only the passkey can make (Stubb can't read them) |
+| Web app | **Real, live** at [stubb.quorumhq.xyz](https://stubb.quorumhq.xyz) on the public testnets (and locally with `npm run serve`): landing, explore, drop page, buy (CKB or demo money), result, claim, door code, my tickets, verify a draw (recomputed in the browser), docs, and the organizer app (create with the agent, manage, payouts, settings, gate scanner). One passkey account for buyers and organizers. The buyer's secret and ticket key are made in their browser; signed in, they are kept in the account encrypted with a key only the passkey can make (Stubb can't read them) |
 | CKB payment leg | **Real**, public CKB testnet, and the default in the app: buyers send CKB to their entry's lock address, priced at the live CKB rate (proof 14). From an exchange such as Binance, withdraw to your own CKB wallet first |
 | Demo money | **Real test CKB**: a visitor with no wallet picks "Try it with demo money" and Stubb's own test wallet sends the CKB to that entry's lock. The secret and ticket key are still made in the visitor's browser, and refunds go back to the demo wallet. Limited to 3 tickets a visitor a day and 3,000 CKB a ticket |
 | Hold, cancel, settle, tranches, 500-entry refund | **Real**, local Fiber 0.10.1 network (buyer -> hub -> organizer) and the public Fiber testnet |
@@ -236,7 +236,7 @@ Rust stable with `rustup target add riscv64imac-unknown-none-elf`.
 
 ```bash
 npm install
-npm test                 # 418 TypeScript tests
+npm test                 # 419 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run serve            # builds the web app, then serves it and the API on :8787 (testnets), background work every 5 s
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)

@@ -2,7 +2,7 @@
 # One-time setup of Stubb on an Ubuntu 24.04 server (AWS Lightsail), next to any other sites on it.
 # Run on the server:
 #   curl -fsSL https://raw.githubusercontent.com/tomcode1000/Stubb/main/deploy/lightsail-setup.sh -o stubb-setup.sh
-#   bash stubb-setup.sh stubb.54-255-109-186.sslip.io
+#   bash stubb-setup.sh stubb.quorumhq.xyz
 #
 # It installs Node 22, Docker and Caddy if missing, clones the repo to /opt/stubb, builds the web app,
 # starts Stubb's two Fiber nodes on the public Fiber testnet (Docker), opens the hub -> organizer

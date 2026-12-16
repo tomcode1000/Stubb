@@ -239,7 +239,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "x-frame-options": "DENY",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
-  "permissions-policy": "camera=(self), geolocation=(), microphone=()",
+  "permissions-policy": "camera=(self), geolocation=(), microphone=(self)",
   "cross-origin-opener-policy": "same-origin",
 };
 
