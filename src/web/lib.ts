@@ -276,6 +276,8 @@ export function rate(cur: Currency = currency()): Promise<{ perUsdt: number; asO
 
 /** A dollar price (kept in USDT units on the server, paid in CKB at the live rate). */
 export const usdt = (v: string | number) => `$${Number(v).toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** What a buyer has held, in dollars; a CKB payment shows its CKB beside them ("$2.06 (1,616 CKB)"). */
+export const heldAmount = (usd: string | number, ckb?: string) => (ckb ? `${usdt(usd)} (${Number(ckb).toLocaleString("en")} CKB)` : usdt(usd));
 export const money = (amount: number, cur: Currency = currency()) =>
   new Intl.NumberFormat("en", { style: "currency", currency: cur, currencyDisplay: "narrowSymbol", maximumFractionDigits: cur === "USD" || cur === "GBP" || cur === "EUR" ? 2 : 0 }).format(amount);
 /** "≈ ₦20,000", or "" when the rate can't be had (USDT stays the real amount). */

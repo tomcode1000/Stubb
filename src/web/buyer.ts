@@ -1,7 +1,7 @@
 /** The buyer's screens: the drop page, enter and pay, the result, the ticket at the door, and my tickets. */
 import { renderSVG } from "uqr";
 import {
-  api, clock, doorCode, download, esc, hasVaultKey, importEntries, knownMe, signForTicket, syncVault, ticketPublicKey, equiv, findEntry, left, myEntries, newSecret, saveEntry, shortId, usdt, when,
+  api, clock, doorCode, download, esc, hasVaultKey, importEntries, knownMe, signForTicket, syncVault, ticketPublicKey, equiv, findEntry, left, myEntries, newSecret, saveEntry, shortId, usdt, heldAmount, when,
   type EntryStatus, type Hex, type MyEntry, type PublicDrop,
 } from "./lib.js";
 import { kindLabel, ticketImg } from "./public.js";
@@ -308,7 +308,10 @@ export async function ticketPage([hash]: string[]) {
 }
 
 async function view(s: EntryStatus, d: PublicDrop, mine: MyEntry | undefined, hash: Hex, door: boolean): Promise<string> {
-  const amount = mine?.amount ?? d.checkout.total;
+  // A CKB entry stores the CKB it paid; every line here speaks dollars, with the CKB beside them.
+  const ckbPaid = s.method === "ckb";
+  const amount = ckbPaid ? d.checkout.total : (mine?.amount ?? d.checkout.total);
+  const held = heldAmount(amount, ckbPaid ? s.amountCkb : undefined);
   const back = `<a class="back" href="/tickets">${icon("back", 16)}</a>`;
   const rows = (r: [string, string][]) => `<div class="kv-card">${r.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
   const status = ticketStatus(s, d.mode);
@@ -323,7 +326,7 @@ async function view(s: EntryStatus, d: PublicDrop, mine: MyEntry | undefined, ha
       ${rows([["Ticket", `#${s.ticketNo}`], ["Event", esc(d.name)], ...(s.claimBy ? [["Claim by", esc(when(s.claimBy))] as [string, string]] : [])])}
       ${s.remind && s.claimBy ? `<div class="notice warn">${icon("alert")} Claim soon: your ticket goes back${inst ? " on sale" : ""} at ${esc(when(s.claimBy))} and you'll be refunded instead.</div>` : ""}
       ${s.entry === "ticket" ? `<button class="btn yellow block" id="claim">Claim ticket</button>` : `<div class="notice soft">${icon("clock")} Your ticket is being made. This takes about a minute.</div>`}
-      <p class="muted small center">Claiming sends your ticket to this phone and pays the organizer. Don't claim, and your ${usdt(amount)} comes back when the claim window ends.</p>`;
+      <p class="muted small center">Claiming sends your ticket to this phone and pays the organizer. Don't claim, and your ${held} comes back when the claim window ends.</p>`;
   }
   if (s.entry === "paid") {
     if (door) {
@@ -342,20 +345,20 @@ async function view(s: EntryStatus, d: PublicDrop, mine: MyEntry | undefined, ha
         ${inst ? "" : `<div class="kv"><span>Draw</span><a class="ul" href="/verify?drop=${esc(d.id)}">check the draw</a></div>`}</details>`;
   }
   if (s.entry === "waitlist") {
-    return `${back}<div class="result"><div class="res-ic yellow">${icon("clock", 40)}</div><h2>You're on the waitlist</h2><p class="muted">Your ${usdt(amount)} stays held. If a winner doesn't claim, their ticket is yours; if not, it comes straight back.</p></div>
+    return `${back}<div class="result"><div class="res-ic yellow">${icon("clock", 40)}</div><h2>You're on the waitlist</h2><p class="muted">Your ${held} stays held. If a winner doesn't claim, their ticket is yours; if not, it comes straight back.</p></div>
       ${rows([["Position", s.waitlistPosition ? `#${s.waitlistPosition}` : "Pending"], ["Event", esc(d.name)]])}<a class="btn yellow block" href="/tickets">View my entries</a>`;
   }
   if (s.entry === "held") {
     return `${back}<div class="result"><div class="res-ic green">${icon("check", 40)}</div><h2>Entry confirmed</h2><p class="muted">You're in the draw for ${esc(d.name)}.</p></div>
       ${rows([["Entry ID", shortId(hash)], ["Amount", `${usdt(amount)} <small>${esc(await equiv(amount))}</small>`], ["Status", "Held"]])}
-      <p class="muted small center">${usdt(amount)} held. If you don't win, it comes straight back.${d.phase === "open" ? ` The draw runs after entries close in ${left(d.closesAt - Date.now())}.` : ""}</p>
+      <p class="muted small center">${held} held. If you don't win, it comes straight back.${d.phase === "open" ? ` The draw runs after entries close in ${left(d.closesAt - Date.now())}.` : ""}</p>
       <a class="btn yellow block" href="/tickets">View my entries</a><a class="btn outline block" href="/explore">Explore more drops</a>`;
   }
   if (status.label === "Refunded" || s.entry === "expired" || s.payment === "refunded" || s.payment === "lapsed") {
     const back2 = s.payment === "refunded" || s.payment === "lapsed" ? "Refunded" : "On its way back";
     const expired = s.entry === "expired";
     const done = back2 === "Refunded";
-    const why = expired ? `You didn't claim in time, so your ${usdt(amount)} ${done ? "has been returned" : "is on its way back"}.` : s.payment === "lapsed" ? "The time to pay ran out. Anything you sent comes straight back." : `You weren't selected in this draw. Your ${usdt(amount)} is ${done ? "back with you" : "on its way back"}.`;
+    const why = expired ? `You didn't claim in time, so your ${held} ${done ? "has been returned" : "is on its way back"}.` : s.payment === "lapsed" ? "The time to pay ran out. Anything you sent comes straight back." : `You weren't selected in this draw. Your ${held} is ${done ? "back with you" : "on its way back"}.`;
     return `${back}${bigState(done ? "green" : "yellow", done ? "check" : "clock", done ? "Refund processed" : "Refund on its way", esc(why))}
       <div class="pair"><span>${icon("wallet", 15)} Refund amount<b>${usdt(amount)}</b></span><span>${icon("clock", 15)} Status<b>${back2}</b></span></div>
       ${s.note ? `<p class="muted small">${esc(s.note)}</p>` : ""}
