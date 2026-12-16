@@ -11,6 +11,43 @@ export const logo = (href = "/") => `<a class="logo" href="${href}" aria-label="
 const star = (cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1c1.2 7.4 3.6 9.8 11 11-7.4 1.2-9.8 3.6-11 11-1.2-7.4-3.6-9.8-11-11 7.4-1.2 9.8-3.6 11-11z" fill="currentColor"/></svg>`;
 export { star };
 
+/** The mascot, full body: the same ticket stub in a pose. Original art, drawn in code. */
+export type Pose = "wave" | "shield" | "megaphone" | "coin" | "think" | "sleep";
+export function mascot(pose: Pose, size = 140, cls = ""): string {
+  const ink = "#141414", sw = 3.2;
+  const eyes = pose === "sleep"
+    ? `<path d="M41 58q5 4 10 0M63 58q5 4 10 0" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>`
+    : `<g class="m-eyes"><ellipse cx="46" cy="56" rx="4.2" ry="5" fill="${ink}"/><ellipse cx="68" cy="56" rx="4.2" ry="5" fill="${ink}"/><circle cx="47.5" cy="54" r="1.5" fill="#fff"/><circle cx="69.5" cy="54" r="1.5" fill="#fff"/></g>`;
+  const mouth = pose === "sleep" ? `<ellipse cx="57" cy="70" rx="3" ry="2.4" fill="${ink}"/>`
+    : pose === "think" ? `<path d="M51 70q6-3 12 0" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>`
+    : `<path d="M48 66c4.5 6 13.5 6 18 0" fill="#FF6B5E" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>`;
+  const arm = (d: string, cls2 = "") => `<path class="${cls2}" d="${d}" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round"/>`;
+  const hand = (x: number, y: number, cls2 = "") => `<circle class="${cls2}" cx="${x}" cy="${y}" r="5" fill="#FFC21A" stroke="${ink}" stroke-width="2.6"/>`;
+  const props: Record<Pose, string> = {
+    wave: `${arm("M24 72q-10 6-12 16")}${hand(12, 89)}<g class="m-wave">${arm("M92 62q12-6 14-20")}${hand(106, 40)}</g>`,
+    shield: `${arm("M24 72q-10 6-12 16")}${hand(12, 89)}${arm("M92 70q8 4 10 10")}<g transform="translate(92 66)"><path d="M14 0l14 5v11c0 10-7 16-14 19C7 32 0 26 0 16V5z" fill="#22A45D" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/><path d="M7 16l5 5 9-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+    megaphone: `${arm("M24 72q-10 6-12 16")}${hand(12, 89)}${arm("M92 70q6 0 10-4")}<g transform="translate(98 48) rotate(-14)"><path d="M0 10l22-10v30L0 20z" fill="#fff" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/><rect x="-6" y="9" width="7" height="12" rx="2" fill="#FFC21A" stroke="${ink}" stroke-width="2.6"/><g class="m-sound" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"><path d="M28 6l6-4M30 15h8M28 24l6 4"/></g></g>`,
+    coin: `${arm("M24 72q-10 6-12 16")}${hand(12, 89)}${arm("M92 70q8 0 12-8")}<g class="m-coin" transform="translate(104 50)"><circle r="12" fill="#F7B30C" stroke="${ink}" stroke-width="2.6"/><circle r="7.5" fill="none" stroke="${ink}" stroke-width="1.6" opacity=".6"/><path d="M-2.5-4h4a3 3 0 0 1 0 6h-4m0-6v10" fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"/></g>`,
+    think: `${arm("M24 72q-10 6-12 16")}${hand(12, 89)}${arm("M92 74q-6 4-26 2")}${hand(66, 76)}<g class="m-q"><circle cx="104" cy="22" r="13" fill="#fff" stroke="${ink}" stroke-width="2.4"/><path d="M100 18a4 4 0 1 1 5 4v3" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/><circle cx="105" cy="30" r="1.6" fill="${ink}"/><circle cx="92" cy="38" r="3" fill="#fff" stroke="${ink}" stroke-width="2"/></g>`,
+    sleep: `${arm("M24 72q-10 6-12 16")}${hand(12, 89)}${arm("M92 72q10 6 12 16")}${hand(104, 89)}<g class="m-z" fill="${ink}" font-family="inherit" font-weight="800"><text x="96" y="30" font-size="14">z</text><text x="106" y="18" font-size="10">z</text></g>`,
+  };
+  return `<svg class="mascot m-${pose} ${cls}" width="${size}" height="${Math.round(size * 1.12)}" viewBox="0 0 125 140" role="img" aria-label="Stubb's mascot">
+  <ellipse cx="58" cy="133" rx="30" ry="5" fill="#141414" opacity=".12"/>
+  <g class="m-body">
+    <path d="M57 26v-10" stroke="${ink}" stroke-width="2.8" stroke-linecap="round"/>
+    <path class="m-spark" d="M57 1c.9 5.2 2.6 6.9 7.7 7.7-5.1.9-6.8 2.6-7.7 7.7-.9-5.1-2.6-6.8-7.7-7.7 5.1-.8 6.8-2.5 7.7-7.7z" fill="#F7B30C" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M44 106v16M70 106v16" stroke="${ink}" stroke-width="${sw}" stroke-linecap="round"/>
+    <path d="M36 125h12a3 3 0 0 0 0-6h-9a4 4 0 0 0-3 6zM66 119h9a4 4 0 0 1 3 6H66a3 3 0 0 1 0-6z" fill="${ink}"/>
+    ${props[pose]}
+    <path d="M30 26h54a6 6 0 0 1 6 6v14a9 9 0 0 0 0 18v14a6 6 0 0 1-6 6H30a6 6 0 0 1-6-6V64a9 9 0 0 0 0-18V32a6 6 0 0 1 6-6z" fill="#FFC21A" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round" transform="translate(0 12)"/>
+    <path d="M80 41v44" stroke="${ink}" stroke-width="2" stroke-dasharray="3 4" opacity=".5"/>
+    ${eyes}
+    <circle cx="38" cy="66" r="4" fill="#FF8A80" opacity=".7"/><circle cx="76" cy="66" r="4" fill="#FF8A80" opacity=".7"/>
+    ${mouth}
+  </g>
+</svg>`;
+}
+
 /** Stubb's agent: a cartoon ticket stub with a face and a sparkle antenna. */
 export const agentFace = (size = 40) => `<svg class="agent-face" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
   <circle cx="32" cy="32" r="32" fill="#FFF3CC"/>
@@ -59,7 +96,7 @@ export function heroTicket(): string {
  *  Without JS, or with "reduce motion" on, everything simply shows. */
 export function motion(scope: ParentNode = document) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const els = Array.from(scope.querySelectorAll<HTMLElement>("[data-reveal], [data-count], [data-anim], .deck"));
+  const els = Array.from(scope.querySelectorAll<HTMLElement>("[data-reveal], [data-count], [data-anim], .deck, [data-stagger]"));
   if (reduce || !("IntersectionObserver" in window)) return els.forEach((e) => e.classList.add("in"));
   const io = new IntersectionObserver((seen) => {
     for (const s of seen) {
@@ -262,7 +299,7 @@ export function ticketStatus(s: { payment?: string; entry?: string; usedAt?: num
 export const loading = (text = "Loading…", sub = "Please wait a moment.", ic: keyof typeof P = "ticket") => `<div class="state"><div class="ring">${icon(ic, 34)}</div><b>${esc(text)}</b><p class="muted">${esc(sub)}</p></div>`;
 export const empty = (title: string, text: string, action = "") => `<div class="state"><div class="state-ic">${icon("ticket", 40)}</div><b>${esc(title)}</b><p class="muted">${esc(text)}</p>${action}</div>`;
 export const failed = (text: string) => `<div class="state err"><div class="state-ic red">${icon("alert", 40)}</div><b>Something went wrong</b><p class="muted">${esc(text)}</p><button class="btn outline" data-retry>Retry</button></div>`;
-export const notFound = () => `<div class="state big"><div class="n404">404</div><b>Page not found</b><p class="muted">The page you're looking for couldn't be found.</p><a class="btn yellow" href="/">Go back home</a></div>`;
+export const notFound = () => `<div class="state big">${mascot("think", 130)}<div class="n404">404</div><b>Page not found</b><p class="muted">The page you're looking for couldn't be found.</p><a class="btn yellow" href="/">Go back home</a></div>`;
 
 let toastTimer = 0;
 export function toast(text: string, tone: "ok" | "err" = "ok") {

@@ -1314,3 +1314,71 @@ textarea:focus { border-color: var(--yellow-2); box-shadow: 0 0 0 3px rgba(255, 
 .protect-foot svg { color: #18804a; flex: none; }
 @media (max-width: 900px) { .protect-steps { grid-template-columns: 1fr 1fr; } .protect-steps li::after { display: none; } }
 @media (max-width: 560px) { .protect-steps { grid-template-columns: 1fr; } }
+
+/* ---------- motion and the mascot ---------- */
+/* hero: the laptop sits a little further in, floats, and its screen plays out */
+.laptop { right: 5%; width: 88%; animation: laptop-float 7s ease-in-out infinite; }
+@keyframes laptop-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.laptop .mini-side span.on { animation: side-pulse 4s ease-in-out infinite; }
+@keyframes side-pulse { 0%, 100% { background: var(--yellow-soft); } 50% { background: #ffe58a; } }
+.laptop .mini-card { animation: rise .7s .35s both cubic-bezier(.2, .8, .2, 1); }
+.laptop .mini-card > svg polyline { stroke-dasharray: 220; stroke-dashoffset: 220; animation: draw 1.6s .9s ease-out forwards; }
+.laptop .mini-card em { animation: pop .5s 1.6s both; }
+.laptop .mini-rail { animation: rise .6s 2.2s both cubic-bezier(.2, .8, .2, 1); }
+.laptop .mini-rail svg { animation: twinkle 2.4s 2.8s ease-in-out infinite; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.hero-mascot { position: absolute; left: -2%; bottom: 26px; z-index: 3; animation: bob 3.2s ease-in-out infinite, rise .7s .4s both; filter: drop-shadow(0 10px 14px rgba(120, 80, 0, .18)); }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+/* the mascot's small moves */
+.mascot .m-wave { transform-origin: 92px 66px; animation: wave 1.8s ease-in-out infinite; }
+@keyframes wave { 0%, 60%, 100% { transform: rotate(0); } 15%, 45% { transform: rotate(-16deg); } 30% { transform: rotate(10deg); } }
+.mascot .m-spark { transform-origin: 57px 9px; animation: spin-twinkle 3s ease-in-out infinite; }
+@keyframes spin-twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.25) rotate(45deg); } }
+.mascot .m-eyes { transform-origin: 57px 56px; animation: blink 4.6s infinite; }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.mascot .m-sound { animation: sound 1.2s ease-in-out infinite; }
+@keyframes sound { 0%, 100% { opacity: .3; transform: translateX(0); } 50% { opacity: 1; transform: translateX(3px); } }
+.mascot .m-coin { animation: coin 2.6s ease-in-out infinite; }
+@keyframes coin { 0%, 100% { transform: translate(104px, 50px) scaleX(1); } 50% { transform: translate(104px, 44px) scaleX(.2); } }
+.mascot .m-z { animation: zz 2.4s ease-in-out infinite; }
+@keyframes zz { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
+.mascot .m-q { transform-origin: 104px 30px; animation: bob 2.4s ease-in-out infinite; }
+
+/* where the mascot stands */
+.protect .panel-head { align-items: flex-end; }
+.protect-side { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.protect-side .mascot { animation: bob 3.6s ease-in-out infinite; }
+#posters .wrap { position: relative; }
+.m-posters { position: absolute; right: 28px; top: -34px; z-index: 2; animation: bob 3.4s ease-in-out infinite; }
+.safe { position: relative; padding-right: 86px !important; }
+.m-safe { position: absolute; right: 6px; bottom: -6px; }
+.state.big .mascot { margin: 0 auto -6px; display: block; }
+
+/* lists and grids come in one after another */
+.motion [data-stagger] > * { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s cubic-bezier(.2, .8, .2, 1); }
+.motion .in [data-stagger] > *, .motion [data-stagger].in > * { opacity: 1; transform: none; }
+.motion [data-stagger] > :nth-child(2) { transition-delay: .1s; }
+.motion [data-stagger] > :nth-child(3) { transition-delay: .2s; }
+.motion [data-stagger] > :nth-child(4) { transition-delay: .3s; }
+.motion [data-stagger] > :nth-child(5) { transition-delay: .4s; }
+.motion [data-stagger] > :nth-child(n+6) { transition-delay: .5s; }
+
+/* cards and buttons respond to the pointer */
+.panel .card, .protect-steps li, .one-card, .road { transition: transform .25s ease, box-shadow .25s ease, opacity .6s ease; }
+.panel .card:hover, .protect-steps li:hover, .one-card:hover, .road:hover { transform: translateY(-4px); box-shadow: 0 2px 4px rgba(20, 20, 20, .04), 0 16px 34px rgba(20, 20, 20, .09); }
+.btn svg:last-child { transition: transform .2s ease; }
+.btn:hover svg:last-child { transform: translateX(3px); }
+.chip.green i { animation: live-dot 2s ease-in-out infinite; }
+@keyframes live-dot { 0%, 100% { box-shadow: 0 0 0 0 rgba(34, 164, 93, .5); } 50% { box-shadow: 0 0 0 5px rgba(34, 164, 93, 0); } }
+
+@media (max-width: 900px) { .hero-mascot { width: 84px; height: auto; left: 0; bottom: 0; } .m-posters { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .laptop, .laptop *, .hero-mascot, .mascot *, .protect-side .mascot, .m-posters, .chip.green i { animation: none !important; }
+  .laptop .mini-card > svg polyline { stroke-dashoffset: 0; }
+  .motion [data-stagger] > * { opacity: 1; transform: none; transition: none; }
+}
+.laptop-art .hero-mascot { top: 300px; bottom: auto; left: -3%; }
+.laptop-art .spark:not(.two) { left: -4%; top: 4%; }
+@media (max-width: 900px) { .laptop-art .hero-mascot { top: auto; bottom: 0; } }
