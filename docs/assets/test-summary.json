@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-16T16:56:33.391Z",
-  "tests": 451,
-  "passing": 451,
+  "generatedAt": "2026-12-16T17:09:28.301Z",
+  "tests": 453,
+  "passing": 453,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 432,
+      "passing": 434,
       "failing": 0
     },
     "rust": {
@@ -43,6 +43,7 @@
     "test/theme.test.ts": 3,
     "test/ticket-record.test.ts": 6,
     "test/ticket.test.ts": 14,
+    "test/tool-pay.test.ts": 2,
     "test/tranche.test.ts": 10,
     "test/usdt-leg.test.ts": 11,
     "test/verify-draw.test.ts": 5,

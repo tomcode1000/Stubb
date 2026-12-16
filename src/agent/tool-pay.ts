@@ -6,9 +6,10 @@
  */
 import type { Currency, FiberClient } from "../fiber/rpc.js";
 import type { Hex } from "../fiber/hex.js";
+import { MIN_HOLD_MS } from "../drop/rules.js";
 
 /** How long a tool payment may stay held before Fiber gives it back on its own. */
-export const TOOL_HOLD_MS = 2 * 3_600_000;
+export const TOOL_HOLD_MS = MIN_HOLD_MS; // the shortest hold the node issues (proof 4); shorter is refused
 
 export function fiberToolPay(
   stubb: Pick<FiberClient, "newHoldInvoice" | "getInvoice" | "settleInvoice" | "cancelInvoice">,
