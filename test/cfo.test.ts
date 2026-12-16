@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, mayPay, nextMove, readSettings, report, slowSales, spent, spentToday, type Charge, type CfoSettings } from "../src/agent/cfo.js";
+import { DEFAULT_SETTINGS, mayPay, nextMove, readSettings, report, RETRY_AFTER_FAIL_MS, slowSales, spent, spentToday, type Charge, type CfoSettings } from "../src/agent/cfo.js";
 
 const DAY = 86_400_000, HOUR = 3_600_000;
 const T = 20 * DAY + 10 * HOUR; // 10:00 UTC on some day
@@ -91,6 +91,12 @@ describe("CFO: when the agent acts on its own", () => {
     expect(nextMove(on, sale(), [ch({ state: "held" })], T).make).toBe(false);
   });
 
+  it("after a failed payment, waits 10 minutes before trying again", () => {
+    const failed = [ch({ state: "failed", at: T - 60_000 })];
+    expect(nextMove(on, sale(), failed, T).make).toBe(false);
+    expect(nextMove(on, sale(), failed, T + RETRY_AFTER_FAIL_MS).make).toBe(true);
+  });
+
   it("tries a fresh look when sales are slow, at most every 12 hours", () => {
     const log = [ch({ at: T - 13 * HOUR })];
     const m = nextMove(on, sale({ sold: 10 }), log, T);
@@ -99,8 +105,8 @@ describe("CFO: when the agent acts on its own", () => {
     expect(nextMove(on, sale({ sold: 50 }), log, T).make).toBe(false); // selling fine
   });
 
-  it("a failed first try doesn't count as a poster made", () => {
-    expect(nextMove(on, sale(), [ch({ state: "failed" })], T).make).toBe(true);
+  it("a failed first try doesn't count as a poster made (once the retry wait is over)", () => {
+    expect(nextMove(on, sale(), [ch({ state: "failed", at: T - RETRY_AFTER_FAIL_MS })], T).make).toBe(true);
   });
 
   it("slow sales need half the time gone and fewer sold than the setting", () => {

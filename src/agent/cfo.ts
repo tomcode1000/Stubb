@@ -12,6 +12,8 @@
 export const SHANNONS_PER_CKB = 100_000_000n;
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
+/** After the agent's payment fails, it waits this long before trying again. */
+export const RETRY_AFTER_FAIL_MS = 10 * 60_000;
 
 export interface CfoSettings {
   /** Most the agent may spend on this event, in whole CKB. 0: spending is off. */
@@ -109,6 +111,8 @@ export function nextMove(s: CfoSettings, sale: SaleState, log: Charge[], now: nu
   if (!s.auto || s.paused || sale.phase !== "open" || now >= sale.closesAt) return { make: false };
   const mine = log.filter((c) => c.by === "agent" && c.kind === "poster" && c.state !== "failed");
   if (mine.some((c) => c.state === "held")) return { make: false }; // one at a time
+  // A payment that just failed (a node down, no route): wait before trying again, not every tick.
+  if (log.some((c) => c.by === "agent" && c.kind === "poster" && c.state === "failed" && now - c.at < RETRY_AFTER_FAIL_MS)) return { make: false };
   if (!mine.length) return { make: true, why: "Sales opened, so the agent made your first poster." };
   const last = Math.max(...mine.map((c) => c.at));
   if (slowSales(s, sale, now) && now - last >= 12 * HOUR) {

@@ -627,9 +627,11 @@ export function createApp(deps: AppDeps) {
         if (st === "Cancelled" || st === "Expired" || now() > until) throw new Error(`payment ${st}`);
         await new Promise((ok) => setTimeout(ok, pay.pollMs ?? 500));
       }
-    } catch {
+    } catch (e) {
       await pay.cancel(paymentHash).catch(() => undefined);
-      finish(dropId, ch.id, "failed", "The Fiber payment didn't go through, so nothing was spent.");
+      const reason = (e instanceof Error ? e.message : String(e)).slice(0, 160);
+      console.error(`poster payment for ${dropId} failed: ${reason}`);
+      finish(dropId, ch.id, "failed", `The Fiber payment didn't go through (${reason}), so nothing was spent.`);
       throw new HttpError(502, "The Fiber payment for the poster didn't go through; nothing was spent. Try again.");
     }
     return ch;
