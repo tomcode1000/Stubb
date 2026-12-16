@@ -5,7 +5,7 @@ describe("the setup chat", () => {
   it("turns what the agent is missing into one friendly question", () => {
     expect(askFor("Tell Stubb the date, how many tickets and the ticket price, and it will draft the rest."))
       .toBe("Almost there! I still need to know when it is, how many tickets you're selling and the ticket price.");
-    expect(askFor("Tell Stubb the venue, and it will draft the rest.")).toBe("Almost there! I still need to know where it is.");
+    expect(askFor("Tell Stubb the venue, and it will draft the rest.")).toBe("Almost there! I still need to know the venue's name (the place itself, like Eko Hotel or Terra Kulture, not only the city).");
   });
 
   it("falls back to the agent's own words for anything else it asks", () => {

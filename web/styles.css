@@ -1403,7 +1403,11 @@ textarea:focus { border-color: var(--yellow-2); box-shadow: 0 0 0 3px rgba(255, 
 [data-theme=dark] :is(.btn.yellow, .badge-ic, .live, .pill, .num li::before, .gate-count, .av.big, .acct-pill .av, .blob.yellow span, .stepper li.now b, .live-steps .n, .ask-msg.me, .ask-send, .chat-quick button:first-child, .door-frame, .seg button.on, .method.on .m-ic) { color: #141414; }
 [data-theme=dark] .seg button.on .i, [data-theme=dark] .method.on .m-ic .i { color: #141414; }
 /* white cards and fields */
-[data-theme=dark] :is(.ask-icon, .ask-sugg button, .ask-form textarea:focus, .chat-quick button, .mic, .field-copy, .budget-card .bar, .ver) { background: var(--card); }
+[data-theme=dark] :is(.ask-icon, .ask-sugg button, .chat-quick button, .mic, .field-copy, .budget-card .bar, .ver) { background: var(--card); }
+[data-theme=dark] .ask-form textarea:focus { background: var(--card); }
+[data-theme=dark] .chat-quick button:first-child { background: var(--yellow); }
+[data-theme=dark] .mic.on { background: var(--red); color: #fff; }
+[data-theme=dark] :is(.ask-sugg button, .chat-quick button:not(:first-child)):hover { background: var(--yellow-wash); }
 [data-theme=dark] :is(.benefit, .one-strip) { background: rgba(29, 27, 23, .85); }
 [data-theme=dark] .site-head { background: rgba(20, 19, 16, .9); }
 [data-theme=dark] .hero-scene { border-color: var(--card); }
@@ -1416,3 +1420,11 @@ textarea:focus { border-color: var(--yellow-2); box-shadow: 0 0 0 3px rgba(255, 
 /* the laptop mock and QR codes keep their light faces */
 [data-theme=dark] .screen { --bg: #faf7f1; --card: #fff; --ink: #141414; --text: #2b2b2b; --muted: #6b6b6b; --line: #ece5d8; --yellow-wash: #fff8e4; --yellow-soft: #fff3cc; --blue-soft: #e6f0fd; --green-soft: #e3f6ea; --red-soft: #fdecec; --purple-soft: #efeafd; --gray-soft: #f0efec; color: var(--text); }
 [data-theme=dark] .app-main { background: radial-gradient(700px 420px at 100% 0%, rgba(255, 194, 26, .06), transparent 70%); }
+/* night mode: tinted text that was dark-on-pastel */
+[data-theme=dark] :is(.rail-card, .notice.blue, .asked p, .ev-box.draw) { color: #b9d3f7; }
+[data-theme=dark] :is(.rail-card b, .asked summary, .ev-box.draw b) { color: #dbe8fb; }
+[data-theme=dark] :is(.chip.yellow, .res-ic.yellow, .leg-ic.yellow, .stepper li.done b, .org-ic, .bc-h, .lock-ic, .safe > svg) { color: #ffcf4d; }
+[data-theme=dark] :is(.chip.green, .fee-row.stubb b, .ok-pill, .protect-steps li:last-child .m-ic, .protect-foot svg) { color: #4fd28a; }
+[data-theme=dark] :is(.commit, .ready-bar, .done-bar) { border-color: #1f4a33; }
+[data-theme=dark] :is(.ask-icon, .mic:not(.on)):hover { background: var(--gray-soft); }
+[data-theme=dark] .ask-msg.err { color: #ffb4b6; }
