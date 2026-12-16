@@ -1382,3 +1382,37 @@ textarea:focus { border-color: var(--yellow-2); box-shadow: 0 0 0 3px rgba(255, 
 .laptop-art .hero-mascot { top: 300px; bottom: auto; left: -3%; }
 .laptop-art .spark:not(.two) { left: -4%; top: 4%; }
 @media (max-width: 900px) { .laptop-art .hero-mascot { top: auto; bottom: 0; } }
+
+/* ---------- night mode (html[data-theme=dark], set by web/theme.js and the header switch) ---------- */
+.theme-btn { border-radius: 999px; color: var(--ink); }
+.theme-btn .i:last-child, [data-theme=dark] .theme-btn .i:first-child { display: none; }
+[data-theme=dark] .theme-btn .i:last-child { display: block; }
+.side-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #141310; --card: #1d1b17; --ink: #f6f2e9; --text: #ddd6c9; --muted: #a39c8f; --line: #312c24;
+  --yellow-soft: #3b3010; --yellow-wash: #29230f; --green-soft: #12301f; --red-soft: #3a1b1c; --blue-soft: #16283f;
+  --purple-soft: #251f3d; --gray-soft: #27241f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
+}
+/* bands that were ink with white text stay dark, one step up from the page */
+[data-theme=dark] :is(.btn.dark, .test-bar, .problem, .black-bar, .soon-chip, .toast, .ask-fab, .ask-mark, .doc-body pre) { background: #2a2620; color: #f6f2e9; }
+[data-theme=dark] .black-bar .logo { color: #f6f2e9; }
+[data-theme=dark] .test-bar { border-bottom: 1px solid var(--line); }
+/* yellow surfaces keep dark text */
+[data-theme=dark] :is(.btn.yellow, .badge-ic, .live, .pill, .num li::before, .gate-count, .av.big, .acct-pill .av, .blob.yellow span, .stepper li.now b, .live-steps .n, .ask-msg.me, .ask-send, .chat-quick button:first-child, .door-frame, .seg button.on, .method.on .m-ic) { color: #141414; }
+[data-theme=dark] .seg button.on .i, [data-theme=dark] .method.on .m-ic .i { color: #141414; }
+/* white cards and fields */
+[data-theme=dark] :is(.ask-icon, .ask-sugg button, .ask-form textarea:focus, .chat-quick button, .mic, .field-copy, .budget-card .bar, .ver) { background: var(--card); }
+[data-theme=dark] :is(.benefit, .one-strip) { background: rgba(29, 27, 23, .85); }
+[data-theme=dark] .site-head { background: rgba(20, 19, 16, .9); }
+[data-theme=dark] .hero-scene { border-color: var(--card); }
+[data-theme=dark] :is(.help, .side-event, .breakdown, .budget-card) { border-color: #4a3d15; }
+[data-theme=dark] .notice.warn, [data-theme=dark] .callout.warn { background: #3a2a0c; color: #ffd27a; }
+/* fixed greys that were tuned for a light page */
+[data-theme=dark] :is(.lead, .faq p, .doc-side a, .doc-toc a, .meta, .big-price span, .countdown, .held-note, .side-item, .ev-box) { color: var(--text); }
+[data-theme=dark] .chip.gray, [data-theme=dark] .st.gray { color: var(--muted); }
+[data-theme=dark] .st.yellow { color: #ffcf4d; } [data-theme=dark] .st.green { color: #4fd28a; }
+/* the laptop mock and QR codes keep their light faces */
+[data-theme=dark] .screen { --bg: #faf7f1; --card: #fff; --ink: #141414; --text: #2b2b2b; --muted: #6b6b6b; --line: #ece5d8; --yellow-wash: #fff8e4; --yellow-soft: #fff3cc; --blue-soft: #e6f0fd; --green-soft: #e3f6ea; --red-soft: #fdecec; --purple-soft: #efeafd; --gray-soft: #f0efec; color: var(--text); }
+[data-theme=dark] .app-main { background: radial-gradient(700px 420px at 100% 0%, rgba(255, 194, 26, .06), transparent 70%); }

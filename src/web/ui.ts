@@ -133,6 +133,8 @@ const P: Record<string, string> = {
   arrow: "M5 12h14M13 6l6 6-6 6",
   mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
   send: "M4 12l16-8-6 16-3-7z",
+  moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
   back: "M19 12H5M11 18l-6-6 6-6",
   down: "M6 9l6 6 6-6",
   globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z",
@@ -202,6 +204,18 @@ function account(): string {
     <div class="dd-menu"><a href="/tickets">My tickets</a><a href="/app">Dashboard</a><button data-signout>Sign out</button></div></div>`;
 }
 
+/** The night mode switch: a moon in day mode, a sun at night (web/theme.js sets the mode before paint). */
+export const themeToggle = () => `<button type="button" class="icon-btn theme-btn" data-theme-toggle aria-label="Switch night mode" title="Night mode">${icon("moon", 18)}${icon("sun", 18)}</button>`;
+
+/** Flips day and night mode, and remembers the choice on this device. */
+export function flipTheme(): void {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  if (dark) document.documentElement.dataset.theme = "dark";
+  else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem("stubb.theme", dark ? "dark" : "light"); } catch { /* private mode: the switch still works for this page */ }
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#141310" : "#FAF7F1");
+}
+
 export function header(active = ""): string {
   const a = (href: string, label: string) => `<a href="${href}" class="${active === href ? "on" : ""}">${label}</a>`;
   return `<div class="test-bar">Running on public test networks: payments use test CKB, not real money. <a href="/docs">Learn more</a></div><header class="site-head"><div class="wrap head-row">
@@ -215,7 +229,7 @@ export function header(active = ""): string {
         <div class="dd-menu"><a href="/explore">All drops</a><a href="/tickets">My tickets</a><a href="/verify">Verify a draw</a></div></div>
       ${a("/docs", "Docs")}
     </nav>
-    <div class="head-end">${currencyPicker()}<span class="vr"></span>${account()}<a class="btn yellow" href="/app/create">Create a drop</a>
+    <div class="head-end">${currencyPicker()}<span class="vr"></span>${account()}${themeToggle()}<a class="btn yellow" href="/app/create">Create a drop</a>
       <details class="m-menu"><summary aria-label="Menu"><i></i><i></i><i></i></summary>
         <nav><a href="/how-it-works">How it works</a><a href="/explore">Explore drops</a><a href="/tickets">My tickets</a><a href="/verify">Verify a draw</a><a href="/organizers">For organizers</a><a href="/app">Dashboard</a><a href="/docs">Docs</a><a class="btn yellow" href="/app/create">Create a drop</a></nav></details></div>
   </div></header>`;
@@ -235,7 +249,7 @@ export const publicPage = (active: string, body: string) => `${header(active)}<m
 export function appPage(active: string, body: string, o: { rail?: string; event?: { id: string; name: string; date?: string } } = {}): string {
   const item = (href: string, ic: keyof typeof P, label: string) => `<a href="${href}" class="side-item ${active === href ? "on" : ""}">${icon(ic)}<span>${label}</span></a>`;
   return `<div class="app-shell">
-    <aside class="side">${logo()}
+    <aside class="side"><div class="side-top">${logo()}${themeToggle()}</div>
       <nav>
         ${item("/app", "home", "Home")}
         ${item("/app/drops", "calendar", "Events")}

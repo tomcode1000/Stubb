@@ -7,7 +7,7 @@ import { createDrop, dashboard, doorTab, gate, manageDrop, payouts, pickEvent, s
 import { explore, howItWorks, landing, organizers, signIn, verify } from "./public.js";
 import { cfoPage, checkPosterPage, posterStudio } from "./posters.js";
 import { go, notFoundPage, render, root, route, startRouter } from "./router.js";
-import { copy, notFound, publicPage, toast } from "./ui.js";
+import { copy, flipTheme, notFound, publicPage, toast } from "./ui.js";
 
 export async function startApp() {
   route(/^\/$/, landing);
@@ -53,6 +53,7 @@ export async function startApp() {
       if (navigator.share) void navigator.share({ url }).catch(() => undefined);
       else void copy(url, "Event link copied");
     }
+    if ((ev.target as Element).closest?.("[data-theme-toggle]")) flipTheme();
     if ((ev.target as Element).closest?.("[data-signout]")) void signOut().then(() => { toast("Signed out"); go("/"); });
   });
   window.addEventListener("offline", () => toast("You're offline. Check your connection and try again.", "err"));

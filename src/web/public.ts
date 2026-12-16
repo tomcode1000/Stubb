@@ -2,7 +2,7 @@
 import { verifyDraw } from "../drop/verify.js";
 import { api, equiv, esc, explorer, left, me, money, saveOrganizerKey, setVaultKey, syncVault, usdt, VAULT_SALT, when, type Currency, type PublicDrop } from "./lib.js";
 import { go, root } from "./router.js";
-import { chip, empty, failed, heroTicket, icon, loading, logo, mascot, motion, phaseChip, publicPage, star, toast } from "./ui.js";
+import { chip, empty, failed, heroTicket, icon, loading, logo, mascot, motion, phaseChip, publicPage, star, themeToggle, toast } from "./ui.js";
 
 const KIND_LABEL: Record<string, string> = { party: "Party", owambe: "Owambe", rave: "Rave", concert: "Concert", jazz: "Jazz", conference: "Conference" };
 export const kindLabel = (k: string) => KIND_LABEL[k] ?? k;
@@ -512,7 +512,7 @@ async function keepPrf(response: any): Promise<{ got: boolean; enabled: boolean 
 export function signIn(_p: string[], q: URLSearchParams) {
   const asked = q.get("next");
   const mode = q.get("mode") ?? "signin";
-  const shell = (inner: string) => `<header class="site-head"><div class="wrap head-row">${logo()}<div class="head-end"><a class="head-signin" href="/explore">Explore drops</a></div></div></header>
+  const shell = (inner: string) => `<header class="site-head"><div class="wrap head-row">${logo()}<div class="head-end"><a class="head-signin" href="/explore">Explore drops</a>${themeToggle()}</div></div></header>
     <main class="signin"><div class="card signin-card">${inner}</div></main>`;
   const devices = `<div class="devices"><span>${icon("faceScan", 26)}</span><span>${icon("fingerprint", 26)}</span><span>${icon("phone", 26)}</span></div>`;
   const link = (m: string) => `/signin?mode=${m}${asked ? `&next=${encodeURIComponent(asked)}` : ""}`;
