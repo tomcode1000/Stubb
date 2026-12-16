@@ -746,24 +746,33 @@ export function createApp(deps: AppDeps) {
   /** The agent's own marketing moves, run in the background for drops whose organizer switched it on. */
   async function agentMarketing() {
     for (const dropId of store.cfoDrops()) {
-      const meta = store.meta(dropId);
-      if (!meta) continue;
-      // Held payments nobody kept: the agent's own are kept after an hour (the organizer could discard
-      // them until then); the organizer's own are cancelled, so their CKB goes back.
-      for (const ch of cfoOf(dropId).log.filter((x) => x.state === "held" && now() - x.at >= HOLD_KEEP_MS)) {
-        const poster = ch.posterId ? store.poster(ch.posterId) : undefined;
-        if (ch.by === "agent" && poster && !poster.record.discardedAt) await keepRecord(poster.record.id);
-        else await refund(dropId, ch.id, "Nobody kept the poster within an hour, so the payment was cancelled and the CKB went back.");
+      // One drop's failure (a node down, a poster that won't draw) never stops the agent for the others.
+      try {
+        await agentStep(dropId);
+      } catch (e) {
+        tickError(`agent ${dropId}: ${e instanceof Error ? e.message : String(e)}`);
       }
-      if (!deps.posters || !deps.toolPay) continue;
-      const c = cfoOf(dropId);
-      const d = engine.get(dropId);
-      const pub = publicDrop(d, meta);
-      const move = nextMove(c.settings, { phase: d.phase, opensAt: d.opensAt, closesAt: d.closesAt, tickets: d.tickets, sold: pub.sold ?? pub.entries }, c.log, now());
-      if (!move.make) continue;
-      if (!mayPay(c.settings, c.log, "poster", deps.toolPay.priceCkb, "agent", now()).ok) continue;
-      await drawPoster(dropId, `agent:${dropId}`, { framing: c.log.some((x) => x.by === "agent") ? "wide" : "medium", quality: "final", look: move.look ?? "", by: "agent", why: move.why });
     }
+  }
+
+  async function agentStep(dropId: string) {
+    const meta = store.meta(dropId);
+    if (!meta) return;
+    // Held payments nobody kept: the agent's own are kept after an hour (the organizer could discard
+    // them until then); the organizer's own are cancelled, so their CKB goes back.
+    for (const ch of cfoOf(dropId).log.filter((x) => x.state === "held" && now() - x.at >= HOLD_KEEP_MS)) {
+      const poster = ch.posterId ? store.poster(ch.posterId) : undefined;
+      if (ch.by === "agent" && poster && !poster.record.discardedAt) await keepRecord(poster.record.id);
+      else await refund(dropId, ch.id, "Nobody kept the poster within an hour, so the payment was cancelled and the CKB went back.");
+    }
+    if (!deps.posters || !deps.toolPay) return;
+    const c = cfoOf(dropId);
+    const d = engine.get(dropId);
+    const pub = publicDrop(d, meta);
+    const move = nextMove(c.settings, { phase: d.phase, opensAt: d.opensAt, closesAt: d.closesAt, tickets: d.tickets, sold: pub.sold ?? pub.entries }, c.log, now());
+    if (!move.make) return;
+    if (!mayPay(c.settings, c.log, "poster", deps.toolPay.priceCkb, "agent", now()).ok) return;
+    await drawPoster(dropId, `agent:${dropId}`, { framing: c.log.some((x) => x.by === "agent") ? "wide" : "medium", quality: "final", look: move.look ?? "", by: "agent", why: move.why });
   }
 
   /** CKB per dollar, in the same shape as the other rates; cached for five minutes. */
@@ -1101,6 +1110,11 @@ export function createApp(deps: AppDeps) {
   };
 
   let lastTickError: string | undefined;
+  /** Keeps a background error and logs it once (not every few seconds while it repeats). */
+  function tickError(msg: string) {
+    if (msg !== lastTickError) console.error(`tick: ${msg}`);
+    lastTickError = msg;
+  }
   /** Background work, run every few seconds: payments, holds, closing, the draw, the work after it, deadlines. */
   async function tick(): Promise<void> {
     const open = store.openEntries();
@@ -1119,14 +1133,14 @@ export function createApp(deps: AppDeps) {
         if (d.phase === "closed" && !(await engine.enforceSeedDeadline(d.id))) await drawDrop(d.id).catch((e) => { if (!(e instanceof Waiting)) throw e; });
         if (d.phase === "drawn") await engine.advance(d.id);
       } catch (e) {
-        lastTickError = `${d.id}: ${e instanceof Error ? e.message : String(e)}`;
+        tickError(`${d.id}: ${e instanceof Error ? e.message : String(e)}`);
       }
       store.saveDrop(d);
     }
     try {
       await agentMarketing();
     } catch (e) {
-      lastTickError = `agent marketing: ${e instanceof Error ? e.message : String(e)}`;
+      tickError(`agent marketing: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 

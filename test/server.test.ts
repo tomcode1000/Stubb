@@ -1370,6 +1370,19 @@ describe("API: the CFO pays for posters over Fiber", () => {
     expect(after.charge.state).toBe("settled");
   });
 
+  it("one drop's failure never stops the agent working on the next drop", async () => {
+    const a = await setup();
+    const b = (await newDrop({ tickets: 10, entryWindowMinutes: 600 })).body as { drop: { id: string }; organizerKey: string };
+    await cfo(a.drop.id, a.organizerKey, { auto: true });
+    await cfo(b.drop.id, b.organizerKey, { auto: true });
+    drawFails = true; // every poster fails to draw, so each drop's turn throws
+    await app.tick();
+    for (const x of [a, b]) {
+      const log = (await cfo(x.drop.id, x.organizerKey)).body.log as { by: string; state: string }[];
+      expect(log).toEqual([expect.objectContaining({ by: "agent", state: "refunded" })]);
+    }
+  });
+
   it("the organizer's own unkept posters are refunded after an hour", async () => {
     const { drop, organizerKey } = await setup();
     const p = (await final(drop.id, organizerKey)).body;
