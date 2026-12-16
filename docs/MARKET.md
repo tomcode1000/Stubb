@@ -18,14 +18,14 @@ trust the other, or a platform holding the money. The draw only matters when an 
 
 **Where the problem shows up:** fake tickets for Coldplay in Jakarta [R3]; fake event tickets and an
 overcrowded concert in Lagos [R4, R5]; bots entering sneaker draws worldwide [R1]; oversubscribed token
-sales [R2]. Stubb works in any city and currency: prices show in USDT with the buyer's local currency beside it.
+sales [R2]. Stubb works in any city and currency: prices show in US dollars, with CKB and the buyer's local currency beside them.
 
 **Why Lagos first:** every December brings fake tickets, fake bank alerts and diaspora visitors, many of them
 already holding crypto [R4, R6, R9, R12], and we can reach its promoters directly. The same playbook then
 repeats city by city (§3).
 
 **Not for:** free events; promoters tied to an exclusive ticketing contract; buyers who hold no crypto at all, not even
-on an exchange (no card on-ramp yet; buyers can pay from an exchange by address); events that need ID checks at the door.
+on an exchange (no card on-ramp yet; buyers on an exchange withdraw CKB to their own wallet first); events that need ID checks at the door.
 
 ## 2. Evidence the problem is real
 
