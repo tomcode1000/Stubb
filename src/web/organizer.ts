@@ -246,7 +246,7 @@ function agentChat(box: HTMLElement, d: Draft, name?: string) {
   };
   box.addEventListener("click", (e) => {
     const t = e.target as Element;
-    if (t.closest("[data-chat-reset]")) { c = { turns: [{ who: "bot", text: hi }], said: [], stage: "greet" }; sessionStorage.removeItem("stubb.agentFilled"); saveChat(c); return draw(); }
+    if (t.closest("[data-chat-reset]")) { c = { turns: [{ who: "bot", text: hi }], said: [], stage: "greet" }; for (const k of ["stubb.agentFilled", "stubb.agentNotes"]) sessionStorage.removeItem(k); saveChat(c); return void render(); } // the rail drops the last draft's notes
     const q = t.closest<HTMLElement>("[data-quick]")?.dataset.quick;
     if (!q) return;
     const label = quick[c.stage].find(([k]) => k === q)?.[1];

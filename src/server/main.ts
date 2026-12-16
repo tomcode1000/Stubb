@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { meltSpore } from "@ckb-ccc/spore";
+import { fetchWithTimeout, startLoop } from "./watchdog.js";
 import { ccc } from "@ckb-ccc/core";
 import { createPublicClient, createWalletClient, fallback, http, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -65,6 +66,8 @@ const CF_TOKEN = (process.env.CF_API_TOKEN ?? DOT_ENV.CF_API_TOKEN ?? "").trim()
 const PORT = Number(env("PORT", "8787"));
 const DB = env("STUBB_DB", "data/stubb.sqlite");
 const TICK_MS = Number(env("STUBB_TICK_MS", "5000"));
+// Every outside call (Fiber nodes, chains, rates, AI) gets a time limit, so none can hang the server.
+globalThis.fetch = fetchWithTimeout(globalThis.fetch.bind(globalThis), Number(env("STUBB_FETCH_TIMEOUT_MS", "60000")));
 const SHANNONS_PER_USDT = BigInt(env("STUBB_FIBER_SHANNONS_PER_USDT", "40000000"));
 const PAY_WINDOW_SEC = 900;
 /** Where the site is served from: passkeys are bound to this origin. */
@@ -241,19 +244,9 @@ async function main() {
     }
   }
 
-  // Background work, never two runs at once; a failed run is logged and the next one retries.
-  let running = false;
-  setInterval(async () => {
-    if (running) return;
-    running = true;
-    try {
-      await app.tick();
-    } catch (e) {
-      console.error("tick:", e instanceof Error ? e.message : e);
-    } finally {
-      running = false;
-    }
-  }, TICK_MS);
+  // Background work, never two runs at once; a failed run is logged and the next one retries. A run stuck
+  // past two minutes is logged and no longer blocks the next one.
+  startLoop(() => app.tick(), { everyMs: TICK_MS, stuckMs: 120_000, log: (m) => console.error(m) });
 
   // The web app (npm run web:build) from web/; everything under /api goes to the API.
   const WEB = resolve("web");
