@@ -88,7 +88,8 @@ and brand drops.
 |---|---|---|---|
 | **Organizer fee** | 2% of each paid ticket | Organizer | Built (`STUBB_FEE_BPS`, `DropEngine.report`) |
 | **Ticket guarantee** | 3% of each paid ticket, one line at checkout, rounded up to the cent | Buyer (the organizer may absorb it) | Built (`GUARANTEE_BPS`; the API shows it as its own checkout line and in the organizer's report) |
-| **Stubb Pro** | $19 a month: unlimited AI ticket designs, the Stubb agent, promoter links and earnings reports | Organizers who run drops often | **Proposed** |
+| **Posters (agent CFO)** | Per final poster, paid over Fiber from the organizer's marketing budget: settled only if kept (5 CKB on testnet) | Organizer | Built (`src/agent/cfo.ts`, `src/agent/tool-pay.ts`); the mainnet price is set above the image model's cost |
+| **Stubb Pro** | $19 a month: more posters a day, automatic marketing across all events, promoter links and earnings reports. The setup agent stays free, because it is how organizers start | Organizers who run drops often | **Proposed** |
 | **Launch drops** | 0.5% of the money raised, minimum $5,000 | Token projects, sneaker and merch drops | **Proposed**; same engine, larger sales |
 | **Capped resale** | 5% of each resale, at no more than face value | Reseller | Later (2028) |
 
@@ -164,8 +165,13 @@ We do not rely on token incentives.
 ## 7. Reaching users
 
 1. **Promoter-led.** Start with promoters we can reach directly (the co-founder slot is meant for one).
-   Each drop page and flyer says "Fair drop by Stubb", so every buyer sees it.
-2. **Onboarding, organizer:** create drop (name, date, price, tickets, artwork) → share the link. One screen.
-3. **Onboarding, buyer:** open the link → enter (pay) → see "won" or "refunded" → ticket in "My tickets"
-   → show the QR at the gate.
-4. **Cost to acquire:** founder time per promoter at first; no paid ads until repeat drops show up (§5).
+   Each drop page says "by Stubb", so every buyer sees it.
+2. **Every poster is an ad that sells.** Posters carry the event's QR code to its ticket page, so each one an
+   organizer shares on WhatsApp, Instagram or a wall brings buyers straight to a Stubb checkout.
+3. **Every buyer is a lead.** A buyer who gets a ticket or a refund without chasing anyone has seen the guarantee
+   work; the next time they run an event, the tool is already familiar.
+4. **Onboarding, organizer:** sign up with a passkey → tell the Stubb agent about the event, typed or spoken →
+   it asks for what's missing and fills the form → check and publish → share the link or a poster.
+5. **Onboarding, buyer:** open the link → pay (CKB, or demo money to try it) → ticket or refund → ticket in
+   "My tickets" → show the QR at the door.
+6. **Cost to acquire:** founder time per promoter at first; no paid ads until repeat drops show up (§5).
