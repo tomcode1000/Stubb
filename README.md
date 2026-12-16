@@ -346,8 +346,8 @@ Thanks to the teams behind each of these, and to CKBoost and the Nervos communit
 | [src/ckb/](src/ckb/), [src/tickets/](src/tickets/) | Ticket lock args, Spore tickets on CKB testnet |
 | [src/hub/](src/hub/) | The hub: USDT locks on BSC, the deposit contract, CKB payments, refunds |
 | [src/gate/](src/gate/) | Door codes and check-in (the ticket's CKB back to the organizer) |
-| [src/agent/](src/agent/) | The Stubb agent: draft from a message, activity feed, claim reminders, final report |
-| [src/studio/](src/studio/) | Ticket designs, AI background art and its allow-list |
+| [src/agent/](src/agent/) | The Stubb agent (setup chat draft, activity feed, claim reminders, final report), the agent CFO rules and its Fiber tool payments, and Ask Stubb |
+| [src/studio/](src/studio/) | Ticket designs, AI background art and its allow-list, and posters |
 | [src/server/](src/server/), [src/web/](src/web/) | The API with background work, and the web app |
 | [src/money/](src/money/), [src/sim/](src/sim/) | Local currency rates; the fairness model used by the evaluation |
 | [contracts/ckb/](contracts/ckb/) | Ticket lock: rules (`htlc-logic`) and the on-chain binary (`htlc-lock`) |
