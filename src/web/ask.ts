@@ -4,10 +4,11 @@
  * It lives outside #app, so page changes don't close it; the chat is kept for this browser tab.
  */
 import { api, esc } from "./lib.js";
-import { icon, star } from "./ui.js";
+import { agentFace, icon } from "./ui.js";
+import { bindMic, micButton } from "./voice.js";
 
 type Turn = { role: "user" | "assistant"; content: string };
-const KEY = "stubb.ask";
+const KEY = "stubb.askChat";
 const SUGGESTIONS = [
   "What happens if I don't get a ticket?",
   "How does the agent CFO spend money?",
@@ -42,7 +43,7 @@ export function mountAsk() {
   const fab = document.createElement("button");
   fab.className = "ask-fab";
   fab.setAttribute("aria-label", "Ask Stubb a question");
-  fab.innerHTML = `${star("ask-star")}<span>Ask Stubb</span>`;
+  fab.innerHTML = `${agentFace(34)}<span>Ask Stubb</span>`;
   const panel = document.createElement("section");
   panel.className = "ask-panel";
   panel.setAttribute("role", "dialog");
@@ -52,7 +53,7 @@ export function mountAsk() {
 
   const draw = (pending = false, err = "") => {
     const empty = !turns.length;
-    panel.innerHTML = `<header><span class="ask-mark">${star()}</span><div><b>Ask Stubb</b><small>Answers about Stubb, from our docs</small></div>
+    panel.innerHTML = `<header>${agentFace(44)}<div><b>Ask Stubb</b><small>Answers about Stubb, from our docs</small></div>
         ${turns.length ? `<button class="ask-icon" data-ask-clear aria-label="Start a new chat" title="New chat">${icon("refresh", 18)}</button>` : ""}
         <button class="ask-icon" data-ask-close aria-label="Close">${icon("x", 20)}</button></header>
       <div class="ask-body" aria-live="polite">
@@ -62,12 +63,14 @@ export function mountAsk() {
         ${pending ? `<div class="ask-msg bot typing" aria-label="Stubb is answering"><i></i><i></i><i></i></div>` : ""}
         ${err ? `<div class="ask-msg bot err"><p>${esc(err)}</p></div>` : ""}
       </div>
-      <form class="ask-form"><textarea id="ask-in" rows="1" maxlength="500" placeholder="Ask about Stubb…" aria-label="Your question"></textarea>
+      <form class="ask-form"><textarea id="ask-in" rows="1" maxlength="500" placeholder="Ask about Stubb…" aria-label="Your question"></textarea>${micButton()}
         <button class="ask-send" aria-label="Send" ${pending ? "disabled" : ""}>${icon("arrow", 18)}</button></form>
       <p class="ask-note">${icon("lock", 12)} Ask Stubb can't see your account or move money. Don't share keys or passwords.</p>`;
     const body = panel.querySelector(".ask-body")!;
     body.scrollTop = body.scrollHeight;
+    requestAnimationFrame(() => (body.scrollTop = body.scrollHeight));
     const input = panel.querySelector<HTMLTextAreaElement>("#ask-in")!;
+    bindMic(panel.querySelector("[data-mic]"), input);
     input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input.value); } };
     panel.querySelector("form")!.onsubmit = (e) => { e.preventDefault(); void send(input.value); };
     if (!pending) input.focus();

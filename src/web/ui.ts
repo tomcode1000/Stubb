@@ -11,6 +11,22 @@ export const logo = (href = "/") => `<a class="logo" href="${href}" aria-label="
 const star = (cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1c1.2 7.4 3.6 9.8 11 11-7.4 1.2-9.8 3.6-11 11-1.2-7.4-3.6-9.8-11-11 7.4-1.2 9.8-3.6 11-11z" fill="currentColor"/></svg>`;
 export { star };
 
+/** Stubb's agent: a cartoon ticket stub with a face and a sparkle antenna. */
+export const agentFace = (size = 40) => `<svg class="agent-face" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">
+  <circle cx="32" cy="32" r="32" fill="#FFF3CC"/>
+  <path d="M33 13.5V8" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M33 1.5c.6 3.4 1.7 4.5 5 5-3.3.6-4.4 1.7-5 5-.6-3.3-1.7-4.4-5-5 3.3-.5 4.4-1.6 5-5z" fill="#F7B30C" stroke="#141414" stroke-width="1.4" stroke-linejoin="round"/>
+  <g transform="rotate(-6 32 36)">
+    <path d="M14 16h36a4 4 0 0 1 4 4v8a5 5 0 0 0 0 10v8a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4v-8a5 5 0 0 0 0-10v-8a4 4 0 0 1 4-4z" fill="#FFC21A" stroke="#141414" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M44 19v26" stroke="#141414" stroke-width="1.6" stroke-dasharray="2.6 3" opacity=".55"/>
+    <ellipse cx="22.5" cy="30" rx="3.2" ry="3.8" fill="#141414"/><ellipse cx="34.5" cy="30" rx="3.2" ry="3.8" fill="#141414"/>
+    <circle cx="23.6" cy="28.6" r="1.1" fill="#fff"/><circle cx="35.6" cy="28.6" r="1.1" fill="#fff"/>
+    <circle cx="18" cy="37" r="2.6" fill="#FF8A80" opacity=".75"/><circle cx="39" cy="37" r="2.6" fill="#FF8A80" opacity=".75"/>
+    <path d="M24 37c2.6 3.4 6.8 3.4 9.4 0" fill="none" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="49" cy="25" r="1.3" fill="#141414" opacity=".55"/><circle cx="49" cy="39" r="1.3" fill="#141414" opacity=".55"/>
+  </g>
+</svg>`;
+
 /** The hero ticket from the landing design: scalloped yellow ticket, "REAL TICKET. OR MONEY BACK.", star stub, barcode. */
 export function heroTicket(): string {
   const W = 560, H = 250, r = 7, n = 11;
@@ -78,6 +94,8 @@ export function motion(scope: ParentNode = document) {
 
 const P: Record<string, string> = {
   arrow: "M5 12h14M13 6l6 6-6 6",
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+  send: "M4 12l16-8-6 16-3-7z",
   back: "M19 12H5M11 18l-6-6 6-6",
   down: "M6 9l6 6 6-6",
   globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z",

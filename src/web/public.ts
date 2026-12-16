@@ -172,6 +172,18 @@ export async function landing() {
     </div>
   </div></section>
   <section class="built-band"><div class="wrap built-on"><span>Built on</span><b>Fiber Network</b><b>Nervos CKB</b><b>Spore</b><b>BNB Smart Chain</b><b>DeepSeek</b><b>Cloudflare Workers AI</b><a class="ul" href="/docs/under-the-hood">How it fits together</a></div></section>
+  <section data-reveal class="panel protect" id="protected"><div class="wrap">
+    <div class="panel-head"><div><span class="chip green"><i></i>Protected by Fiber</span><h2>Your ticket or your money back. Guaranteed by code.</h2>
+      <p class="lead">Every payment is held on Fiber Network, not sent. The ticket and the organizer's money are locked to the same secret, so one can't move without the other. Buyers don't have to trust the organizer, or Stubb.</p></div>
+      <a class="btn outline" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div>
+    <ol class="protect-steps">${([
+      ["lock", "Fiber holds the payment", "You pay a Fiber hold invoice. Your money is locked in a payment channel: held, not sent to anyone."],
+      ["ticket", "CKB holds your ticket", "Your ticket is a Spore item on CKB under a lock that opens only with your secret, and only for you."],
+      ["key", "One secret opens both", "Your browser makes the secret. Claiming your ticket reveals it, and that same secret pays the organizer, in one move."],
+      ["refresh", "No ticket, money back", "Not picked, not claimed, or the sale is cancelled: the hold is cancelled and every coin goes back to you."],
+    ] as const).map(([ic, t, x], i) => `<li><span class="p-num">${i + 1}</span><span class="m-ic">${icon(ic, 22)}</span><b>${t}</b><p>${x}</p></li>`).join("")}</ol>
+    <p class="protect-foot">${icon("shieldCheck", 18)} <span>Every step has been run on the public testnets and recorded. <a class="ul" href="/docs/proofs">See the proofs</a> or <a class="ul" href="/verify">recompute a draw</a> yourself.</span></p>
+  </div></section>
 
   <section data-reveal class="panel" id="one-place"><div class="wrap">
     <div class="panel-head"><div><h2>Everything for your event, in one place.</h2><p class="lead">Sell the tickets, make the marketing and keep the books. The Stubb agent does the busy work; fixed rules keep the money honest.</p></div></div>

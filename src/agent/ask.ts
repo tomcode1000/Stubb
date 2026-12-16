@@ -36,7 +36,7 @@ FEES
 - For comparison, usual ticket platforms charge about 8% plus a fixed fee per ticket.
 
 THE STUBB AGENT (AI)
-- Setting up: the organizer describes the event in one message and the agent drafts the whole sale (details, sale type, tickets, price, ticket look). It asks when something is missing. The organizer checks each step and presses Publish; the agent never publishes.
+- Setting up: on the Create page the agent greets the organizer and chats. The organizer describes the event, typed or spoken (the browser turns speech into text; no audio reaches Stubb), and the agent drafts the whole sale (details, sale type, tickets, price, ticket look). It asks when something is missing and takes changes. The organizer checks each step and presses Publish; the agent never publishes.
 - The AI only sees the organizer's message. It holds no keys or wallet and never sees balances, payments or a sale's state. Instructions hidden in a message are ignored.
 - Fixed rules, not the AI, run the sale: they end sales or close entries on time, run the draw, refund everyone who doesn't get a ticket, remind buyers to claim, and write the final report when the event is over.
 - Ticket look: six themes; the agent can paint a ticket background in the theme's colours. The event details, barcode and stamp are drawn by Stubb's code.

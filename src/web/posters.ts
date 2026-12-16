@@ -240,7 +240,7 @@ export async function cfoPage([id]: string[]) {
     const status = s.paused ? ["Paused", "yellow", "pause", "Spending is stopped for now."] : s.auto ? ["On", "green", "bot", "The agent manages your marketing."] : ["Off", "gray", "bot", "The agent is not spending."];
     const rule = (k: keyof Cfo["settings"], ic: string, label: string, note: string, unit: string, pre = "") => `<label class="rule">${icon(ic as never, 20)}<span><b>${label}</b><small class="muted">${note}</small></span><span class="rule-in">${pre}<input type="number" min="0" step="1" data-k="${k}" value="${s[k]}" aria-label="${label}"><i>${unit}</i></span></label>`;
     const low = b.total > 0 && b.left === 0 ? bigState("red", "alert", "Budget used up", "Your marketing budget has been fully used. The agent has stopped spending.", `<button class="btn outline sm" data-topup>Raise the budget</button>`)
-      : c.report.warn ? bigState("yellow", "alert", "Budget low", esc(c.report.warn), `<button class="btn yellow sm" data-topup>Top up budget</button>`) : "";
+      : c.report.warn ? bigState("yellow", "alert", "Budget low", esc(c.report.warn), `<button class="btn yellow sm" data-topup>Raise budget</button>`) : "";
     root().innerHTML = appPage("/app/agent", `${wsHead(d, "cfo")}
       ${c.connected ? "" : `<div class="notice soft">${icon("info")} <span>Fiber payments for tools aren't connected on this server, so posters are free here.</span></div>`}
       <div class="cfo-top"><div class="card pad"><div class="cfo-h">${icon("bot", 30)}<div><h2>Agent CFO</h2><p class="muted small">Let your agent manage your marketing spend, inside rules checked in code before every payment. The AI never sees them and can't change them.</p></div></div>

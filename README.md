@@ -2,16 +2,27 @@
 
 **Everything for your event in one place.** Tickets, posters and payments, and buyers get their ticket or their money back. Built on Fiber, where nobody has to go first.
 
-**[Try it live](https://stubb.54-255-109-186.sslip.io)** · [Check it in 2 minutes](#check-it-in-2-minutes) · [For judges](#for-judges) · [How it uses Fiber](#how-it-uses-fiber) · [What is real](#what-is-real-and-what-is-not) · [Proofs](docs/PROOFS.md)
+**[Try it live](https://stubb.54-255-109-186.sslip.io)** · [Protected by Fiber](#protected-by-fiber) · [Check it in 2 minutes](#check-it-in-2-minutes) · [For judges](#for-judges) · [How it uses Fiber](#how-it-uses-fiber) · [What is real](#what-is-real-and-what-is-not) · [Proofs](docs/PROOFS.md)
 
 [![live demo](https://img.shields.io/badge/live%20demo-Fiber%20testnet-ffc21a)](https://stubb.54-255-109-186.sslip.io)
 [![CI](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml/badge.svg)](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml)
-![tests](https://img.shields.io/badge/tests-432%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-437%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
 ![Fiber](https://img.shields.io/badge/Fiber-0.10.1-blue)
 ![CKB testnet](https://img.shields.io/badge/CKB%20testnet-Spore%20tickets-brightgreen)
 ![USDT on BSC testnet](https://img.shields.io/badge/USDT%20on%20BSC%20testnet-pass-brightgreen)
 ![DeepSeek](https://img.shields.io/badge/agent-DeepSeek-4d6bfe)
+
+## Protected by Fiber
+
+**Your ticket or your money back, guaranteed by code.** Four steps, all on chain:
+
+1. **Fiber holds the payment.** The buyer pays a Fiber hold invoice: the money is locked in a payment channel, held, not sent.
+2. **CKB holds the ticket.** The ticket is a Spore item on CKB under a lock that opens only with the buyer's secret, and only for the buyer.
+3. **One secret opens both.** The buyer's browser makes the secret. Claiming the ticket reveals it, and that same secret settles the organizer's payment, in one move.
+4. **No ticket, money back.** Not picked, not claimed, or the sale is cancelled: the hold is cancelled and every coin goes back.
+
+The buyer doesn't have to trust the organizer or Stubb. Details and the Fiber calls: [How it uses Fiber](#how-it-uses-fiber). Every step run on the public testnets: [Proofs](docs/PROOFS.md).
 
 ## The problem
 
@@ -35,9 +46,10 @@ moment the fan gets the ticket: not before, and not without it. Stubb never hold
 - **Pay in CKB** from your own wallet, or try it with **demo money** (Stubb's test wallet pays for you).
   Paying in USDT is proven on the testnets (proofs 9, 11, 13) and opens in the app next.
 - **2% a ticket** for the organizer, against 8% + ₦100 on the usual platforms.
-- **The Stubb agent sets up the sale. Fixed rules run it.** The organizer describes the event in one
-  message and the agent (AI) drafts the whole sale: details, sale type, price, ticket look. The organizer
-  checks it and presses Publish. From then on fixed rules, not the AI, end sales or run the draw on time,
+- **The Stubb agent sets up the sale. Fixed rules run it.** The agent greets the organizer and chats:
+  they describe the event, typed or spoken (the browser turns speech into text), it asks for anything
+  missing, drafts the whole sale (details, sale type, price, ticket look) and takes changes. The
+  organizer checks it and presses Publish. From then on fixed rules, not the AI, end sales or run the draw on time,
   refund everyone who doesn't get a ticket, remind buyers to claim and send a final report. The AI only
   ever sees the organizer's message and returns form fields: it can't publish or set fees, holds no
   keys, and never sees balances, payments or a sale's state.
@@ -187,7 +199,7 @@ a buyer, set its fee (shown before paying), and see payment activity. It carries
 | RUSD payout to organizers | **Mainnet design.** The testnet RUSD faucet and vault both fail on Stable++'s side ([evidence](docs/runs/2026-12-08-rusd-testnet-blocked.json), [Fiber issue #1826](https://github.com/nervosnetwork/fiber/issues/1826)), so testnet runs pay organizers in **CKB**. The payout asset is one hub setting |
 | The organizer's Fiber node in the demo | Run by Stubb. In production, organizers connect their own node, or use a hosted account, which would be custodial and labelled as such |
 | Back end (API + background work) | **Real**, live on the public testnets: creates drops, takes entries, moves each payment to claim or refund, draws, mints, admits at the gate. State survives restarts (SQLite) |
-| Stubb agent | **Real**, live DeepSeek (`deepseek-chat`): on step 1 of Create drop, one message fills the form; the organizer checks it and presses Publish. Fixed rules (not the AI) then run the sale: they close entries when the window ends and draw with the first Bitcoin block mined after the close (organizers can still press Close or Draw themselves). The manage page shows the activity feed, a claim reminder near the deadline (also on the winner's ticket page) and the final report. Reminders are in the app |
+| Stubb agent | **Real**, live DeepSeek (`deepseek-chat`): on step 1 of Create drop, the agent chats with the organizer (typed or spoken), asks for what's missing and fills the form; the organizer checks it and presses Publish. Fixed rules (not the AI) then run the sale: they close entries when the window ends and draw with the first Bitcoin block mined after the close (organizers can still press Close or Draw themselves). The manage page shows the activity feed, a claim reminder near the deadline (also on the winner's ticket page) and the final report. Reminders are in the app |
 | Painted ticket backgrounds | **Real**, live DeepSeek: on the design step the organizer describes a look (the agent suggests one) and Stubb paints the background in the theme's colours. The server checks the art against an allow-list, again at publish; it is drawn on the drop's ticket, link preview and every minted ticket, and is part of the design fingerprint stored on chain |
 | Local prices | **Real**: prices are set in dollars and shown in the visitor's currency at the live rate (NGN, GHS, KES, EUR and more); the sample figures on the landing page follow the currency picker |
 | Posters | **Real**: DeepSeek writes the photo request, Cloudflare Workers AI draws it (FLUX.1 schnell drafts, FLUX.2 klein finals at 1152x2048), Stubb lays out the words and QR in story (1080x1920) and square sizes. Kept posters are stored byte for byte with their SHA-256; `/posters/check` hashes a file in the browser and looks it up |
@@ -224,7 +236,7 @@ Rust stable with `rustup target add riscv64imac-unknown-none-elf`.
 
 ```bash
 npm install
-npm test                 # 413 TypeScript tests
+npm test                 # 418 TypeScript tests
 npm run contract:test    # 19 Rust tests of the lock's rules (tickets and CKB payments)
 npm run serve            # builds the web app, then serves it and the API on :8787 (testnets), background work every 5 s
 npm run devnet:up        # starts 3 Fiber nodes and a CKB chain (about 2 minutes)

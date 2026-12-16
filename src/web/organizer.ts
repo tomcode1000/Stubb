@@ -6,8 +6,10 @@ import {
 import { maxEntryWindowMs } from "../drop/rules.js";
 import { kindLabel, ticketImg } from "./public.js";
 import { every, go, onLeave, render, root } from "./router.js";
+import { bindMic, micButton } from "./voice.js";
+import { askFor, fitSaid } from "./chat.js";
 import {
-  appPage, bigState, chip, copy, empty, failed, icon, loading, mark, phaseChip, rail, railCard, salesChart, sideEvent, star, toast, wsHead,
+  agentFace, appPage, bigState, chip, copy, empty, failed, icon, loading, phaseChip, rail, railCard, salesChart, sideEvent, star, toast, wsHead,
   type RailItem,
 } from "./ui.js";
 type ManageView = Omit<PublicDrop, "entries"> & {
@@ -170,9 +172,102 @@ function createRail(d: Draft, step: number, p?: { usdt: string }): string {
 const stepper = (step: number) => `<ol class="stepper">${STEPS.map((s, i) => `<li class="${i + 1 < step ? "done" : i + 1 === step ? "now" : ""}"><b>${i + 1 < step ? icon("check", 14) : i + 1}</b><span>${s}</span></li>`).join(`<li class="sep" aria-hidden="true"></li>`)}</ol>`;
 const filledMark = () => (agentFilled() ? ` <em class="by-agent">${star("tiny-star")} filled by the agent</em>` : "");
 
+type ChatTurn = { who: "bot" | "me"; text: string; err?: boolean };
+type ChatState = { turns: ChatTurn[]; said: string[]; stage: "greet" | "describe" | "more" | "done" | "manual" };
+const CHAT_KEY = "stubb.agentChat";
+const loadChat = (): ChatState | undefined => { try { return JSON.parse(sessionStorage.getItem(CHAT_KEY) ?? "null") ?? undefined; } catch { return undefined; } };
+const saveChat = (c: ChatState) => sessionStorage.setItem(CHAT_KEY, JSON.stringify(c));
+/** A bubble's text: safe HTML, "- " lines as a list. */
+const bubble = (t: string) => {
+  const out: string[] = []; let list: string[] = [];
+  const flush = () => { if (list.length) out.push(`<ul>${list.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`); list = []; };
+  for (const line of t.split("\n")) { const m = /^- (.*)$/.exec(line); if (m) { list.push(m[1]!); continue; } flush(); if (line.trim()) out.push(`<p>${esc(line)}</p>`); }
+  flush();
+  return out.join("");
+};
+/** The setup agent as a conversation, above the form on step 1. The chat is kept for this tab. */
+function agentChat(box: HTMLElement, d: Draft, name?: string) {
+  const hi = `Hi${name ? ` ${name}` : ""}! I'm the Stubb agent. Are you looking to create an event?`;
+  let c: ChatState = loadChat() ?? { turns: [{ who: "bot", text: hi }], said: [], stage: "greet" };
+  let busy = false;
+  const bot = (text: string, err = false) => c.turns.push({ who: "bot", text, ...(err ? { err } : {}) });
+  const quick: Record<ChatState["stage"], [string, string][]> = {
+    greet: [["yes", "Yes, let's create one"], ["manual", "I'll fill the form myself"]],
+    describe: [], more: [],
+    done: [["next", "Looks good, next step"], ["change", "Change something"]],
+    manual: [["yes", "Actually, help me set it up"]],
+  };
+  const draw = () => {
+    const open = c.stage === "describe" || c.stage === "more" || c.stage === "done";
+    box.innerHTML = `<div class="card agent-chat"><header>${agentFace(44)}<div><b>Stubb agent</b><small><i class="dot"></i> Sets up your event. It never publishes or touches money.</small></div>
+        <button class="ask-icon" data-chat-reset aria-label="Start over" title="Start over">${icon("refresh", 18)}</button></header>
+      <div class="chat-body" aria-live="polite">${c.turns.map((t) => `<div class="ask-msg ${t.who === "me" ? "me" : "bot"}${t.err ? " err" : ""}">${t.who === "me" ? `<p>${esc(t.text)}</p>` : bubble(t.text)}</div>`).join("")}
+        ${busy ? `<div class="ask-msg bot typing" aria-label="The agent is setting things up"><i></i><i></i><i></i></div>` : ""}
+        ${!busy && quick[c.stage].length ? `<div class="chat-quick">${quick[c.stage].map(([k, l]) => `<button data-quick="${k}">${l}</button>`).join("")}</div>` : ""}</div>
+      ${open ? `<form class="ask-form chat-form"><textarea id="chat-in" rows="1" maxlength="400" aria-label="Your answer" placeholder="${c.stage === "describe" ? "e.g. Afrobeats night at Eko Hotel, Lagos, Dec 28 at 8pm, 200 tickets at $12" : "Type your answer…"}" ${busy ? "disabled" : ""}></textarea>${micButton()}<button class="ask-send" aria-label="Send" ${busy ? "disabled" : ""}>${icon("arrow", 18)}</button></form>` : ""}</div>`;
+    const body = box.querySelector(".chat-body")!;
+    body.scrollTop = body.scrollHeight;
+    requestAnimationFrame(() => (body.scrollTop = body.scrollHeight));
+    const input = box.querySelector<HTMLTextAreaElement>("#chat-in");
+    if (input) {
+      bindMic(box.querySelector("[data-mic]"), input);
+      input.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input.value); } };
+      box.querySelector("form")!.onsubmit = (e) => { e.preventDefault(); void send(input.value); };
+      if (!busy && document.activeElement === document.body) input.focus({ preventScroll: true });
+    }
+  };
+  const send = async (text: string, retry = false) => {
+    text = text.trim();
+    if (busy || (!text && !retry)) return;
+    if (!retry) {
+      c.turns.push({ who: "me", text });
+      c.said.push(c.stage === "done" ? `Change: ${text}` : text);
+    }
+    busy = true; saveChat(c); draw();
+    try {
+      const r = await api<{ draft: AgentDraft; notes: string[] }>("/agent/draft", { body: { message: fitSaid(c.said), offsetMin: -new Date().getTimezoneOffset(), cur: "USD" } });
+      const { waitlist, ...fields } = r.draft;
+      Object.assign(d, { mode: "instant" }, fields, { waitlistOn: waitlist > 0, waitlist: waitlist || d.waitlist });
+      saveDraft(d);
+      sessionStorage.setItem("stubb.agentNotes", JSON.stringify(r.notes));
+      sessionStorage.setItem("stubb.agentFilled", "1");
+      bot(`Done! I filled in the form below:\n- Name: ${d.name}\n- Category: ${kindLabel(d.kind)}\n- When: ${ticketDate(d.date)}\n- Where: ${ticketVenue(d)}\n- Tickets: ${d.tickets.toLocaleString()}, ${d.mode === "instant" ? "first come, first served" : "fair draw"}\n- Price: ${d.cur === "USD" ? usdt(d.price) : `${d.price} ${d.cur}`} a ticket\nCheck it, and tell me if anything should change.`);
+      for (const n of r.notes) bot(n);
+      c.stage = "done";
+      busy = false; saveChat(c);
+      void render(); // the form below shows the new details
+      return;
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (/^Tell Stubb /.test(msg)) { bot(askFor(msg)); c.stage = c.stage === "done" ? "done" : "more"; }
+      else { bot(`Sorry, I couldn't set that up. ${msg}`, true); c.turns.push({ who: "bot", text: "Try again, change your message, or fill the form yourself." }); }
+    }
+    busy = false; saveChat(c); draw();
+  };
+  box.addEventListener("click", (e) => {
+    const t = e.target as Element;
+    if (t.closest("[data-chat-reset]")) { c = { turns: [{ who: "bot", text: hi }], said: [], stage: "greet" }; sessionStorage.removeItem("stubb.agentFilled"); saveChat(c); return draw(); }
+    const q = t.closest<HTMLElement>("[data-quick]")?.dataset.quick;
+    if (!q) return;
+    const label = quick[c.stage].find(([k]) => k === q)?.[1];
+    if (label) c.turns.push({ who: "me", text: label });
+    if (q === "yes") { bot("Great! Tell me about it: what it's called, when and where, how many tickets and the price. Type it, or tap the mic and say it however you like."); c.stage = "describe"; }
+    else if (q === "manual") { bot("No problem. The form is right below. I'm here if you change your mind."); c.stage = "manual"; document.getElementById("f")?.scrollIntoView({ behavior: "smooth" }); }
+    else if (q === "change") { bot("Sure. What should I change?"); }
+    else if (q === "next") { saveChat(c); return void (document.getElementById("next") as HTMLButtonElement | null)?.click(); }
+    saveChat(c); draw();
+  });
+  draw();
+  // From the landing page: the visitor already described the event there.
+  const fromLanding = sessionStorage.getItem("stubb.ask");
+  sessionStorage.removeItem("stubb.ask");
+  if (fromLanding && !/^\s*[[{]/.test(fromLanding) && fromLanding.length <= 600) { if (c.stage === "greet") { c.turns.push({ who: "me", text: "Yes, let's create one" }); c.stage = "describe"; } void send(fromLanding); }
+}
+
 export async function createDrop(_p: string[], q: URLSearchParams) {
   // Selling needs an account: sign in (or create one) first, then come straight back here.
-  if (!(await me())) return go(`/signin?mode=create&next=${encodeURIComponent(location.pathname + location.search)}`, true);
+  const who = await me();
+  if (!who) return go(`/signin?mode=create&next=${encodeURIComponent(location.pathname + location.search)}`, true);
   const step = Math.min(5, Math.max(1, Number(q.get("step") ?? 1)));
   const d = loadDraft();
   const back = (label = "Back") => `<a class="btn outline" href="${step === 1 ? "/app" : `/app/create?step=${step - 1}`}">${icon("back", 16)} ${label}</a>`;
@@ -182,13 +277,7 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
   let body = "";
 
   if (step === 1) {
-    const ready = agentFilled() && d.name;
-    const askCard = `<div class="card ask-hero"><div><h1>Tell the Stubb agent about your event.</h1><p class="muted">Describe your event in your own words. The agent will set up the details for you. It never publishes or touches money.</p>
-        <textarea id="ask" maxlength="600" rows="4" aria-label="Your event in one message" placeholder="e.g. A music concert at Eko Hotel, Lagos on Dec 28, 300 tickets at $10"></textarea>
-        <button class="btn yellow" id="ask-go">${star("btn-star")} Generate event details ${icon("arrow", 16)}</button></div>
-      <div class="ask-art"><div class="ask-ticket">${mark(110)}</div><ul class="ticks">${["Drafts the whole event from one message", "Fills in the form for you to check", "Asks when something is missing"].map((t) => `<li>${icon("checkCircle", 16)}<span>${t}</span></li>`).join("")}</ul></div></div>`;
-    const readyCard = ready ? `<div class="ready-bar">${icon("checkCircle", 26)}<div><b>Event details are ready!</b><span>You can review and make changes if needed.</span></div><button class="btn outline sm" id="ask-again">${star("btn-star")} Ask again</button></div>` : "";
-    body = `${stepper(1)}<div id="agent-box">${ready ? readyCard : askCard}</div>
+    body = `${stepper(1)}<div id="agent-box"></div>
       <form class="wiz-form" id="f"><h2>Event Details</h2><p class="muted">Let's start with the basics about your event.</p>
       <label>Event name *${filledMark()}<input name="name" maxlength="40" required value="${esc(d.name)}" placeholder="Lagos Music Festival">${count("name", 40)}</label>
       <div class="row2"><label>Category *<select name="kind">${KINDS.map((k) => `<option value="${k}" ${k === d.kind ? "selected" : ""}>${kindLabel(k)}</option>`).join("")}</select></label>
@@ -300,47 +389,9 @@ export async function createDrop(_p: string[], q: URLSearchParams) {
     refresh();
   }
 
-  // The agent box on step 1: idle, working, needs one more answer, error.
+  // Step 1: the agent chats. It greets, asks for the event, asks for what's missing, fills the form, takes changes.
   const box = document.getElementById("agent-box");
-  let message = "";
-  const askAgent = async (text: string) => {
-    if (!box) return;
-    box.innerHTML = `<div class="card agent-working">${loading("Our agent is working…", "Analyzing your event details and setting things up.", "ticket")}<div class="bar slim"><i class="indet"></i></div><p class="muted small center-t">This will only take a moment.</p></div>`;
-    try {
-      const r = await api<{ draft: AgentDraft; notes: string[] }>("/agent/draft", { body: { message: text, offsetMin: -new Date().getTimezoneOffset(), cur: "USD" } });
-      const { waitlist, ...fields } = r.draft;
-      Object.assign(d, { mode: "instant" }, fields, { waitlistOn: waitlist > 0, waitlist: waitlist || d.waitlist });
-      saveDraft(d);
-      sessionStorage.setItem("stubb.agentNotes", JSON.stringify(r.notes));
-      sessionStorage.setItem("stubb.agentFilled", "1");
-      toast("The Stubb agent filled in your event. Check each step, then publish.");
-      void render();
-    } catch (e) {
-      const msg = (e as Error).message;
-      if (/^Tell Stubb /.test(msg)) {
-        box.innerHTML = `<div class="card ask-more"><h2>Just one more thing…</h2><p class="muted">To set up your event, tell us a bit more.</p>
-          <div class="ask-q">${icon("checkCircle", 18)}<div><b>${esc(msg.replace(/^Tell Stubb /, "What's ").replace(/, and it will draft the rest\.$/, "?"))}</b><span class="muted small">The agent never guesses these for you.</span></div></div>
-          <input id="more" maxlength="200" placeholder="Type your answer" aria-label="Your answer"><button class="btn yellow" id="more-go">Continue ${icon("arrow", 16)}</button></div>`;
-        const more = document.getElementById("more") as HTMLInputElement;
-        more.focus();
-        document.getElementById("more-go")!.onclick = () => { if (more.value.trim()) { message = `${message}. ${more.value.trim()}`; void askAgent(message); } };
-      } else {
-        box.innerHTML = `<div class="card">${bigState("red", "alert", "Something went wrong", "We couldn't draft your event. Please check your message and try again, or fill in the form yourself.",
-          `<div class="reason">${icon("info", 16)}<div><b>Possible reason:</b><span>${esc(msg)}</span></div></div><div class="row-btns"><button class="btn outline" id="go-back">Go back</button><button class="btn yellow" id="retry">Try again ${icon("arrow", 16)}</button></div>`)}</div>`;
-        document.getElementById("go-back")!.onclick = () => void render();
-        document.getElementById("retry")!.onclick = () => void askAgent(message);
-      }
-    }
-  };
-  const asked = sessionStorage.getItem("stubb.ask");
-  const askBox = document.getElementById("ask") as HTMLTextAreaElement | null;
-  if (asked && askBox) { askBox.value = asked; sessionStorage.removeItem("stubb.ask"); askBox.focus(); }
-  document.getElementById("ask-go")?.addEventListener("click", () => {
-    message = (document.getElementById("ask") as HTMLTextAreaElement).value.trim();
-    if (!message) return toast("Tell the Stubb agent about your event first", "err");
-    void askAgent(message);
-  });
-  document.getElementById("ask-again")?.addEventListener("click", () => { sessionStorage.removeItem("stubb.agentFilled"); void render(); });
+  if (box) agentChat(box, d, who.account.name);
   document.getElementById("addp")?.addEventListener("click", () => { read(); d.promoters.push({ code: "", pct: 5 }); saveDraft(d); void render(); });
   document.querySelectorAll<HTMLButtonElement>("[data-kind]").forEach((b) => (b.onclick = () => {
     if (d.art && d.kind !== b.dataset.kind) toast("Background cleared: it was painted in the other theme's colours. Paint it again if you like.");
