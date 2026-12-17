@@ -13,6 +13,7 @@ trust the other, or a platform holding the money. The draw only matters when an 
 | User | Who exactly | What hurts today |
 |---|---|---|
 | **Organizer** (pays us) | Independent promoters, venues and event teams anywhere that sell paid tickets through social media and direct payments (bank transfer, mobile money, crypto) for 200–2,000-capacity events | Fake payment alerts hit clubs, lounges and restaurants hardest [R6]; fake tickets for their events damage their name [R3, R4]; overselling turns paying fans away at the gate [R5] |
+| **Crypto event hosts** | Teams running crypto meetups, parties and side events, often sold through Telegram, X and Luma | Guests pay a stranger's wallet address with no refund if the ticket is fake. Their guests already hold crypto, so paying over Fiber needs no card or bank step |
 | **Buyer** | Fans who pay strangers online for tickets and want a guaranteed ticket or their money back. Many already hold USDT, especially in emerging markets (Nigeria ranks 6th in crypto adoption [R12]) | Paying a stranger's account for a ticket that may be fake [R3, R4]; no way to get money back |
 | **Later: token projects** | Teams running oversubscribed public sales | Everyone's money is locked to give most of it back (MegaETH: $1.39B bid for ~$50M [R2]) |
 
@@ -166,12 +167,14 @@ We do not rely on token incentives.
 
 1. **Promoter-led.** Start with promoters we can reach directly (the co-founder slot is meant for one).
    Each drop page says "by Stubb", so every buyer sees it.
-2. **Every poster is an ad that sells.** Posters carry the event's QR code to its ticket page, so each one an
+2. **Crypto event hosts.** Their guests already use wallets, so they can pay over Fiber on day one. Start with
+   Nervos community events, then the meetups and side events around big crypto weeks.
+3. **Every poster is an ad that sells.** Posters carry the event's QR code to its ticket page, so each one an
    organizer shares on WhatsApp, Instagram or a wall brings buyers straight to a Stubb checkout.
-3. **Every buyer is a lead.** A buyer who gets a ticket or a refund without chasing anyone has seen the guarantee
+4. **Every buyer is a lead.** A buyer who gets a ticket or a refund without chasing anyone has seen the guarantee
    work; the next time they run an event, the tool is already familiar.
-4. **Onboarding, organizer:** sign up with a passkey → tell the Stubb agent about the event, typed or spoken →
+5. **Onboarding, organizer:** sign up with a passkey → tell the Stubb agent about the event, typed or spoken →
    it asks for what's missing and fills the form → check and publish → share the link or a poster.
-5. **Onboarding, buyer:** open the link → pay (CKB, or demo money to try it) → ticket or refund → ticket in
+6. **Onboarding, buyer:** open the link → pay (CKB, or demo money to try it) → ticket or refund → ticket in
    "My tickets" → show the QR at the door.
-6. **Cost to acquire:** founder time per promoter at first; no paid ads until repeat drops show up (§5).
+7. **Cost to acquire:** founder time per promoter at first; no paid ads until repeat drops show up (§5).

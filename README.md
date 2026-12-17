@@ -34,6 +34,8 @@ consumer agency warned Detty December visitors about fake event tickets ([R4](do
 fake bank alerts hit the clubs and lounges that sell to them ([R6](docs/REFERENCES.md)): Nigerians lost
 ₦25.85bn to payment fraud in 2025 ([R8](docs/REFERENCES.md)). Ticketing platforms fix that by holding
 everyone's money in the middle, for 8% + ₦100 a ticket ([R11](docs/REFERENCES.md)), so you trust them instead.
+Crypto events have the same problem: tickets for meetups, parties and side events are sold in Telegram groups
+and DMs, paid straight to a stranger's wallet with no way back if the ticket is fake.
 
 ## What Stubb does
 
