@@ -115,6 +115,8 @@ export function guaranteeFor(price: bigint, unit: bigint): bigint {
 }
 const MAX_PROMOTER_BPS = 3_000;
 const HASH = /^0x[0-9a-f]{64}$/;
+/** How far ahead an instant sale can be extended. */
+export const MAX_EXTEND_MS = 90 * 24 * 3_600_000;
 const PROMOTER = /^[a-z0-9-]{2,24}$/;
 
 export interface DropReport {
@@ -221,6 +223,23 @@ export class DropEngine {
   /** Seats in an instant sale that are sold or held in a checkout. */
   seatsTaken(d: Drop): number {
     return d.entries.filter((x) => ["invoiced", "held", "won", "ticket", "paid"].includes(x.state)).length;
+  }
+
+  /**
+   * Keeps an instant sale open longer. Safe only for instant sales: each ticket's Fiber hold covers that buyer's
+   * claim, not the whole sale. A draw holds every entry until the draw, so its window can't grow.
+   */
+  extend(id: string, closesAt: number): Drop {
+    const d = this.get(id);
+    if (d.mode !== "instant") throw new Error("only an instant sale can be extended; a draw's entries are held until the draw");
+    if (d.phase !== "open") throw new Error(`drop is ${d.phase}`);
+    if (!Number.isFinite(closesAt) || closesAt <= this.now()) throw new RangeError("the new end must be in the future");
+    if (closesAt <= d.closesAt) throw new RangeError("the new end must be later than the current one");
+    if (closesAt > this.now() + MAX_EXTEND_MS) throw new RangeError("a sale can be extended at most 90 days ahead");
+    d.seedDeadline += closesAt - d.closesAt;
+    d.closesAt = closesAt;
+    this.note(d, `sales extended to ${new Date(closesAt).toISOString()}`);
+    return d;
   }
 
   /** Ends an instant sale when its window closes: open checkouts are cancelled; sold tickets carry on to their claim. */

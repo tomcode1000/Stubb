@@ -1149,6 +1149,37 @@ describe("API: first come, first served sales", () => {
     const log = (await call("GET", `/api/drops/${drop.id}/manage`, undefined, organizerKey)).body;
     expect(log.agent.activity.map((x: { text: string }) => x.text).join(" ")).toMatch(/Ended the sale with 1 ticket/);
   });
+
+  it("lets the organizer extend an instant sale, and move the event date with it", async () => {
+    const { drop, organizerKey } = (await newDrop({ mode: "instant", tickets: 3 })).body;
+    const later = drop.closesAt + 30 * 24 * 3_600_000;
+    const extend = (b: Record<string, unknown>, key?: string) => call("POST", `/api/drops/${drop.id}/extend`, b, key);
+    expect((await extend({ closesAt: later })).status).toBe(401);
+    expect((await extend({ closesAt: later }, "wrong-key")).status).toBe(401);
+    const r = await extend({ closesAt: new Date(later).toISOString(), date: "Fri, 29 Jan 2027, 6:00 pm" }, organizerKey);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ closesAt: later, date: "Fri, 29 Jan 2027, 6:00 pm", phase: "open" });
+    t += 61 * 60_000; // past the old end
+    await app.tick();
+    expect((await call("GET", `/api/drops/${drop.id}`)).body).toMatchObject({ phase: "open", closesAt: later });
+    const bought = (await buy(drop.id, 1)).r;
+    expect(bought.body.error).toBeUndefined();
+    expect(bought.status).toBe(200);
+  });
+
+  it("refuses an extension that is earlier, too far ahead, not a time, or on a draw", async () => {
+    const { drop, organizerKey } = (await newDrop({ mode: "instant", tickets: 3 })).body;
+    const extend = (b: Record<string, unknown>, id = drop.id, key = organizerKey) => call("POST", `/api/drops/${id}/extend`, b, key);
+    expect((await extend({ closesAt: drop.closesAt - 60_000 })).status).toBe(400);
+    expect((await extend({ closesAt: t + 91 * 24 * 3_600_000 })).status).toBe(400);
+    expect((await extend({ closesAt: "next week" })).status).toBe(400);
+    expect((await extend({})).status).toBe(400);
+    const draw = (await newDrop()).body;
+    const refused = await extend({ closesAt: draw.drop.closesAt + 3_600_000 }, draw.drop.id, draw.organizerKey);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toMatch(/only an instant sale/);
+    expect((await call("GET", `/api/drops/${drop.id}`)).body.closesAt).toBe(drop.closesAt);
+  });
 });
 
 describe("API: posters", () => {

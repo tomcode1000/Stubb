@@ -816,6 +816,19 @@ export function createApp(deps: AppDeps) {
     store.updateMeta(id, { ...meta, drawHeight: height + 1 });
     return { entryListHash, drawBlock: height + 1 };
   }
+  /** The organizer keeps an instant sale open longer, and may move the event date with it. */
+  function extendDrop(id: string, b: Record<string, unknown>) {
+    const { meta } = drop(id);
+    const closesAt = typeof b.closesAt === "number" ? b.closesAt : typeof b.closesAt === "string" ? Date.parse(b.closesAt) : NaN;
+    if (!Number.isFinite(closesAt)) throw new HttpError(400, "closesAt must be a time (milliseconds or an ISO date)");
+    let d;
+    try { d = engine.extend(id, closesAt); } catch (e) { throw new HttpError(400, (e as Error).message); }
+    const date = b.date === undefined ? undefined : str(b.date, "date", 32);
+    const next = date ? { ...meta, date } : meta;
+    store.saveDrop(d);
+    if (date) store.updateMeta(id, next);
+    return publicDrop(d, next);
+  }
   class Waiting extends HttpError {}
   /** Draws once the chosen Bitcoin block exists. Until then: 409, and the background work tries again. */
   async function drawDrop(id: string) {
@@ -1057,8 +1070,9 @@ export function createApp(deps: AppDeps) {
     }
     if (req.method === "POST" && res === "drops" && id && action === "entries") return enter(id, await body(req));
     if (req.method === "GET" && res === "entries" && id) return status(id);
-    if (res === "drops" && id && ["close", "draw", "report", "manage"].includes(action ?? "")) {
+    if (res === "drops" && id && ["close", "draw", "report", "manage", "extend"].includes(action ?? "")) {
       organizer(req, id);
+      if (req.method === "POST" && action === "extend") return extendDrop(id, await body(req));
       if (req.method === "POST" && action === "close") return closeDrop(id);
       if (req.method === "POST" && action === "draw") return drawDrop(id);
       if (req.method === "GET" && action === "report") {

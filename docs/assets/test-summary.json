@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-17T10:49:28.893Z",
-  "tests": 459,
-  "passing": 459,
+  "generatedAt": "2026-12-17T10:56:41.306Z",
+  "tests": 461,
+  "passing": 461,
   "failing": 0,
   "suites": {
     "typescript": {
-      "passing": 440,
+      "passing": 442,
       "failing": 0
     },
     "rust": {
@@ -39,7 +39,7 @@
     "test/rpc.test.ts": 14,
     "test/rules.test.ts": 7,
     "test/secret.test.ts": 7,
-    "test/server.test.ts": 81,
+    "test/server.test.ts": 83,
     "test/studio.test.ts": 28,
     "test/theme.test.ts": 3,
     "test/ticket-record.test.ts": 6,

@@ -514,6 +514,9 @@ async function workspace(id: string, tab: "overview" | "tickets" | "door", draw:
   if (await show()) every(8000, () => { if (!document.querySelector(".app-main input:focus, .app-main input.typed")) void show(); });
 }
 
+/** A time as a datetime-local input value, in the viewer's own time zone. */
+const localInput = (ms: number) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000); return d.toISOString().slice(0, 16); };
+
 export async function manageDrop([id]: string[]) {
   const key = keyFor(id!);
   await workspace(id!, "overview", async (m) => {
@@ -532,6 +535,8 @@ export async function manageDrop([id]: string[]) {
         ${numTile("users", inst ? "Sold" : "Entered", (inst ? m.sold ?? 0 : entered).toLocaleString())}${numTile("ticket", "Total tickets", m.tickets.toLocaleString())}${await moneyTile("wallet", "Money held", f.held)}</div>`}
       ${!inst && (m.phase === "open" || m.phase === "closed") ? `<div class="card pad row-between wrap-row"><span class="muted small">${m.phase === "open" ? (canClose ? "The entry window has ended. Stubb closes entries by itself, or close them now." : `Entries close at ${esc(when(m.closesAt))}.`) : "Stubb draws by itself, or draw now once the block is mined."}</span>
         <span class="row-btns tight"><button class="btn outline sm" id="close" ${canClose ? "" : "disabled"}>Close now</button><button class="btn yellow sm" id="draw" ${m.phase === "closed" ? "" : "disabled"}>Draw now</button></span></div>` : ""}
+      ${inst && m.phase === "open" ? `<div class="card pad row-between wrap-row"><span class="muted small">Sales end ${esc(when(m.closesAt))}. Want to sell longer? Each ticket stays protected: the buyer's payment is held only until they claim.</span>
+        <span class="row-btns tight"><input class="input sm" type="datetime-local" id="extendAt" aria-label="New end of sales" min="${esc(localInput(m.closesAt + 60_000))}" value="${esc(localInput(m.closesAt + 7 * 86_400_000))}"><input class="input sm" id="extendDate" aria-label="Event date (optional)" placeholder="Event date (optional)" maxlength="32" value="${esc(m.date ?? "")}"><button class="btn yellow sm" id="extend">Extend sales</button></span></div>` : ""}
       <div class="card pad"><div class="row-between"><h3>Sales overview</h3><span class="muted small">${m.report.ticketsPaid.toLocaleString()} of ${m.tickets.toLocaleString()} tickets paid</span></div>${salesChart(paidTimes(m), m.opensAt)}</div>
       <div class="mg-grid two">
         <div class="card pad"><h3>Earnings</h3>
@@ -553,6 +558,18 @@ export async function manageDrop([id]: string[]) {
       void render();
     });
     act("close", "close", "Entries closed. The entry list is frozen.");
+    document.getElementById("extend")?.addEventListener("click", async (ev) => {
+      const at = new Date((document.getElementById("extendAt") as HTMLInputElement).value).getTime();
+      const date = (document.getElementById("extendDate") as HTMLInputElement).value.trim();
+      (ev.currentTarget as HTMLButtonElement).disabled = true;
+      try {
+        await api(`/drops/${encodeURIComponent(m.id)}/extend`, { method: "POST", body: { closesAt: at, ...(date && date !== m.date ? { date } : {}) }, ...(key ? { key } : {}) });
+        toast(`Sales now end ${when(at)}.`);
+      } catch (e) {
+        toast((e as Error).message, "err");
+      }
+      void render();
+    });
     act("draw", "draw", "Drawn. Winners' tickets are being made.");
   });
 }
