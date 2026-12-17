@@ -117,6 +117,7 @@ const faq = () => `<div class="faq">${[
   ["What if I get a ticket but can't go?", "Don't claim it. When the claim window ends your money comes back, and the ticket goes back on sale, or to the next person on a draw's waitlist."],
   ["How do I know the draw is fair?", "Before entries open, the organizer's secret seed is locked in. The draw mixes it with a Bitcoin block mined after entries close and the frozen list of entries, so no one can pick the result. Anyone can recompute the winners on the Verify page."],
   ["What does it cost organizers?", "2% of each ticket sold. Buyers add a 3% ticket guarantee, or you cover it. Entries that aren't picked and refunds cost nothing."],
+  ["Can I use Stubb for crypto events?", "Yes. Crypto meetups, parties and side events are a natural fit: your guests already have wallets, so they can pay over Fiber straight away, and nobody has to send crypto to a stranger's address and hope."],
   ["Is this real money?", "Not yet. Stubb runs on public test networks: payments use test CKB, so nothing you try here costs real money."],
 ].map(([q, a]) => `<details><summary>${q}${icon("down")}</summary><p>${a}</p></details>`).join("")}</div>`;
 
@@ -186,7 +187,7 @@ export async function landing() {
   </div></section>
 
   <section data-reveal class="panel" id="one-place"><div class="wrap">
-    <div class="panel-head"><div><h2>Everything for your event, in one place.</h2><p class="lead">Sell the tickets, make the marketing and keep the books. The Stubb agent does the busy work; fixed rules keep the money honest.</p></div></div>
+    <div class="panel-head"><div><h2>Everything for your event, in one place.</h2><p class="lead">Sell the tickets, make the marketing and keep the books, for parties, concerts and crypto events alike. The Stubb agent does the busy work; fixed rules keep the money honest.</p></div></div>
     <div class="one-grid" data-stagger>
       <article class="card pad one-card">${icon("ticket", 26)}<h3>Tickets</h3><p class="muted">First come, first served, or a fair draw. Every payment is a Fiber hold: the buyer gets their ticket, or every coin goes back.</p><a class="ul small" href="#how">How tickets work</a></article>
       <article class="card pad one-card">${icon("sparkle", 26)}<h3>Posters</h3><p class="muted">The agent writes the photo request from your event, the image model draws it, and Stubb prints your real name, date, price and a QR code to your tickets.</p><a class="ul small" href="#posters">See examples</a></article>
@@ -364,7 +365,7 @@ export async function organizers() {
   const s = await sample();
   root().innerHTML = publicPage("/organizers", `
   <section class="page-hero"><div class="wrap two">
-    <div><h1>Your event's ticket office, marketing team and CFO.<br>In one place.</h1><p class="lead">Sell tickets nobody can fake, get posters made for you, and let the agent run your marketing within a budget you set. Buyers don't have to trust you: they get their ticket or their money back.</p><a class="btn yellow" href="/app/create">Create your event ${icon("arrow", 16)}</a></div>
+    <div><h1>Your event's ticket office, marketing team and CFO.<br>In one place.</h1><p class="lead">Sell tickets nobody can fake, get posters made for you, and let the agent run your marketing within a budget you set. Buyers don't have to trust you: they get their ticket or their money back. Built for promoters, venues and crypto event hosts.</p><a class="btn yellow" href="/app/create">Create your event ${icon("arrow", 16)}</a></div>
     <div>${benefits()}</div></div><div class="wrap">${blackBar()}</div></section>
   <section class="panel"><div class="wrap two">
     <div><h2>What it costs</h2>

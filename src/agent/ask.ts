@@ -13,6 +13,7 @@ WHAT STUBB IS
 - Stubb is everything for an event in one place: selling tickets, making posters and the money. Built on Fiber Network and Nervos CKB.
 - Promise to buyers: you get your ticket or your money back. A payment is held on Fiber, not sent, until the buyer claims the ticket.
 - Organizers are paid the moment each ticket is claimed, straight to their Fiber wallet. Stubb never holds the money.
+- Who it is for: independent promoters, venues and event teams, and crypto event hosts (meetups, parties and side events), whose guests already hold crypto and can pay over Fiber straight away.
 - It runs on public test networks today (Fiber testnet, CKB testnet): payments use test CKB, not real money.
 
 HOW PAYING WORKS
