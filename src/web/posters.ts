@@ -1,5 +1,5 @@
 /** Marketing and money: the poster studio for an event, the agent CFO, and the public page that checks a poster file. */
-import { api, ckb, esc, keyFor, when, type PublicDrop } from "./lib.js";
+import { api, ckb, esc, keyFor, recentCharges, when, type PublicDrop } from "./lib.js";
 import { root } from "./router.js";
 import { appPage, bigState, chip, copy, failed, icon, loading, publicPage, rail, railCard, sideEvent, star, toast, wsHead, type RailItem } from "./ui.js";
 
@@ -30,7 +30,7 @@ function moneyRail(c: Cfo, d: PublicDrop): string {
   const status: RailItem = s.paused ? { tone: "red", title: "Spending is paused.", text: "The agent can't pay for anything until you resume." }
     : s.auto ? { tone: "green", title: "The agent runs your marketing.", text: `Within your rules: ${b.left} CKB of ${b.total} CKB left.` }
     : { tone: "gray", title: "The agent is off.", text: "It won't spend on its own. You can still make posters." };
-  const acts = c.log.slice().reverse().slice(0, 4).map((x): RailItem => ({ tone: x.state === "settled" ? "green" : x.state === "held" ? "blue" : "gray", title: x.by === "agent" ? `Agent: ${x.why}` : x.why, text: `${x.ckb} CKB · ${CHARGE[x.state][0]} · ${when(x.at)}` }));
+  const acts = recentCharges(c.log).map((x): RailItem => ({ tone: x.state === "settled" ? "green" : x.state === "held" ? "blue" : "gray", title: x.by === "agent" ? `Agent: ${x.why}` : x.why, text: `${x.ckb} CKB · ${CHARGE[x.state][0]} · ${when(x.at)}${x.state === "refunded" && x.note ? ` · ${x.note}` : ""}` }));
   const warn = c.report.warn ? railCard("alert", "Budget", c.report.warn, [`/app/drops/${esc(d.id)}/cfo`, "Open Agent CFO"]) : "";
   return rail([status, ...acts], `${warn}${railCard("shield", "Your money is safe", "The agent never touches ticket money. It pays only for Stubb posters, inside your budget.")}`);
 }
@@ -265,7 +265,7 @@ export async function cfoPage([id]: string[]) {
           <button class="btn yellow block" id="save">Save rules</button></div>
       </div>
       <div class="card pad"><div class="cfo-h">${icon("clock", 26)}<div><h3>Spending log</h3><p class="muted small">Track what the agent has spent and why.</p></div></div>
-        ${c.log.length ? `<div class="table-card"><table><thead><tr><th>Date & time</th><th>Actor</th><th>Reason</th><th>Amount</th><th>Status</th></tr></thead><tbody>${c.log.slice().reverse().map((x) => `<tr><td>${esc(when(x.at))}</td><td>${x.by === "agent" ? "Agent" : "Organizer"}</td><td>${esc(x.why)}${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ""}</td><td><b>${ckb(x.ckb)}</b></td><td>${chip(CHARGE[x.state][0], CHARGE[x.state][1], true)}</td></tr>`).join("")}</tbody></table></div>`
+        ${c.log.length ? `<div class="table-card"><table><thead><tr><th>Date & time</th><th>Actor</th><th>Reason</th><th>Amount</th><th>Status</th></tr></thead><tbody>${c.log.map((x) => `<tr><td>${esc(when(x.at))}</td><td>${x.by === "agent" ? "Agent" : "Organizer"}</td><td>${esc(x.why)}${x.note ? `<br><small class="muted">${esc(x.note)}</small>` : ""}</td><td><b>${ckb(x.ckb)}</b></td><td>${chip(CHARGE[x.state][0], CHARGE[x.state][1], true)}</td></tr>`).join("")}</tbody></table></div>`
           : bigState("yellow", "doc", "Empty log", "No spending activity yet. Every payment the agent or you make for a tool shows here, with why it was made.")}
         <a class="btn outline sm" href="/app/drops/${esc(d.id)}/posters">${star("btn-star")} Open marketing</a></div>
       <div class="card pad restrict"><div class="lock-ic">${icon("lock", 30)}</div><h2>Agent restrictions</h2><p class="muted">The agent follows strict rules to keep your funds safe. It can never:</p>
