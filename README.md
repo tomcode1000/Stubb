@@ -2,9 +2,10 @@
 
 **Everything for your event in one place.** Tickets, posters and payments, and buyers get their ticket or their money back. Built on Fiber, where nobody has to go first.
 
-**[Try it live](https://stubb.quorumhq.xyz)** · [Protected by Fiber](#protected-by-fiber) · [Check it in 2 minutes](#check-it-in-2-minutes) · [For judges](#for-judges) · [How it uses Fiber](#how-it-uses-fiber) · [What is real](#what-is-real-and-what-is-not) · [Proofs](docs/PROOFS.md)
+**[Try it live](https://stubb.quorumhq.xyz)** · **[Watch the demo (3:27)](https://youtu.be/5ZDEhpFDBDI)** · [Protected by Fiber](#protected-by-fiber) · [Check it in 2 minutes](#check-it-in-2-minutes) · [For judges](#for-judges) · [How it uses Fiber](#how-it-uses-fiber) · [What is real](#what-is-real-and-what-is-not) · [Proofs](docs/PROOFS.md)
 
 [![live demo](https://img.shields.io/badge/live%20demo-Fiber%20testnet-ffc21a)](https://stubb.quorumhq.xyz)
+[![demo video](https://img.shields.io/badge/demo%20video-3%3A27-ff0000?logo=youtube&logoColor=white)](https://youtu.be/5ZDEhpFDBDI)
 [![CI](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml/badge.svg)](https://github.com/tomcode1000/Stubb/actions/workflows/ci.yml)
 ![tests](https://img.shields.io/badge/tests-455%20passing-brightgreen)
 ![proofs](https://img.shields.io/badge/proofs-13%20recorded-brightgreen)
@@ -89,6 +90,7 @@ Every claim below links to evidence you can check yourself. Live = public testne
 
 | Claim | Evidence |
 |---|---|
+| The whole product, recorded on the live site: voice setup, a fan buying and claiming, the organizer paid at claim, and a live Fiber refund when a poster is discarded | [Demo video (3:27)](https://youtu.be/5ZDEhpFDBDI), [live app](https://stubb.quorumhq.xyz) |
 | Nobody goes first: the ticket unlocks with the same secret that pays the organizer, so neither side can cheat | [Proof 5](docs/PROOFS.md#proof-5-one-secret-settles-the-payment-and-claims-the-ticket) (6 attacks refused), real Spore ticket on CKB testnet: [proof 6](docs/PROOFS.md#proof-6-a-real-spore-ticket-on-the-public-ckb-testnet) |
 | Buyers can pay in CKB with the same guarantees: losers refunded at once, the hub can only take it with the buyer's secret | [Proof 14](docs/PROOFS.md#proof-14-paying-in-ckb): 9 of 9, 3 attacks refused on CKB testnet |
 | Anyone can try a purchase with no wallet: demo money pays the entry's own CKB lock, refunds go back to the demo wallet, 3 tickets a visitor a day | [Live app](https://stubb.quorumhq.xyz/explore), [server tests](test/server.test.ts) ("demo money"), [the route](src/server/app.ts) |
