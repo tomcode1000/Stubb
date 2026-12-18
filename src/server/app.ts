@@ -122,6 +122,11 @@ export interface AppDeps {
     /** The address the buyer sends their CKB to: this entry's lock. */
     payAddress(t: CkbPayTerms): string;
     /**
+     * The most the hub's Fiber node can send in one payment right now. A CKB payment the hub can't pass on over
+     * Fiber would wait for nothing, so entries above it are refused before the buyer pays. Absent: not checked.
+     */
+    sendable?: () => Promise<bigint>;
+    /**
      * Demo money: Stubb's own test CKB wallet pays an entry for a visitor who has no wallet. The entry's
      * refunds must go back to that wallet, so nothing is lost. Absent: off.
      */
@@ -381,6 +386,7 @@ export function createApp(deps: AppDeps) {
     const total = checkout(meta).total;
     const rate = await ckb.usdPerCkb();
     const amount = quoteCkb(total, rate.price);
+    if (ckb.sendable && amount > (await ckb.sendable())) throw new HttpError(503, "ticket sales are paused for a few minutes while Stubb tops up its Fiber channel. Nothing has been charged; please try again shortly");
     if (amount < MIN_PAY_CAPACITY) throw new HttpError(400, `this ticket is too cheap to pay in CKB (a CKB payment must be at least ${MIN_PAY_CAPACITY / SHANNONS + 1n} CKB); pay in USDT`);
     const invoice = await engine.enter(id, { paymentHash, buyerLockHash, ...(typeof b.promoter === "string" ? { promoter: b.promoter } : {}) });
     const secondsLeft = Math.max(60, Math.floor((d.closesAt - now()) / 1000));

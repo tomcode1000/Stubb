@@ -187,6 +187,18 @@ async function main() {
           return { script: { codeHash: script.codeHash as Hex, hashType: script.hashType as CkbScript["hashType"], args: script.args as Hex }, hash: script.hash() as Hex };
         },
         payAddress: (t) => payAddress(ckbChain!, t),
+        // The hub's biggest ready channel balance, less 1 CKB for routing fees. Unreadable: nothing passes.
+        async sendable() {
+          try {
+            const { channels } = await hubNode.listChannels();
+            const ready = channels.filter((c) => (c.state as { state_name?: string } | undefined)?.state_name === "ChannelReady");
+            const best = ready.reduce((m, c) => { const b = BigInt(String(c.local_balance ?? "0x0")); return b > m ? b : m; }, 0n);
+            if (best < 5_000n * 10n ** 8n) console.warn(`fiber: hub can send only ${best / 10n ** 8n} CKB in one payment; top up with scripts/testnet-channel.mts`);
+            return best - 10n ** 8n;
+          } catch {
+            return 0n;
+          }
+        },
         ...(demo ? { demo } : {}),
       },
     } : {}),

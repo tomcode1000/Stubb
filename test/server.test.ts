@@ -428,6 +428,19 @@ describe("API: demo money", () => {
     expect((await call("POST", `/api/entries/${s.paymentHash}/demo`, {})).status).toBe(409);
     expect(sent).toHaveLength(1);
   });
+  it("refuses a CKB entry the hub's Fiber channel can't carry, before anyone pays", async () => {
+    const { drop } = (await newDrop()).body;
+    const c = extra.ckb as NonNullable<AppDeps["ckb"]>;
+    c.sendable = async () => 3_000n * 10n ** 8n; // the ticket costs 3,044 CKB
+    const s = newBuyerSecret();
+    const r = await enterDemo(drop.id, s, 1);
+    expect(r.status).toBe(503);
+    expect(r.body.error).toMatch(/Nothing has been charged/);
+    expect((await call("POST", `/api/entries/${s.paymentHash}/demo`, {})).status).toBe(404);
+    expect(sent).toEqual([]);
+    c.sendable = async () => 3_044n * 10n ** 8n;
+    expect((await enterDemo(drop.id, s, 1)).status).toBe(200);
+  });
   it("only pays entries whose refunds go back to the demo wallet, and only up to its limit", async () => {
     const { drop } = (await newDrop()).body;
     const own = newBuyerSecret();
