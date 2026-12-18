@@ -44,7 +44,7 @@ if (!channel) {
     await new Promise((r) => setTimeout(r, 20_000)); // let the node's own view of its cells catch up
   }
   // The organizer's peer id is in its log; the two containers share the private network 10.90.0.0/24.
-  const log = execFileSync("docker", ["logs", "stubb-testnet-organizer"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const log = execFileSync("docker", ["logs", "stubb-testnet-organizer"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 30 });
   const peerId = log.replace(/\x1b\[[0-9;]*m/g, "").match(/\/p2p\/(Qm[1-9A-HJ-NP-Za-km-z]+)/)?.[1];
   if (!peerId) throw new Error("organizer peer id not found in its log");
   await hub.call("connect_peer", { address: `/ip4/10.90.0.12/tcp/8228/p2p/${peerId}` });
