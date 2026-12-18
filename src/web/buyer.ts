@@ -26,7 +26,14 @@ export async function dropPage([id]: string[], q: URLSearchParams) {
     return;
   }
   const promoter = q.get("p");
-  const mine = myEntries().find((e) => e.dropId === d.id);
+  // Your newest entry that still counts: a refunded or lapsed one shouldn't stop you buying again.
+  let mine: MyEntry | undefined;
+  for (const e of myEntries().filter((x) => x.dropId === d.id).reverse()) {
+    const st = await api<EntryStatus>(`/entries/${e.paymentHash}`).catch(() => undefined);
+    if (st && (st.payment === "refunded" || st.payment === "lapsed" || st.entry === "expired")) continue;
+    mine = e;
+    break;
+  }
   const inst = d.mode === "instant";
   const full = inst ? d.left === 0 : d.entries >= d.maxEntries;
   const soon = d.phase === "open" && d.closesAt - Date.now() < 3_600_000;
