@@ -158,10 +158,10 @@ export async function landing() {
   <section class="hero"><div class="wrap hero-grid">
     <div class="hero-copy">
       <span class="chip green"><i></i>Event tickets, posters and payments · Built on Fiber</span>
-      <h1>Your event runs itself. <br><span class="gold">Your money stays safe.</span></h1>
-      <p class="lead">Tell the Stubb agent about your event once. It sets up the sale and runs your marketing inside a budget it can't break. Buyers get their ticket or their money back, and you're paid the moment each ticket is claimed.</p>
+      <h1>Everything for your event. <br><span class="gold">All in one place.</span></h1>
+      <p class="lead">Create your event, sell protected tickets, make your posters and manage your marketing spend without juggling different platforms. Your ticket or your money back. Guaranteed by code.</p>
       <a class="hero-agent" href="/app/create">${icon("sparkle", 18)}<span>Describe your event in one message</span>${icon("arrow", 16)}</a>
-      <div class="ctas"><a class="btn yellow lg" href="/app/create">Get started free ${icon("arrow")}</a><a class="btn outline lg" href="/explore">Find an event</a></div>
+      <div class="ctas"><a class="btn yellow lg" href="/app/create">Create an event ${icon("arrow")}</a><a class="btn outline lg" href="/explore">Explore events</a></div>
       <div class="hero-pills">${[["#how", "Tickets"], ["#posters", "Posters"], ["#cfo", "Agent CFO"], ["/verify", "Fair draws"], ["#pay", "Pay in CKB"]].map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}</div>
     </div>
     <div class="hero-art laptop-art"><div class="arc"></div>${star("spark")}${star("spark two")}${mascot("wave", 118, "hero-mascot")}
@@ -174,46 +174,46 @@ export async function landing() {
   </div></section>
   <section class="built-band"><div class="wrap built-on"><span>Built on</span><b>Fiber Network</b><b>Nervos CKB</b><b>Spore</b><b>BNB Smart Chain</b><b>DeepSeek</b><b>Cloudflare Workers AI</b><a class="ul" href="/docs/under-the-hood">How it fits together</a></div></section>
   <section data-reveal class="panel protect" id="protected"><div class="wrap">
-    <div class="panel-head"><div><span class="chip green"><i></i>Protected by Fiber</span><h2>Your ticket or your money back. Guaranteed by code.</h2>
-      <p class="lead">Every payment is held on Fiber Network, not sent. The ticket and the organizer's money are locked to the same secret, so one can't move without the other. Buyers don't have to trust the organizer, or Stubb.</p></div>
+    <div class="panel-head"><div><span class="chip green"><i></i>Protected by Fiber</span><h2>Nobody has to pay first and hope.</h2>
+      <p class="lead">When someone buys a ticket on Stubb, their payment is held while the ticket is secured. The buyer gets the ticket, or the payment is refunded. Your ticket or your money back, guaranteed by code.</p></div>
       <div class="protect-side">${mascot("shield", 116)}<a class="btn outline" href="/how-it-works">How it works ${icon("arrow", 16)}</a></div></div>
     <ol class="protect-steps" data-stagger>${([
-      ["lock", "Fiber holds the payment", "You pay a Fiber hold invoice. Your money is locked in a payment channel: held, not sent to anyone."],
-      ["ticket", "CKB holds your ticket", "Your ticket is a Spore item on CKB under a lock that opens only with your secret, and only for you."],
-      ["key", "One secret opens both", "Your browser makes the secret. Claiming your ticket reveals it, and that same secret pays the organizer, in one move."],
-      ["refresh", "No ticket, money back", "Not picked, not claimed, or the sale is cancelled: the hold is cancelled and every coin goes back to you."],
+      ["lock", "Payment held", "Your payment is held through Fiber. It is not sent to anyone yet."],
+      ["ticket", "Ticket secured", "Your ticket is stored separately on CKB, under a lock only you can open."],
+      ["key", "One secret unlocks both", "Claiming your ticket releases the payment to the organizer, in one move."],
+      ["refresh", "No ticket? Get refunded.", "Not picked in a draw, not claimed in time, or the sale is cancelled: the hold is cancelled and the payment goes back to you."],
     ] as const).map(([ic, t, x], i) => `<li><span class="p-num">${i + 1}</span><span class="m-ic">${icon(ic, 22)}</span><b>${t}</b><p>${x}</p></li>`).join("")}</ol>
     <p class="protect-foot">${icon("shieldCheck", 18)} <span>Every step has been run on the public testnets and recorded. <a class="ul" href="/docs/proofs">See the proofs</a> or <a class="ul" href="/verify">recompute a draw</a> yourself.</span></p>
   </div></section>
 
   <section data-reveal class="panel" id="one-place"><div class="wrap">
-    <div class="panel-head"><div><h2>Everything for your event, in one place.</h2><p class="lead">Sell the tickets, make the marketing and keep the books, for parties, concerts and crypto events alike. The Stubb agent does the busy work; fixed rules keep the money honest.</p></div></div>
+    <div class="panel-head"><div><h2>Your event's ticket office, marketing team and CFO. In one place.</h2><p class="lead">Stubb brings your tickets, event marketing and spending together, for parties, concerts and crypto events alike, so you can run your event without juggling different tools.</p></div></div>
     <div class="one-grid" data-stagger>
-      <article class="card pad one-card">${icon("ticket", 26)}<h3>Tickets</h3><p class="muted">First come, first served, or a fair draw. Every payment is a Fiber hold: the buyer gets their ticket, or every coin goes back.</p><a class="ul small" href="#how">How tickets work</a></article>
-      <article class="card pad one-card">${icon("sparkle", 26)}<h3>Posters</h3><p class="muted">The agent writes the photo request from your event, the image model draws it, and Stubb prints your real name, date, price and a QR code to your tickets.</p><a class="ul small" href="#posters">See examples</a></article>
-      <article class="card pad one-card">${icon("wallet", 26)}<h3>Agent CFO</h3><p class="muted">Set a budget once. The agent runs your marketing by itself and pays over Fiber, inside your rules. It can't touch ticket money.</p><a class="ul small" href="#cfo">The rules</a></article>
+      <article class="card pad one-card">${icon("ticket", 26)}<h3>Tickets</h3><p class="muted">Tickets that come with a promise. Sell first come, first served or run a fair draw. The buyer gets the ticket, or the payment is refunded.</p><a class="ul small" href="#how">How tickets work</a></article>
+      <article class="card pad one-card">${icon("sparkle", 26)}<h3>Posters</h3><p class="muted">Your event deserves better than a last minute flyer. Tell Stubb about your event and it makes posters in story and square sizes, with your event details printed clearly.</p><a class="ul small" href="#posters">See examples</a></article>
+      <article class="card pad one-card">${icon("wallet", 26)}<h3>Agent CFO</h3><p class="muted">Keep your marketing spend under control. Set your budget and rules, and Stubb runs promotion, tracks poster spending and stops when your limits are reached. It can't touch ticket money.</p><a class="ul small" href="#cfo">The rules</a></article>
     </div>
   </div></section>
 
   <section data-reveal class="panel split"><div class="wrap live-row">
-    <div><h2>Get your event live in minutes.</h2><p class="lead">From idea to sold out, Stubb handles the hard work.</p><a class="btn yellow" href="/app/create">Create your event ${icon("arrow", 16)}</a></div>
+    <div><h2>Make your next event easier to run.</h2><p class="lead">Bring ticketing, marketing and event spending together with Stubb.</p><a class="btn yellow" href="/app/create">Get started ${icon("arrow", 16)}</a></div>
     <ol class="live-steps" data-stagger>${[["calendar", "Create your event", "Tell the agent about your event."], ["ticket", "Sell tickets", "Start selling instantly."], ["megaphone", "Market with Agent CFO", "Let the agent promote it for you."], ["chart", "Track & manage", "See results and manage your event."]].map(([ic, t, x], i) => `<li><span class="n">${i + 1}</span><span class="badge-ic">${icon(ic as never, 22)}</span><b>${t}</b><small>${x}</small></li>`).join(`<li class="arr" aria-hidden="true">${icon("arrow", 16)}</li>`)}</ol>
-    <p class="one-strip">${icon("zap", 18)} One powerful workspace. Complete control.</p>
+    <p class="one-strip">${icon("zap", 18)} Less time switching tools. More time making your event happen.</p>
   </div></section>
 
   <section data-reveal class="panel" id="posters"><div class="wrap">
-    <div class="panel-head"><div><h2>Marketing, made for you.</h2><p class="lead">Example posters made with Stubb. The photo is drawn by AI with no words in it. The words and the QR code are printed by Stubb, so names, dates and prices are always right.</p></div><a class="btn yellow" href="/app/create">Make yours ${icon("arrow", 16)}</a></div>
+    <div class="panel-head"><div><h2>Your event deserves better than a last minute flyer.</h2><p class="lead">Example posters made with Stubb. The photo is drawn by AI with no words in it. The words and the QR code are printed by Stubb, so names, dates and prices are always right.</p></div><a class="btn yellow" href="/app/create">Make yours ${icon("arrow", 16)}</a></div>
     ${mascot("megaphone", 120, "m-posters")}<div class="poster-strip" data-stagger>${[["ex-owambe", "Owambe in Lagos"], ["ex-gala", "Gala night"], ["ex-concert", "Concert in Accra"], ["ex-summit", "Summit in Nairobi"]].map(([f, alt]) => `<figure><img src="/img/${f}.webp" width="540" height="960" alt="Example Stubb poster: ${alt}" loading="lazy"><figcaption>${alt}</figcaption></figure>`).join("")}</div>
     <p class="muted small">Every kept poster gets a fingerprint. Anyone can <a class="ul" href="/posters/check">check a poster</a> to see it's the real one, not a copy with a changed price or link.</p>
   </div></section>
 
   <section data-reveal class="panel split" id="cfo"><div class="wrap two">
-    <div><span class="chip yellow">Autonomous, inside your rules</span><h2>Smart control.<br>With clear limits.</h2><p class="lead">Switch it on and the Stubb agent markets your event on its own. It makes your first poster when sales open and tries a fresh look when sales are slow. Every payment is a Fiber hold with a receipt in your log.</p>
+    <div><span class="chip yellow">Autonomous, inside your rules</span><h2>Keep your marketing spend<br>under control.</h2><p class="lead">Switch it on and the Stubb agent markets your event on its own. It makes your first poster when sales open and tries a fresh look when sales are slow. Every payment is a Fiber hold with a receipt in your log.</p>
       <h3 class="mt">What it does by itself</h3>
       <ul class="ticks">${["Makes your first poster when sales open", "Tries a fresh look when sales are slow, at most every 12 hours", "Pays for each poster over Fiber from your budget", "Sends you a money report: ticket money held, paid out and refunded; budget spent and left", "Stops by itself when the budget runs out, and tells you"].map((t) => `<li>${icon("check", 16)}<span>${t}</span></li>`).join("")}</ul>
       <h3 class="mt">What it can never do</h3>
       <ul class="ticks no">${["Touch ticket money: buyers' payments are Fiber holds only the ticket's secret can settle", "Pay anyone but Stubb's own tools", "Spend past your budget or daily limit", "Change its own rules"].map((t) => `<li>${icon("x", 16)}<span>${t}</span></li>`).join("")}</ul>
-      <div class="safe">${icon("shield", 22)}<div><b>Your money is safe.</b><span>The agent never touches ticket money. Buyers' payments are Fiber holds only the ticket's secret can settle.</span></div>${mascot("coin", 74, "m-safe")}</div>
+      <div class="safe">${icon("shield", 22)}<div><b>Ticket money is out of reach.</b><span>The agent never touches ticket money. Buyers' payments are Fiber holds only the ticket's secret can settle.</span></div>${mascot("coin", 74, "m-safe")}</div>
     </div>
     <div class="card pad cfo-sample"><div class="row-between">${logo("/").replace(/^<a[^>]*>/, "<span class=\"logo\">").replace(/<\/a>$/, "</span>")}${chip("Agent active", "green", true)}</div>
       <h4>Agent status</h4><p class="muted small">Running within your rules and budget.</p>
@@ -365,7 +365,7 @@ export async function organizers() {
   const s = await sample();
   root().innerHTML = publicPage("/organizers", `
   <section class="page-hero"><div class="wrap two">
-    <div><h1>Your event's ticket office, marketing team and CFO.<br>In one place.</h1><p class="lead">Sell tickets nobody can fake, get posters made for you, and let the agent run your marketing within a budget you set. Buyers don't have to trust you: they get their ticket or their money back. Built for promoters, venues and crypto event hosts.</p><a class="btn yellow" href="/app/create">Create your event ${icon("arrow", 16)}</a></div>
+    <div><h1>Run your event from one place.</h1><p class="lead">Create your event, sell protected tickets, make your marketing posters and keep track of promotional spending with Stubb. Sell with confidence, get paid when tickets are claimed, and let Stubb handle the busy work. Built for promoters, venues and crypto event hosts.</p><a class="btn yellow" href="/app/create">Start organizing ${icon("arrow", 16)}</a></div>
     <div>${benefits()}</div></div><div class="wrap">${blackBar()}</div></section>
   <section class="panel"><div class="wrap two">
     <div><h2>What it costs</h2>
@@ -407,7 +407,7 @@ export async function organizers() {
 export async function explore(_p: string[], q: URLSearchParams) {
   root().innerHTML = publicPage("/explore", `
   <section class="page-hero"><div class="wrap two">
-    <div><h1>Drops open now</h1><p class="lead">A drop is a ticket sale with a set number of tickets. Enter one, and you get a ticket or your money back.</p></div>
+    <div><h1>Find your next event.</h1><p class="lead">Explore events, check the details and get your ticket with buyer protection built in. Your ticket or your money back.</p></div>
     <div id="featured"></div></div></section>
   <section class="panel"><div class="wrap">
     <div class="filters"><label class="search">${icon("search")}<input id="find" placeholder="Search by name or venue" value="${esc(q.get("q") ?? "")}"></label>
@@ -452,7 +452,7 @@ export async function verify(_p: string[], q: URLSearchParams) {
   const id = q.get("drop") ?? "";
   root().innerHTML = publicPage("/verify", `
   <section class="page-hero"><div class="wrap two">
-    <div><h1>Check a draw.<br>Build trust.</h1><p class="lead">Enter a drop link or ID to check its result and see the proof.</p>${verifyForm(id)}</div>
+    <div><h1>Check a draw.</h1><p class="lead">Enter a drop link or ID to check that the result was produced fairly, and see the proof.</p>${verifyForm(id)}</div>
     <div class="center"><span class="shield-wrap">${shieldArt()}</span></div></div></section>
   <section class="panel"><div class="wrap narrow" id="receipt">${id ? loading("Checking the draw…") : ""}</div></section>
   <section class="panel"><div class="wrap narrow" id="finished"></div></section>`);

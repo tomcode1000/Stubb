@@ -155,7 +155,7 @@ export function docsHome(_p: string[], q: URLSearchParams) {
   const term = (q.get("q") ?? "").toLowerCase();
   const hit = (a: Article) => !term || `${a.title} ${a.summary} ${a.intro} ${a.sections.map((s) => s[1] + s[2]).join(" ")}`.toLowerCase().includes(term);
   const link = (a: Article) => `<a href="/docs/${a.slug}"><b>${esc(a.title)}</b><span>${esc(a.summary)}</span>${icon("arrow", 14)}</a>`;
-  root().innerHTML = publicPage("/docs", `<section class="docs-hero"><div class="wrap"><h1>Documentation</h1><p class="lead">Everything you need to enter, run and verify a drop.</p>
+  root().innerHTML = publicPage("/docs", `<section class="docs-hero"><div class="wrap"><h1>Documentation</h1><p class="lead">Learn how Stubb works, how ticket protection is handled and how to organize an event.</p>
     <form class="search big" id="ds">${icon("search")}<input name="q" placeholder="Search the docs…" value="${esc(q.get("q") ?? "")}" aria-label="Search the docs"></form></div></section>
     <section class="panel"><div class="wrap docs-groups">
       ${GROUPS.map((g) => { const list = A.filter((a) => a.group === g && hit(a)); return `<div class="card pad dg"><span class="pill">${g}</span>${list.map(link).join("") || `<p class="muted small">No matches.</p>`}</div>`; }).join("")}

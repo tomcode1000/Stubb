@@ -12,7 +12,7 @@ const qr = (text: string) => renderSVG(text, { border: 1, pixelSize: 6 });
 const drop = (id: string) => api<PublicDrop>(`/drops/${encodeURIComponent(id)}`);
 const dateOf = (d: PublicDrop) => esc(d.date ?? when(d.closesAt));
 const meta = (d: PublicDrop) => `<p class="meta">${icon("calendar", 16)} ${dateOf(d)}${d.venue ? `<span class="dot">•</span>${icon("pin", 16)} ${esc(d.venue)}` : ""}</p>`;
-const heldNote = () => `<p class="held-note">${icon("shieldCheck", 16)} Your ticket or your money back. Your payment is held, not spent, until you claim.</p>`;
+const heldNote = () => `<p class="held-note">${icon("shieldCheck", 16)} Your payment is held while your ticket is secured. If your ticket is not claimed under the sale rules, the payment is refunded. Stubb runs on public testnets, so no real money moves.</p>`;
 
 // ---------- 17. drop page ----------
 
@@ -378,7 +378,7 @@ async function view(s: EntryStatus, d: PublicDrop, mine: MyEntry | undefined, ha
 
 export async function myTickets(_p: string[], q: URLSearchParams) {
   const tab = q.get("tab") ?? "all";
-  root().innerHTML = publicPage("/tickets", `<section class="panel"><div class="wrap narrow-wide"><h1>My tickets</h1><p class="muted">Your entries and where each one stands.</p><div id="tl">${loading()}</div><p class="keep" id="keep"></p></div></section>`);
+  root().innerHTML = publicPage("/tickets", `<section class="panel"><div class="wrap narrow-wide"><h1>Your tickets.</h1><p class="muted">Your event passes live here. Open a ticket to see its details and get ready for the door.</p><div id="tl">${loading()}</div><p class="keep" id="keep"></p></div></section>`);
   await syncVault();
   const mine = myEntries();
   const signedIn = !!knownMe();
@@ -401,7 +401,7 @@ export async function myTickets(_p: string[], q: URLSearchParams) {
     }
   };
   if (!mine.length) {
-    document.getElementById("tl")!.innerHTML = empty("No tickets yet", "Drops you enter show up here.", `<a class="btn yellow" href="/explore">Explore drops</a>`);
+    document.getElementById("tl")!.innerHTML = empty("No tickets yet", "Find an event and your next one will show up here.", `<a class="btn yellow" href="/explore">Explore events</a>`);
     return;
   }
   const rows = await Promise.all(mine.map(async (e) => {

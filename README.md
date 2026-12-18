@@ -1,6 +1,6 @@
 # Stubb
 
-**Everything for your event in one place.** Tickets, posters and payments, and buyers get their ticket or their money back. Built on Fiber, where nobody has to go first.
+**Everything for your event. All in one place.** Your event's ticket office, marketing team and CFO. Stubb brings your tickets, event marketing and spending together, so you can run your event without juggling different tools. Buyers get a clear promise: **your ticket or your money back, guaranteed by code.** Nobody has to pay first and hope.
 
 **[Try it live](https://stubb.quorumhq.xyz)** · **[Watch the demo (3:27)](https://youtu.be/5ZDEhpFDBDI)** · [Protected by Fiber](#protected-by-fiber) · [Check it in 2 minutes](#check-it-in-2-minutes) · [For judges](#for-judges) · [How it uses Fiber](#how-it-uses-fiber) · [What is real](#what-is-real-and-what-is-not) · [Proofs](docs/PROOFS.md)
 
@@ -16,12 +16,12 @@
 
 ## Protected by Fiber
 
-**Your ticket or your money back, guaranteed by code.** Four steps, all on chain:
+When someone buys a ticket on Stubb, their payment is held while the ticket is secured. The buyer gets the ticket, or the payment is refunded. Four steps, all on chain:
 
-1. **Fiber holds the payment.** The buyer pays a Fiber hold invoice: the money is locked in a payment channel, held, not sent.
-2. **CKB holds the ticket.** The ticket is a Spore item on CKB under a lock that opens only with the buyer's secret, and only for the buyer.
-3. **One secret opens both.** The buyer's browser makes the secret. Claiming the ticket reveals it, and that same secret settles the organizer's payment, in one move.
-4. **No ticket, money back.** Not picked, not claimed, or the sale is cancelled: the hold is cancelled and every coin goes back.
+1. **Payment held.** The buyer pays a Fiber hold invoice: the money is locked in a payment channel, held, not sent.
+2. **Ticket secured.** The ticket is a Spore item on CKB under a lock that opens only with the buyer's secret, and only for the buyer.
+3. **One secret unlocks both.** The buyer's browser makes the secret. Claiming the ticket reveals it, and that same secret settles the organizer's payment, in one move.
+4. **No ticket? Get refunded.** Not picked, not claimed, or the sale is cancelled: the hold is cancelled and every coin goes back.
 
 The buyer doesn't have to trust the organizer or Stubb. Details and the Fiber calls: [How it uses Fiber](#how-it-uses-fiber). Every step run on the public testnets: [Proofs](docs/PROOFS.md).
 
